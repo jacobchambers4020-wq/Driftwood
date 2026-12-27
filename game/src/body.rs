@@ -1,0 +1,228 @@
+//! Driftwood's people: the model made in Blender (`blender/people.py`, all our own), jointed at the hips, knees, shoulders,
+//! elbows and neck, and moved by sums instead of animation files. Feet at z = 0, facing +y, about 1.8 m tall.
+
+use glam::{Mat4, Quat, Vec3};
+use hearth_assets::ModelFile;
+use hearth_game::models::{upload, Lods, Uploaded};
+use hearth_game::{Model, Skinned};
+use hearth_render::{Material, MaterialKind, Renderer};
+use hearth_world::{Entity, Transform, World};
+use std::f32::consts::{PI, TAU};
+
+/// What somebody looks like: which pieces of the model they wear, and its colours as people name them (sRGB, 0 to 255).
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub pieces: &'static [&'static str],
+    pub skin: [u8; 3],
+    pub hair: [u8; 3],
+    pub coat: [u8; 3],
+    pub trim: [u8; 3],
+    pub vest: [u8; 3],
+    pub shirt: [u8; 3],
+    pub trousers: [u8; 3],
+    pub boots: [u8; 3],
+    pub hat: [u8; 3],
+    /// Their head's width, depth and height against the model's.
+    pub head: [f32; 3],
+}
+
+impl Look {
+    fn material(&self, name: &str, base: Material) -> Material {
+        let c = match name {
+            "skin" => self.skin,
+            "hair" => self.hair,
+            "coat" => self.coat,
+            "trim" => self.trim,
+            "vest" => self.vest,
+            "shirt" => self.shirt,
+            "trousers" => self.trousers,
+            "boots" => self.boots,
+            "hat" => self.hat,
+            "leather" => [92, 58, 38],
+            _ => return base,
+        };
+        // (the model's pictures are about 0.7 where nothing shades them)
+        let f = |v: u8| (v as f32 / 255.0).powf(2.2) * 1.45;
+        let kind = if name == "skin" { MaterialKind::Skin } else { base.kind };
+        Material { color: [f(c[0]), f(c[1]), f(c[2]), 1.0], kind, ..base }
+    }
+}
+
+/// Where the bones were when the model was made: the arms held out this far (people.py's ARM).
+const ARM: f32 = 0.70;
+const SHOULDER: Vec3 = Vec3::new(0.178, -0.005, 0.462);
+const NECK: f32 = 0.56;
+
+fn bind(bone: &str) -> Option<Mat4> {
+    let torso = Mat4::from_translation(Vec3::Z * 0.95);
+    let side = if bone.ends_with('R') { 1.0 } else { -1.0 };
+    let arm = torso * Mat4::from_rotation_translation(Quat::from_rotation_y(-side * ARM), SHOULDER * Vec3::new(side, 1.0, 1.0));
+    let thigh = Mat4::from_translation(Vec3::new(side * 0.088, 0.0, 0.93));
+    Some(match bone.split('.').next()? {
+        "torso" => torso,
+        "head" => torso * Mat4::from_translation(Vec3::Z * NECK),
+        "arm" => arm,
+        "fore" => arm * Mat4::from_translation(Vec3::Z * -0.30),
+        "thigh" => thigh,
+        "shin" => thigh * Mat4::from_translation(Vec3::Z * -0.46),
+        _ => return None,
+    })
+}
+
+/// The model on the graphics card, shared by everybody.
+pub struct Wardrobe {
+    up: Uploaded,
+}
+
+fn data(name: &str) -> std::path::PathBuf {
+    let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("data").join(name)));
+    beside.filter(|p| p.exists()).unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join(name))
+}
+
+impl Wardrobe {
+    pub fn load(r: &mut Renderer) -> Result<Wardrobe, String> {
+        let file = hearth_assets::load(&data("people.glb"))?;
+        let (up, notes) = upload(r, file);
+        for n in notes {
+            eprintln!("people.glb: {n}");
+        }
+        Ok(Wardrobe { up })
+    }
+
+    /// Dresses somebody: their pieces of the model, in their colours, on their joints.
+    pub fn dress(&self, w: &mut World, root: Entity, l: &Look) -> Result<(), String> {
+        let f = w.get::<Figure>(root).ok_or("that entity has no joints")?;
+        let joint = |n: &str| {
+            let k = n.ends_with('R') as usize;
+            Some(match n.split('.').next()? { "torso" => f.torso, "head" => f.head, "arm" => f.arms[k], "fore" => f.fores[k], "thigh" => f.thighs[k], "shin" => f.shins[k], _ => return None })
+        };
+        let file: &ModelFile = &self.up.file;
+        let up = Mat4::from_quat(ModelFile::UP_FIX);
+        let mut bones = Vec::new();
+        for s in &file.skins {
+            let mut b = Vec::new();
+            for &j in &s.joints {
+                let n = &file.nodes[j].name;
+                b.push((joint(n).ok_or_else(|| format!("the model has a bone the game doesn't know: {n}"))?, bind(n).ok_or("a bone without a place")?.inverse() * up));
+            }
+            bones.push(b);
+        }
+        let head = f.head;
+        if let Some(t) = w.get_mut::<Transform>(head) {
+            t.scale = Vec3::from(l.head);
+        }
+        for piece in l.pieces {
+            let n = file.nodes.iter().position(|n| n.name == *piece && n.mesh.is_some()).ok_or_else(|| format!("the model has no {piece}"))?;
+            let mesh = file.nodes[n].mesh.unwrap_or(0);
+            let skin = &bones[file.nodes[n].skin.ok_or("a piece with no bones")?];
+            let made = self.up.parts_with_nodes();
+            for (k, (part, _, _)) in made.iter().filter(|p| p.2 == n).enumerate() {
+                let name = file.meshes[mesh].parts[k].1.map(|m| file.materials[m].name.as_str()).unwrap_or("");
+                let e = w.spawn();
+                w.insert(e, Transform::default());
+                w.set_parent(e, Some(root))?;
+                w.insert(e, Model { mesh: part.mesh, material: l.material(name.rsplit(':').next().unwrap_or(name), part.material) });
+                w.insert(e, Skinned { bones: skin.iter().map(|b| b.0).collect(), inverse_bind: skin.iter().map(|b| b.1).collect() });
+                let simpler = self.up.simpler(mesh, k);
+                if !simpler.is_empty() {
+                    w.insert(e, Lods { meshes: simpler.to_vec(), size: 0.7 });
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Somebody's joints, and how they're moving now.
+pub struct Figure {
+    torso: Entity,
+    head: Entity,
+    arms: [Entity; 2],
+    fores: [Entity; 2],
+    thighs: [Entity; 2],
+    shins: [Entity; 2],
+    /// How far through a stride (radians), and the speed the legs are showing (metres a second).
+    stride: f32,
+    pub speed: f32,
+    air: f32,
+    swim: f32,
+    clock: f32,
+    /// Where the head looks, away from straight ahead (radians: left, up).
+    pub look: [f32; 2],
+}
+
+/// What a body is doing, given each frame.
+#[derive(Clone, Copy, Default)]
+pub struct Doing {
+    pub speed: f32,
+    pub airborne: bool,
+    pub swimming: bool,
+}
+
+/// The joints alone (the game can run, and be tested, without a graphics card).
+pub fn joints(w: &mut World, root: Entity, seed: f32) {
+    let mut joint = |parent: Entity, at: Vec3| {
+        let e = w.spawn();
+        w.insert(e, Transform::at(at));
+        w.set_parent(e, Some(parent)).expect("a new joint has no parent yet");
+        e
+    };
+    let torso = joint(root, Vec3::Z * 0.95);
+    let head = joint(torso, Vec3::Z * NECK);
+    let arms = [-1.0f32, 1.0].map(|s| joint(torso, SHOULDER * Vec3::new(s, 1.0, 1.0)));
+    let fores = arms.map(|a| joint(a, Vec3::Z * -0.30));
+    let thighs = [-1.0f32, 1.0].map(|s| joint(root, Vec3::new(s * 0.088, 0.0, 0.93)));
+    let shins = thighs.map(|t| joint(t, Vec3::Z * -0.46));
+    w.insert(root, Figure { torso, head, arms, fores, thighs, shins, stride: 0.0, speed: 0.0, air: 0.0, swim: 0.0, clock: seed, look: [0.0; 2] });
+}
+
+/// Moves somebody's joints on by `dt` seconds.
+pub fn step(w: &mut World, root: Entity, d: Doing, dt: f32) {
+    let Some(f) = w.get_mut::<Figure>(root) else { return };
+    let ease = |now: f32, to: f32, quick: f32| now + (to - now) * (1.0 - (-dt * quick).exp());
+    f.clock += dt;
+    f.speed = ease(f.speed, d.speed, 10.0);
+    f.air = ease(f.air, d.airborne as u8 as f32, 12.0);
+    f.swim = ease(f.swim, d.swimming as u8 as f32, 6.0);
+    let v = f.speed;
+    // a stride's length grows with speed, so the feet keep up with the ground
+    let length = 1.15 + v * 0.26;
+    f.stride = (f.stride + (v / length * TAU + d.swimming as u8 as f32 * 2.4) * dt) % TAU;
+    let (walk, run) = ((v / 1.6).min(1.0), ((v - 3.0) / 3.2).clamp(0.0, 1.0));
+    let ground = (1.0 - f.air) * (1.0 - f.swim);
+    let (s, breath) = (f.stride, (f.clock * 1.7).sin());
+    let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;
+
+    let bob = (2.0 * s).cos() * (0.018 + 0.030 * run) * walk * ground;
+    let lean = -(0.03 * walk + 0.17 * run) * (1.0 - f.swim);
+    let sway = s.sin() * walk * ground;
+    let torso = (Vec3::Z * (0.95 + bob - 0.012 * walk), Quat::from_rotation_z(-sway * (0.08 + 0.10 * run)) * Quat::from_rotation_x(lean + breath * 0.008) * Quat::from_rotation_y(sway * 0.025));
+    let head = Quat::from_rotation_z(sway * (0.06 + 0.08 * run) + f.look[0]) * Quat::from_rotation_x(-lean * 0.8 + f.look[1] + f.swim * 0.95 + breath * 0.012);
+    let mut turns: Vec<(Entity, Quat)> = vec![(f.head, head)];
+    for (k, side) in [(0usize, -1.0f32), (1, 1.0)] {
+        // each leg half a stride behind the other; each arm with the other side's leg
+        let a = s + if k == 0 { 0.0 } else { PI };
+        let swing = a.sin();
+        let lift = (a.cos()).max(0.0);
+        let kick = (f.clock * 5.5 + a).sin();
+        let thigh = mix(mix(swing * mix(0.44, 0.82, run) * walk + 0.16 * run, if k == 0 { 0.75 } else { -0.15 }, f.air), kick * 0.28 - 0.12, f.swim);
+        let knee = mix(mix(-(0.07 + lift * mix(0.75, 1.55, run) * walk + 0.12 * run), if k == 0 { -1.25 } else { -0.55 }, f.air), -0.22 - kick.max(0.0) * 0.3, f.swim);
+        let reach = s * 1.0;
+        let arm = mix(mix(-swing * mix(0.40, 0.88, run) * walk, -0.35, f.air), 2.35 + reach.sin() * 0.65, f.swim);
+        let out = mix(mix(0.17 + 0.02 * breath + 0.05 * run, 0.75, f.air), 0.38 - reach.cos() * 0.42, f.swim);
+        let elbow = mix(mix(0.22 + 0.16 * walk + 1.15 * run, 0.75, f.air), 0.35, f.swim);
+        turns.push((f.thighs[k], Quat::from_rotation_y(-side * 0.035) * Quat::from_rotation_x(thigh)));
+        turns.push((f.shins[k], Quat::from_rotation_x(knee)));
+        turns.push((f.arms[k], Quat::from_rotation_y(-side * out) * Quat::from_rotation_x(arm)));
+        turns.push((f.fores[k], Quat::from_rotation_x(elbow)));
+    }
+    let t = f.torso;
+    if let Some(at) = w.get_mut::<Transform>(t) {
+        (at.translation, at.rotation) = torso;
+    }
+    for (e, q) in turns {
+        if let Some(at) = w.get_mut::<Transform>(e) {
+            at.rotation = q;
+        }
+    }
+}

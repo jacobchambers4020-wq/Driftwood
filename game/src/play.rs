@@ -1,0 +1,299 @@
+//! Playing: the captain seen from behind, walking, running, jumping and swimming, and talking to whoever's near.
+//! Hearth does the hard parts (its `Orbit` camera, its `Walker` that climbs steps and stops at walls); this joins them:
+//! W is away from the camera, and the captain turns to face the way they're going.
+
+use crate::body::{self, Doing, Look, Wardrobe};
+use crate::land::{Land, VILLAGE};
+use crate::place::{Place, DECK};
+use crate::story::{Story, Who};
+use glam::{Quat, Vec2, Vec3};
+use hearth_game::{Control, Game, Input, Orbit, SunLight, View, Walker};
+use hearth_physics::{Body, Shape, ShapeKind};
+use hearth_world::{Entity, Time, Transform, World};
+use std::f32::consts::{PI, TAU};
+use winit::keyboard::KeyCode;
+
+/// From the middle of somebody's solid shape down to their feet.
+const MIDDLE: f32 = 0.9;
+const WALK: f32 = 2.0;
+const JOG: f32 = 4.6;
+const SPRINT: f32 = 7.2;
+const SWIM: f32 = 2.4;
+/// How near you have to be to talk to somebody.
+const NEAR: f32 = 2.8;
+/// The current turns swimmers back this far from the island's middle.
+const EDGE: f32 = 206.0;
+
+pub struct Person {
+    pub who: Who,
+    pub root: Entity,
+    pub at: Vec3,
+    yaw: f32,
+    home: f32,
+}
+
+pub struct Play {
+    /// The solid captain (the camera follows it), and the drawn one.
+    pub captain: Entity,
+    pub figure: Entity,
+    pub camera: Entity,
+    pub yaw: f32,
+    pub stamina: f32,
+    winded: bool,
+    pub swimming: bool,
+    since_ground: f32,
+    /// The drawn captain's feet, eased so steps don't jolt.
+    feet: f32,
+    /// How far tipped forward (swimming).
+    tip: f32,
+    pub people: Vec<Person>,
+    pub cart: Vec3,
+    pub near: Option<Who>,
+    pub story: Story,
+    pub map: bool,
+    pub paused: bool,
+    start: Vec3,
+    pub dark: f32,
+}
+
+pub fn captain_look() -> Look {
+    Look { pieces: &["head", "hands", "legs", "coat", "hair_long", "tricorn", "plume", "sword"], skin: [214, 158, 122], hair: [64, 40, 28], coat: [128, 32, 36], trim: [172, 128, 62], vest: [120, 104, 82], shirt: [236, 226, 206], trousers: [70, 62, 68], boots: [58, 40, 30], hat: [48, 38, 40], head: [1.0; 3] }
+}
+
+fn look_of(who: Who) -> Look {
+    let plain = Look { skin: [222, 172, 138], hair: [84, 56, 38], coat: [90, 90, 90], trim: [160, 122, 66], vest: [128, 112, 88], shirt: [222, 212, 192], trousers: [104, 90, 74], boots: [74, 52, 38], hat: [150, 48, 44], head: [1.0; 3], ..captain_look() };
+    match who {
+        Who::Dockmaster => Look { pieces: &["head", "hands", "legs", "coat", "hair_tied", "beard", "cap"], skin: [186, 128, 94], hair: [186, 182, 176], coat: [56, 76, 72], trim: [128, 104, 66], hat: [44, 50, 56], head: [1.05, 1.02, 0.97], ..plain },
+        Who::Vale => Look { pieces: &["head", "hands", "legs", "coat", "hair_tied", "epaulettes", "tricorn", "sword"], skin: [140, 94, 68], hair: [38, 28, 26], coat: [36, 62, 118], trim: [226, 218, 198], vest: [222, 214, 196], trousers: [226, 220, 208], boots: [44, 38, 38], hat: [32, 46, 88], head: [0.94, 0.96, 0.98], ..plain },
+        Who::Marine => Look { pieces: &["head", "hands", "legs", "coat", "hair_tied", "cap", "sword"], hair: [136, 96, 56], coat: [48, 80, 142], trim: [226, 218, 198], vest: [216, 208, 192], trousers: [220, 214, 202], hat: [230, 226, 216], head: [0.98, 1.0, 1.03], ..plain },
+        Who::Merchant => Look { pieces: &["head", "hands", "legs", "coat", "hair_long", "beard"], skin: [234, 190, 158], hair: [158, 82, 42], coat: [104, 66, 118], trim: [196, 156, 84], vest: [170, 140, 80], head: [1.06, 1.03, 0.96], ..plain },
+        Who::Sailor => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "beard", "bandana"], skin: [198, 140, 106], hair: [214, 210, 204], shirt: [112, 138, 156], head: [1.0, 1.0, 1.04], ..plain },
+        Who::Fisher => Look { pieces: &["head", "hands", "legs", "shirt", "hair_long", "bandana"], skin: [164, 112, 82], hair: [52, 34, 28], shirt: [206, 162, 98], hat: [62, 122, 118], head: [0.95, 0.97, 0.98], ..plain },
+        Who::Cart => plain,
+    }
+}
+
+fn solid_person(w: &mut World, name: &str, feet: Vec3, moves: bool) -> Entity {
+    let e = w.spawn_named(name, Transform::at(feet + Vec3::Z * MIDDLE));
+    w.insert(e, if moves { Body::Moved } else { Body::Fixed });
+    w.insert(e, Shape::new(ShapeKind::Capsule { half_height: 0.6, radius: 0.3 }));
+    e
+}
+
+/// Puts the captain, the camera, the sun and everybody else in the world, and the game's rules in its frame.
+pub fn begin(g: &mut Game, land: &Land, place: &Place) {
+    let w = &mut g.world;
+    let (from, to) = place.pier;
+    // just off the boat, part way down the pier, looking at the island
+    let start = Vec3::new(0.0, from - 30.0, DECK);
+    let captain = solid_person(w, "Captain", start, true);
+    w.insert(captain, Walker { step_height: 0.45, max_slope: 48.0, jump_speed: 6.4, ..Walker::default() });
+    let figure = w.spawn_named("Captain's body", Transform::at(start));
+    body::joints(w, figure, 0.0);
+    let camera = w.spawn_named("Camera", Transform::at(start + Vec3::new(0.0, -4.0, 2.0)));
+    w.insert(camera, View { fov: 62.0, near: 0.08, far: 12000.0 });
+    w.insert(camera, Orbit { target: "Captain".into(), look_at: Vec3::Z * 0.62, distance: 4.0, min_distance: 1.6, max_distance: 10.0, pitch: 10.0, min_pitch: -38.0, max_pitch: 72.0, ..Orbit::default() });
+    let sun = w.spawn_named("Sun", Transform { rotation: Quat::from_rotation_z(-0.75) * Quat::from_rotation_x(0.92), ..Transform::default() });
+    w.insert(sun, SunLight { color: [1.0, 0.93, 0.80], intensity: 3.4 });
+
+    let fort = Vec3::new(-79.5, -40.5, 0.0);
+    let mut people = Vec::new();
+    for (who, x, y, yaw) in [
+        (Who::Dockmaster, 1.3, from + 6.0, 2.8f32),
+        (Who::Vale, fort.x, fort.y, 2.9),
+        (Who::Marine, fort.x - 10.5, fort.y + 0.8, 3.3),
+        (Who::Merchant, VILLAGE.x - 7.5, VILLAGE.y + 3.0, -1.7),
+        (Who::Sailor, -8.6, to + 4.5, 0.2),
+        (Who::Fisher, -13.0, from + 5.0, -2.7),
+    ] {
+        let p = Vec2::new(x, y);
+        let at = if who == Who::Sailor { p.extend(DECK) } else { land.on(p) };
+        solid_person(w, &format!("{who:?}"), at, false);
+        let root = w.spawn_named(&format!("{who:?}'s body"), Transform { translation: at, rotation: Quat::from_rotation_z(yaw), scale: Vec3::splat(0.96 + (x.abs() * 7.0).fract() * 0.07) });
+        body::joints(w, root, x.abs() * 3.0);
+        people.push(Person { who, root, at, yaw, home: yaw });
+    }
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, near: None, story: Story::new(), map: false, paused: false, start, dark: 0.0 });
+    let input = g.input_mut();
+    for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4].into_iter().enumerate() {
+        input.bind(&format!("answer{}", n + 1), Control::Key(key));
+    }
+    input.bind("walk", Control::Key(KeyCode::AltLeft));
+    input.bind("quit", Control::Key(KeyCode::F10));
+    g.update.add("play", system);
+}
+
+/// Puts everybody's drawn shapes on.
+pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), String> {
+    let p = w.resource::<Play>().ok_or("the game hasn't begun")?;
+    let mut all = vec![(p.figure, captain_look())];
+    all.extend(p.people.iter().map(|q| (q.root, look_of(q.who))));
+    let clothes = Wardrobe::load(r)?;
+    all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
+}
+
+/// The short way round from one heading to another.
+fn turn_to(from: f32, to: f32, most: f32) -> f32 {
+    let d = (to - from + PI).rem_euclid(TAU) - PI;
+    from + d.clamp(-most, most)
+}
+
+/// The heading (0 north, turning left) that looks along `d`.
+pub fn heading(d: Vec2) -> f32 {
+    (-d.x).atan2(d.y)
+}
+
+fn system(w: &mut World) {
+    let Some(mut p) = w.remove_resource::<Play>() else { return };
+    frame(&mut p, w);
+    w.insert_resource(p);
+}
+
+fn frame(p: &mut Play, w: &mut World) {
+    let dt = w.resource::<Time>().map_or(0.0, |t| t.delta).clamp(0.0, 0.1);
+    let Some(i) = w.resource::<Input>() else { return };
+    let motion = Vec2::new(i.axis("move_x"), i.axis("move_y")).clamp_length_max(1.0);
+    let (sprint, stroll, jump, act) = (i.held("sprint"), i.held("walk"), i.pressed("jump"), i.pressed("interact"));
+    let (map, menu, rescue) = (i.pressed("map"), i.pressed("menu"), i.pressed("reload"));
+    let quit = i.pressed("quit");
+    let answer = (1..=4).find(|n| i.pressed(&format!("answer{n}")));
+    let wheel = i.wheel;
+    if menu {
+        if p.map { p.map = false } else { p.paused = !p.paused }
+        // the mouse is let go while it's paused
+        if let Some(m) = w.resource_mut::<hearth_game::ui::Pointer>() {
+            m.free = p.paused;
+        }
+    }
+    if map && !p.paused {
+        p.map = !p.map;
+    }
+    if quit {
+        std::process::exit(0);
+    }
+    let still = p.paused || p.map || p.story.talking();
+    let Some(at) = w.get::<Transform>(p.captain).map(|t| t.translation) else { return };
+    let look = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.yaw.to_radians());
+    let grounded = w.get::<Walker>(p.captain).is_some_and(|k| k.grounded);
+
+    // in the water: afloat when it's over the chest, out again when the bottom lifts them
+    p.swimming = if p.swimming { at.z < -0.24 || !grounded && at.z < 0.1 } else { at.z < -0.30 };
+    let moving = !still && motion.length() > 0.12;
+    let running = sprint && moving && !p.swimming && !p.winded;
+    p.stamina = (p.stamina + if p.paused { 0.0 } else { dt } * if p.swimming { -4.0 } else if running { -9.0 } else { 16.0 }).clamp(0.0, 100.0);
+    // (once out of breath, no sprinting till it's a quarter back)
+    p.winded = p.stamina < 1.0 || p.winded && p.stamina < 25.0;
+    let speed = if p.swimming { SWIM } else if running { SPRINT } else if stroll { WALK } else { JOG };
+    let mut wish = if moving { (Quat::from_rotation_z(look) * motion.extend(0.0)) * speed } else { Vec3::ZERO };
+    let out = at.truncate();
+    if out.length() > EDGE {
+        let away = out.normalize();
+        wish -= (away * (wish.truncate().dot(away).max(0.0) + 1.5)).extend(0.0);
+    }
+    if moving {
+        p.yaw = turn_to(p.yaw, heading(wish.truncate()), dt * if p.swimming { 4.0 } else { 11.0 });
+    }
+    if let Some(k) = w.get_mut::<Walker>(p.captain) {
+        // (starts and stops are quick, not instant)
+        let quick = 1.0 - (-dt * if k.grounded || p.swimming { 14.0 } else { 3.0 }).exp();
+        k.wish = k.wish.lerp(wish, quick);
+        if p.swimming {
+            k.gravity = 0.0;
+            k.fall += ((-0.36 - at.z) * 3.5 - k.fall) * (1.0 - (-dt * 6.0).exp());
+            k.jump = false;
+        } else {
+            k.gravity = 18.0;
+            k.jump |= jump && !still;
+        }
+    }
+    p.since_ground = if grounded || p.swimming { 0.0 } else { p.since_ground + dt };
+    // out of strength in the water, fallen out of the world, or asked for: back to the pier
+    let washed = p.swimming && p.stamina <= 0.0;
+    let mut now = at;
+    if washed || at.z < -30.0 || (rescue && !still) {
+        now = p.start + Vec3::Z * MIDDLE;
+        if let Some(t) = w.get_mut::<Transform>(p.captain) {
+            t.translation = now;
+        }
+        if let Some(k) = w.get_mut::<Walker>(p.captain) {
+            (k.wish, k.fall) = (Vec3::ZERO, 0.0);
+        }
+        (p.stamina, p.swimming, p.feet, p.dark) = (100.0, false, p.start.z, 1.0);
+        p.story.news = Some((if washed { "A fishing crew pulls you from the water" } else { "Back at the pier" }.into(), 0.0));
+    }
+    p.dark = (p.dark - dt * 0.8).max(0.0);
+
+    // the drawn captain
+    let feet = now.z - MIDDLE;
+    let airborne = p.since_ground > 0.12;
+    p.feet = if airborne || p.swimming || (feet - p.feet).abs() > 1.0 { feet } else { p.feet + (feet - p.feet) * (1.0 - (-dt * 18.0).exp()) };
+    p.tip += (if p.swimming { 0.35 + 0.80 * (wish.length() / SWIM).min(1.0) } else { 0.0 } - p.tip) * (1.0 - (-dt * 5.0).exp());
+    let along = Quat::from_rotation_z(p.yaw);
+    let lean = along * Quat::from_rotation_x(-p.tip);
+    // (tipped about the chest, so a swimmer lies along the top of the water)
+    let chest = Vec3::new(now.x, now.y, p.feet) + Vec3::Z * 1.25;
+    if let Some(t) = w.get_mut::<Transform>(p.figure) {
+        t.rotation = lean;
+        t.translation = chest - lean * (Vec3::Z * 1.25);
+    }
+    let shown = w.get::<Walker>(p.captain).map_or(0.0, |k| k.wish.length());
+    body::step(w, p.figure, Doing { speed: if p.swimming { 0.0 } else { shown }, airborne, swimming: p.swimming }, dt);
+
+    // the camera: over the right shoulder, pulled back a little at a run; held still in a talk
+    if let Some(o) = w.get_mut::<Orbit>(p.camera) {
+        let side = 0.38 * (o.distance / 4.0).min(1.0);
+        o.look_at = o.look_at.lerp(Quat::from_rotation_z(look) * (Vec3::X * side) + Vec3::Z * if p.swimming { 0.75 } else { 0.62 }, 1.0 - (-dt * 12.0).exp());
+        if !still {
+            o.distance = (o.distance * (1.0 - wheel * 0.1)).clamp(o.min_distance, o.max_distance);
+        }
+        o.turn = if still { 0.0 } else { 1.0 };
+    }
+    if let Some(v) = w.get_mut::<View>(p.camera) {
+        v.fov += (if running { 67.0 } else { 62.0 } - v.fov) * (1.0 - (-dt * 4.0).exp());
+    }
+
+    // who's near, and talking to them
+    let spots = p.people.iter().map(|q| (q.who, q.at)).chain([(Who::Cart, p.cart)]);
+    p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+    if p.paused || p.map {
+        // nothing
+    } else if p.story.talking() {
+        match answer {
+            Some(n) => p.story.choose(n - 1),
+            None if act || jump => p.story.next(),
+            None => {}
+        }
+    } else if let (true, Some(who), false) = (act, p.near, p.swimming) {
+        p.story.start(who);
+    }
+    if let Some(who) = p.story.with {
+        let s = p.people.iter().find(|q| q.who == who).map_or(p.cart, |q| q.at);
+        p.yaw = turn_to(p.yaw, heading((s - now).truncate()), dt * 6.0);
+    }
+    if let Some(n) = &mut p.story.news {
+        n.1 += dt;
+        if n.1 > 5.0 {
+            p.story.news = None;
+        }
+    }
+    let with = p.story.with;
+    for q in &mut p.people {
+        let away = now - q.at;
+        q.yaw = turn_to(q.yaw, if with == Some(q.who) { heading(away.truncate()) } else { q.home }, dt * 4.0);
+        // they watch you go by
+        let side = turn_to(0.0, heading(away.truncate()) - q.yaw, PI);
+        let glance = if away.length() < 7.0 && side.abs() < 1.5 { side.clamp(-1.0, 1.0) } else { 0.0 };
+        if let Some(t) = w.get_mut::<Transform>(q.root) {
+            t.rotation = Quat::from_rotation_z(q.yaw);
+        }
+        if let Some(f) = w.get_mut::<body::Figure>(q.root) {
+            f.look[0] += (glance - f.look[0]) * (1.0 - (-dt * 5.0).exp());
+        }
+        body::step(w, q.root, Doing::default(), dt);
+    }
+}
+
+/// Where a goal is on the ground.
+pub fn where_is(p: &Play, who: Who) -> Vec3 {
+    p.people.iter().find(|q| q.who == who).map_or(p.cart, |q| q.at)
+}

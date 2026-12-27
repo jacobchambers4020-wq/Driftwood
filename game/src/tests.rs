@@ -1,0 +1,191 @@
+//! The game played by itself, with the real keys, physics and camera (no graphics card needed).
+
+use crate::land::Land;
+use crate::place::DECK;
+use crate::play::{heading, where_is, Play};
+use crate::story::{Story, Who};
+use glam::{Vec2, Vec3};
+use hearth_game::{Control, Game, Orbit};
+use hearth_world::Transform;
+use winit::keyboard::KeyCode as K;
+
+const DT: f32 = 1.0 / 60.0;
+
+fn at(g: &Game) -> Vec3 {
+    let p = g.world.resource::<Play>().unwrap();
+    g.world.get::<Transform>(p.captain).unwrap().translation
+}
+
+fn put(g: &mut Game, to: Vec3) {
+    let c = g.world.resource::<Play>().unwrap().captain;
+    g.world.get_mut::<Transform>(c).unwrap().translation = to;
+}
+
+fn look(g: &mut Game, d: Vec2) {
+    let c = g.world.resource::<Play>().unwrap().camera;
+    g.world.get_mut::<Orbit>(c).unwrap().yaw = heading(d).to_degrees();
+}
+
+fn key(g: &mut Game, k: K, on: bool) {
+    g.input_mut().set(Control::Key(k), on);
+}
+
+fn wait(g: &mut Game, seconds: f32) {
+    for _ in 0..(seconds / DT) as usize {
+        g.tick(DT);
+    }
+}
+
+fn tap(g: &mut Game, k: K) {
+    key(g, k, true);
+    g.tick(DT);
+    key(g, k, false);
+    g.tick(DT);
+}
+
+/// Holds W, steering with the camera, until it's within `near` of each point in turn.
+fn walk(g: &mut Game, points: &[Vec2], near: f32) {
+    for &p in points {
+        let mut left = 60.0 * 60.0;
+        while at(g).truncate().distance(p) > near {
+            let d = p - at(g).truncate();
+            look(g, d);
+            key(g, K::KeyW, true);
+            g.tick(DT);
+            left -= 1.0;
+            assert!(left > 0.0, "stuck at {:?} on the way to {p:?}", at(g));
+        }
+    }
+    key(g, K::KeyW, false);
+    wait(g, 0.4);
+}
+
+/// Talks to whoever's near, picking the first answer each time, until they're done.
+fn talk(g: &mut Game, who: Who) {
+    assert_eq!(g.world.resource::<Play>().unwrap().near, Some(who), "at {:?}", at(g));
+    tap(g, K::KeyE);
+    for _ in 0..30 {
+        let s = &g.world.resource::<Play>().unwrap().story;
+        if !s.talking() {
+            return;
+        }
+        let k = if s.choices.is_empty() { K::KeyE } else { K::Digit1 };
+        tap(g, k);
+    }
+    panic!("the talk with {who:?} never ends");
+}
+
+fn new() -> (Game, (f32, f32)) {
+    let (mut g, _, place) = crate::game();
+    wait(&mut g, 0.6);
+    (g, place.pier)
+}
+
+#[test]
+fn both_quests_can_be_played_from_the_pier_to_the_end() {
+    let (mut g, _) = new();
+    let spot = |g: &Game, who| where_is(g.world.resource::<Play>().unwrap(), who).truncate();
+    let (dock, vale, cart) = (spot(&g, Who::Dockmaster), spot(&g, Who::Vale), spot(&g, Who::Cart));
+    let v = Vec2::new;
+    let split = [v(0.0, -122.0), v(0.0, -92.0), v(3.0, -58.0)];
+    let west = [v(-30.0, -54.0), v(-62.0, -50.0), vale];
+    let north = [v(14.0, -24.0), v(4.0, 10.0), v(-6.0, 38.0), v(0.0, 56.0), cart];
+    let back = |way: &[Vec2]| { let mut b: Vec<Vec2> = way.iter().rev().skip(1).copied().collect(); b.extend(split.iter().rev()); b.push(dock); b };
+    walk(&mut g, &[dock], 2.2);
+    talk(&mut g, Who::Dockmaster);
+    walk(&mut g, &[split.as_slice(), &west].concat(), 2.2);
+    talk(&mut g, Who::Vale);
+    walk(&mut g, &back(&west), 2.2);
+    talk(&mut g, Who::Dockmaster);
+    assert_eq!(g.world.resource::<Play>().unwrap().story.coins, 25);
+    walk(&mut g, &[split.as_slice(), &north].concat(), 2.4);
+    talk(&mut g, Who::Cart);
+    walk(&mut g, &back(&north), 2.2);
+    talk(&mut g, Who::Dockmaster);
+    let s = &g.world.resource::<Play>().unwrap().story;
+    assert_eq!(s.coins, 65);
+    assert!(s.has("done") && s.goal().2.is_none());
+}
+
+#[test]
+fn the_pier_holds_you_up_and_houses_stop_you() {
+    let (mut g, pier) = new();
+    assert!((at(&g).z - 0.9 - DECK).abs() < 0.12, "standing on the pier: {:?}", at(&g));
+    walk(&mut g, &[Vec2::new(0.0, pier.1 + 3.0)], 1.0);
+    assert!((at(&g).z - 0.9 - DECK).abs() < 0.12, "still on it at the far end: {:?}", at(&g));
+    // straight at a house from the square: stopped at its front, never through it
+    let house = Vec2::new(20.0, -84.0);
+    put(&mut g, Land::new().on(Vec2::new(9.0, -88.5)) + Vec3::Z * 1.2);
+    wait(&mut g, 0.5);
+    let d = house - at(&g).truncate();
+    look(&mut g, d);
+    key(&mut g, K::KeyW, true);
+    let mut nearest = f32::MAX;
+    for _ in 0..300 {
+        g.tick(DT);
+        nearest = nearest.min(at(&g).truncate().distance(house + d.normalize() * 4.0));
+    }
+    assert!(nearest > 1.0, "walked into the middle of the house");
+}
+
+#[test]
+fn jumping_leaves_the_ground_and_comes_back() {
+    let (mut g, _) = new();
+    let from = at(&g).z;
+    key(&mut g, K::Space, true);
+    let mut top = from;
+    for _ in 0..90 {
+        g.tick(DT);
+        key(&mut g, K::Space, false);
+        top = top.max(at(&g).z);
+    }
+    assert!(top > from + 0.8, "only {}", top - from);
+    assert!((at(&g).z - from).abs() < 0.08);
+}
+
+#[test]
+fn swimming_floats_tires_and_is_rescued_and_you_can_walk_out() {
+    let (mut g, pier) = new();
+    put(&mut g, Vec3::new(30.0, pier.1, 0.5));
+    wait(&mut g, 4.0);
+    let p = g.world.resource::<Play>().unwrap();
+    assert!(p.swimming && (at(&g).z + 0.36).abs() < 0.15, "afloat: {:?}", at(&g));
+    wait(&mut g, 24.0);
+    assert!(at(&g).truncate().length() < Vec2::new(30.0, pier.1).length(), "brought back");
+    assert!((at(&g).z - 0.9 - DECK).abs() < 0.15, "onto the pier: {:?}", at(&g));
+    // swims ashore beside the pier and walks up the beach
+    put(&mut g, Vec3::new(14.0, pier.0 - 34.0, 0.2));
+    wait(&mut g, 1.0);
+    assert!(g.world.resource::<Play>().unwrap().swimming);
+    walk(&mut g, &[Vec2::new(12.0, -118.0)], 2.0);
+    let p = g.world.resource::<Play>().unwrap();
+    assert!(!p.swimming && at(&g).z > 1.5, "{:?}", at(&g));
+}
+
+#[test]
+fn w_goes_away_from_the_camera_and_the_captain_turns_to_face_it() {
+    let (mut g, _) = new();
+    put(&mut g, Land::new().on(Vec2::new(0.0, -100.0)) + Vec3::Z);
+    wait(&mut g, 0.5);
+    let from = at(&g).truncate();
+    look(&mut g, -Vec2::X);
+    key(&mut g, K::KeyW, true);
+    wait(&mut g, 1.0);
+    let d = at(&g).truncate() - from;
+    assert!(d.x < -3.0 && d.y.abs() < 0.5, "{d:?}");
+    let p = g.world.resource::<Play>().unwrap();
+    assert!((p.yaw - heading(-Vec2::X)).abs() < 0.1);
+    let eye = g.world.get::<Transform>(p.camera).unwrap().translation;
+    assert!(eye.x > at(&g).x + 2.0, "the camera's behind: {eye:?}");
+}
+
+#[test]
+fn saying_no_leaves_the_job_open() {
+    let mut s = Story::new();
+    s.start(Who::Dockmaster);
+    s.next();
+    s.choose(2);
+    assert!(!s.talking() && !s.has("manifest"));
+    s.start(Who::Vale);
+    assert!(s.line.1.contains("Move along"));
+}

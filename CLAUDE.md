@@ -1,3 +1,22 @@
+# Driftwood Isle: read this first
+
+**Direction (the owner, Dec 26, 2026).** Driftwood is a third-person open-world pirate RPG in the manner of Skyrim and Fallout, on Hearth
+Engine, in Rust. It is not a browser game any more: `browser/`, `ship/` and `hearth/` are history. **Work in `game/`** (see `game/README.md`).
+
+- **The world is Earth-sized at 1 to 1, maybe bigger.** Built up piece by piece; the first piece is Driftwood Isle.
+- **High-end models, made in Blender** by scripts in `blender/`, all our own designs.
+- **Show the owner high-resolution (4K) screenshots** of what changed.
+- **Hearth Engine is private and this repo is public.** Never copy engine code here. The game builds against a copy of
+  `Hearth-Organization/hearth-engine-rust` next to this folder.
+- **Anything added to or fixed in the engine goes to its owner, Dragongamer9**, as a pull request from a `jacob/<short-name>` branch, one
+  thing each. Never push to its `main`, and never merge or close the pull request. Follow that repo's own `CLAUDE.md`.
+- Known engine wish: `sky()` in `shader.wgsl` goes from horizon to ground light within about 15 degrees, which draws hard lines across
+  faces in shade. The game gets round it with `Environment::gi`.
+
+The rest of this page is GPT's older handoff. Its world and story notes still hold; its build notes are about the old versions.
+
+---
+
 # Claude handoff — Driftwood Isle
 
 ## Owner and goal

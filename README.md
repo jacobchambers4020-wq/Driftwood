@@ -1,6 +1,11 @@
 # Driftwood Isle
 
-Original open-world pirate RPG prototype.
+Original third-person open-world pirate RPG, on Hearth Engine.
+
+- **[The game](game/)**: how to build and play it.
+- [Blender models](blender/): the scripts that make its characters.
+
+Older prototypes and notes:
 
 - [Claude handoff](CLAUDE.md): project background, development plan and troubleshooting.
 - [Browser game 0.24](browser/index.html): run `python3 -m http.server 8000` at the repository root and visit `http://localhost:8000/browser/`.

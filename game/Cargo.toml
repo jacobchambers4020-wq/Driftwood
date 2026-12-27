@@ -1,0 +1,28 @@
+# Driftwood Isle, the third-person game. Hearth Engine is private and is NOT in this repo: put a copy of
+# hearth-engine-rust next to the Driftwood folder (see README.md).
+[package]
+name = "driftwood"
+version = "0.0.0"
+edition = "2021"
+publish = false
+
+[workspace]
+
+[dependencies]
+hearth-game = { path = "../../hearth-engine-rust/hearth-game" }
+hearth-world = { path = "../../hearth-engine-rust/hearth-world" }
+hearth-physics = { path = "../../hearth-engine-rust/hearth-physics" }
+hearth-render = { path = "../../hearth-engine-rust/hearth-render" }
+hearth-kits = { path = "../../hearth-engine-rust/hearth-kits" }
+hearth-assets = { path = "../../hearth-engine-rust/hearth-assets" }
+glam = "0.34"
+egui = "0.37"
+winit = "0.30"
+
+[profile.release]
+opt-level = 3
+
+# The engine is slow to play unoptimised, so tests build it optimised too.
+[profile.dev]
+opt-level = 2
+debug = false

@@ -1,0 +1,119 @@
+// Everything people say. How it's written: hearth-kits' dialogue (== part, Who: line, * choice -> part, [set flag]).
+
+== dock_new
+Dockmaster: Another one off the mail boat with no ship and no papers. You looking for work, or just dripping on my pier?
+* What's the job? -> dock_job
+* Where am I? -> dock_where
+* Just passing through. -> end
+
+== dock_where
+Dockmaster: Driftwood Isle, East Sea. Harbour, village, the Marine fort up the west road, and Red Pass to the north if you're tired of living.
+* What's the job? -> dock_job
+* I'll look around. -> end
+
+== dock_job
+Dockmaster: This manifest came sealed, and it stays sealed. Take it up the west road to Lieutenant Vale at the fort. Bring me her receipt and there's 25 coins in it.
+* I'll take it. -> dock_yes
+* What's in it? -> dock_what
+* Find someone else. -> end
+
+== dock_what
+Dockmaster: Cargo lists. Dull ones. Which is why I'd like to know who keeps asking about them.
+* I'll take it. -> dock_yes
+* Find someone else. -> end
+
+== dock_yes
+Dockmaster: Good. Past the well, then left where the road splits. Don't open it. [set manifest]
+-> end
+
+== dock_wait_vale
+Dockmaster: Vale's outside the fort gate, up the west road. The seal had better still be on that manifest.
+-> end
+
+== vale_new
+Lt. Vale: Move along, sailor. The fort's closed unless you've business with the Marines.
+-> end
+
+== vale_manifest
+Lt. Vale: The harbour manifest. And the seal's whole. You're already doing better than the last one.
+Lt. Vale: One cart short. It left for the north shore three days ago, by Red Pass, and never got there.
+* Bandits? -> vale_bandits
+* Not my problem. -> vale_sign
+
+== vale_bandits
+Lt. Vale: Bandits take the cargo and leave the cart. Or they take both. Nobody's found either.
+-> vale_sign
+
+== vale_sign
+Lt. Vale: Here's my receipt. Tell the dockmaster what I told you. [set receipt]
+-> end
+
+== vale_wait
+Lt. Vale: Take the receipt down to the harbour. And keep your eyes open up north.
+-> end
+
+== vale_after
+Lt. Vale: So the axle went and somebody helped themselves. I'll put two more on the pass. Good work, sailor.
+-> end
+
+== dock_receipt
+Dockmaster: Signed and dated. Here's your 25. What's that face for? [set paid]
+Dockmaster: A cart missing? That was my cart. Find it and bring me the cargo seal, and I'll pay you 40.
+* I'll go to Red Pass. -> dock_cart_yes
+* Let me rest first. -> end
+
+== dock_cart
+Dockmaster: Still want that 40? Find my cart up in Red Pass and bring me its seal.
+* I'll go now. -> dock_cart_yes
+* Not yet. -> end
+
+== dock_cart_yes
+Dockmaster: North from the split, up between the red mountains. Watch your footing. [set cart]
+-> end
+
+== dock_wait_cart
+Dockmaster: Red Pass. North road, between the mountains. You can't miss it, and I'm told it doesn't miss either.
+-> end
+
+== cart_early
+Broken cart: A cargo cart on its side, one wheel off. The crates have been forced open.
+-> end
+
+== cart_search
+Broken cart: The axle has snapped clean through. No, not snapped. Sawn, halfway, then left for the hill to finish.
+Broken cart: Under the driver's bench you find the harbour's brass cargo seal. [set seal]
+-> end
+
+== cart_done
+Broken cart: Nothing left here but splinters and a sawn axle.
+-> end
+
+== dock_seal
+Dockmaster: That's my seal. And the axle was sawn? Somebody knew the road and knew the day.
+Dockmaster: Forty, as promised. Keep it quiet for now. I'll want you again, sailor. [set done]
+-> end
+
+== dock_done
+Dockmaster: Still thinking about that axle. When I've got a name, I'll have work for you.
+-> end
+
+== merchant
+Marlow: Rope, lamp oil, salt pork, regret. All at honest prices, and none of it for sale until the next ship's in.
+-> end
+
+== sailor
+Old Tam: See that ship at the end of the pier? The Rose of Brine. Forty years I sailed her. She still doesn't like me.
+* Will she take me aboard? -> sailor_aboard
+* Fair winds. -> end
+
+== sailor_aboard
+Old Tam: Not without coin, or a name worth knowing. You've neither yet. Give it time.
+-> end
+
+== fisher
+Edda: Swim out past the pier and mind your strength. When it goes, it goes all at once. We've fished three out this month.
+-> end
+
+== marine
+Marine: Lieutenant's by the gate. I'm by the wall. That's the whole of it.
+-> end

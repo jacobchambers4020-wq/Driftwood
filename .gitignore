@@ -4,3 +4,7 @@ target/
 .DS_Store
 .env
 .env.*
+
+game/target/
+blender/*.blend
+blender/*.blend1
