@@ -1,0 +1,6 @@
+launch.log
+*.log
+target/
+.DS_Store
+.env
+.env.*

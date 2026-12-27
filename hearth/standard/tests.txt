@@ -1,0 +1,9 @@
+running 5 tests
+test tests::rescue ... ok
+test tests::delivery ... ok
+test tests::cart_route ... ok
+test tests::hearth_input_and_camera ... ok
+test tests::import_models ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.47s
+

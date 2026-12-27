@@ -1,0 +1,1911 @@
+{
+ "format": 1,
+ "entities": [
+  {
+   "id": 1,
+   "components": {
+    "Name": "island",
+    "Transform": {
+     "translation": [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/island.glb"
+    }
+   }
+  },
+  {
+   "id": 3,
+   "components": {
+    "Name": "sea-beast",
+    "Transform": {
+     "translation": [
+      73.0,
+      36.0,
+      -0.25
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/sea-beast.glb"
+    }
+   }
+  },
+  {
+   "id": 4,
+   "components": {
+    "Name": "skiff",
+    "Transform": {
+     "translation": [
+      -4,
+      -51.8,
+      0.24
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/skiff.glb"
+    }
+   }
+  },
+  {
+   "id": 5,
+   "components": {
+    "Name": "Rose of Brine \u2022 Merchant",
+    "Transform": {
+     "translation": [
+      6.15,
+      -57.4,
+      0
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/merchant-brig.glb"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "components": {
+    "Name": "dockmaster",
+    "Transform": {
+     "translation": [
+      3.0,
+      -24.0,
+      2.0815377235412598
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/dockmaster.glb"
+    }
+   }
+  },
+  {
+   "id": 8,
+   "components": {
+    "Name": "merchant",
+    "Transform": {
+     "translation": [
+      7.0,
+      -27.0,
+      2.0807321071624756
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/merchant.glb"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "components": {
+    "Name": "sailor",
+    "Transform": {
+     "translation": [
+      -4.0,
+      -18.0,
+      2.1063172817230225
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/sailor.glb"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "components": {
+    "Name": "captain",
+    "Transform": {
+     "translation": [
+      2.0,
+      -39.0,
+      1.8414032459259033
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/captain.glb"
+    }
+   }
+  },
+  {
+   "id": 11,
+   "components": {
+    "Name": "recruit",
+    "Transform": {
+     "translation": [
+      -23.0,
+      -7.0,
+      2.209218978881836
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/recruit.glb"
+    }
+   }
+  },
+  {
+   "id": 12,
+   "components": {
+    "Name": "training-post",
+    "Transform": {
+     "translation": [
+      -5.0,
+      -13.0,
+      2.2034595012664795
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/training-post.glb"
+    }
+   }
+  },
+  {
+   "id": 13,
+   "components": {
+    "Name": "water",
+    "Transform": {
+     "translation": [
+      0.0,
+      -0.0,
+      0.0
+     ],
+     "rotation": [
+      0.0,
+      0,
+      0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/water.glb"
+    }
+   }
+  },
+  {
+   "id": 14,
+   "components": {
+    "Name": "Sun",
+    "Transform": {
+     "translation": [
+      0.0,
+      0.0,
+      40.0
+     ],
+     "rotation": [
+      0.29237170472273677,
+      0,
+      0,
+      0.9563047559630354
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Sun": {
+     "color": [
+      1,
+      0.9,
+      0.76
+     ],
+     "intensity": 3.2
+    }
+   }
+  },
+  {
+   "id": 15,
+   "components": {
+    "Name": "Harbor overlook",
+    "Transform": {
+     "translation": [
+      4,
+      -94,
+      14
+     ],
+     "rotation": [
+      -0.10452846326765346,
+      0,
+      0,
+      0.9945218953682733
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "View": {
+     "fov": 54,
+     "near": 0.08,
+     "far": 1800
+    }
+   }
+  },
+  {
+   "id": 114,
+   "components": {
+    "Name": "Marine station",
+    "Transform": {
+     "translation": [
+      -50,
+      8,
+      3
+     ],
+     "rotation": [
+      0,
+      0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/fort.glb"
+    }
+   }
+  },
+  {
+   "id": 115,
+   "components": {
+    "Name": "Red Pass camp",
+    "Transform": {
+     "translation": [
+      -24,
+      47,
+      12
+     ],
+     "rotation": [
+      0,
+      0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/camp.glb"
+    }
+   }
+  },
+  {
+   "id": 116,
+   "components": {
+    "Name": "Temple of the Tides",
+    "Transform": {
+     "translation": [
+      57,
+      24,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/temple.glb"
+    }
+   }
+  },
+  {
+   "id": 117,
+   "components": {
+    "Name": "Lt. Vale",
+    "Transform": {
+     "translation": [
+      -50,
+      -5,
+      2.9418861735840767
+     ],
+     "rotation": [
+      0,
+      0,
+      1.0,
+      6.123233995736766e-17
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/marine.glb"
+    }
+   }
+  },
+  {
+   "id": 118,
+   "components": {
+    "Name": "Marine 1",
+    "Transform": {
+     "translation": [
+      -53,
+      -4,
+      3.0
+     ],
+     "rotation": [
+      0,
+      0,
+      1.0,
+      6.123233995736766e-17
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/marine.glb"
+    }
+   }
+  },
+  {
+   "id": 119,
+   "components": {
+    "Name": "Marine 2",
+    "Transform": {
+     "translation": [
+      -47,
+      -4,
+      3.0
+     ],
+     "rotation": [
+      0,
+      0,
+      1.0,
+      6.123233995736766e-17
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/marine.glb"
+    }
+   }
+  },
+  {
+   "id": 120,
+   "components": {
+    "Name": "Marine 3",
+    "Transform": {
+     "translation": [
+      -56,
+      9,
+      3.0
+     ],
+     "rotation": [
+      0,
+      0,
+      1.0,
+      6.123233995736766e-17
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/marine.glb"
+    }
+   }
+  },
+  {
+   "id": 121,
+   "components": {
+    "Name": "Marine 4",
+    "Transform": {
+     "translation": [
+      -45,
+      9,
+      3.0
+     ],
+     "rotation": [
+      0,
+      0,
+      1.0,
+      6.123233995736766e-17
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/marine.glb"
+    }
+   }
+  },
+  {
+   "id": 122,
+   "components": {
+    "Name": "Pass bandit 1",
+    "Transform": {
+     "translation": [
+      -24,
+      43,
+      12.0
+     ],
+     "rotation": [
+      0,
+      0,
+      1.0,
+      6.123233995736766e-17
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/bandit.glb"
+    }
+   }
+  },
+  {
+   "id": 123,
+   "components": {
+    "Name": "Pass bandit 2",
+    "Transform": {
+     "translation": [
+      -22,
+      46,
+      12.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.9800665778412416,
+      -0.1986693307950611
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/bandit.glb"
+    }
+   }
+  },
+  {
+   "id": 124,
+   "components": {
+    "Name": "Pass bandit 3",
+    "Transform": {
+     "translation": [
+      -26,
+      48,
+      12.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.9210609940028851,
+      -0.38941834230865036
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/bandit.glb"
+    }
+   }
+  },
+  {
+   "id": 125,
+   "components": {
+    "Name": "Pass bandit 4",
+    "Transform": {
+     "translation": [
+      -25.5,
+      45,
+      12.0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.8253356149096783,
+      -0.5646424733950354
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/bandit.glb"
+    }
+   }
+  },
+  {
+   "id": 526,
+   "components": {
+    "Name": "Marine patrol \u2022 Sentinel",
+    "Model": {
+     "file": "models/marine-brig.glb"
+    },
+    "Transform": {
+     "translation": [
+      -79.65,
+      8,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": 527,
+   "components": {
+    "Name": "Marine landing",
+    "Model": {
+     "file": "models/naval-pier.glb"
+    },
+    "Transform": {
+     "translation": [
+      0,
+      0,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.0,
+      1.0
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": 528,
+   "components": {
+    "Name": "Fishing boat 1",
+    "Model": {
+     "file": "models/fishing-1.glb"
+    },
+    "Transform": {
+     "translation": [
+      -7.7,
+      -59,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      -0.20791169081775931,
+      0.9781476007338057
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": 529,
+   "components": {
+    "Name": "Fishing boat 2",
+    "Model": {
+     "file": "models/fishing-2.glb"
+    },
+    "Transform": {
+     "translation": [
+      15.2,
+      -54,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.4694715627858908,
+      0.882947592858927
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": 530,
+   "components": {
+    "Name": "Fishing boat 3",
+    "Model": {
+     "file": "models/fishing-3.glb"
+    },
+    "Transform": {
+     "translation": [
+      15.8,
+      -63.3,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      -0.25881904510252074,
+      0.9659258262890683
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": 531,
+   "components": {
+    "Name": "Fishing boat 4",
+    "Model": {
+     "file": "models/fishing-4.glb"
+    },
+    "Transform": {
+     "translation": [
+      3,
+      -73.7,
+      0
+     ],
+     "rotation": [
+      0,
+      0,
+      0.8191520442889918,
+      0.5735764363510462
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    }
+   }
+  },
+  {
+   "id": 832,
+   "components": {
+    "Name": "Echo Grotto",
+    "Transform": {
+     "translation": [
+      -10,
+      96,
+      9
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/echo-cave.glb"
+    }
+   }
+  },
+  {
+   "id": 833,
+   "components": {
+    "Name": "Neral \u2022 Fishman",
+    "Transform": {
+     "translation": [
+      -10,
+      88,
+      9.31
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Model": {
+     "file": "models/fishman.glb"
+    }
+   }
+  },
+  {
+   "id": 834,
+   "components": {
+    "Name": "Grotto light 0",
+    "Transform": {
+     "translation": [
+      -8.8,
+      90.5,
+      12.5
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Lamp": {
+     "color": [
+      1,
+      0.74,
+      0.43
+     ],
+     "intensity": 10.83,
+     "range": 9,
+     "size": 0.65
+    }
+   }
+  },
+  {
+   "id": 835,
+   "components": {
+    "Name": "Grotto light 1",
+    "Transform": {
+     "translation": [
+      -11.9,
+      86,
+      11
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Lamp": {
+     "color": [
+      0.12,
+      0.86,
+      1
+     ],
+     "intensity": 20.14,
+     "range": 9,
+     "size": 0.65
+    }
+   }
+  },
+  {
+   "id": 836,
+   "components": {
+    "Name": "Grotto light 2",
+    "Transform": {
+     "translation": [
+      -7.45,
+      87,
+      10
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Lamp": {
+     "color": [
+      0.06,
+      0.83,
+      0.79
+     ],
+     "intensity": 9.12,
+     "range": 9,
+     "size": 0.65
+    }
+   }
+  },
+  {
+   "id": 837,
+   "components": {
+    "Name": "Grotto light 3",
+    "Transform": {
+     "translation": [
+      -10,
+      94,
+      11
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Lamp": {
+     "color": [
+      0.18,
+      0.69,
+      0.86
+     ],
+     "intensity": 14.82,
+     "range": 9,
+     "size": 0.65
+    }
+   }
+  },
+  {
+   "id": 838,
+   "components": {
+    "Name": "Grotto light 4",
+    "Transform": {
+     "translation": [
+      -12.4,
+      98,
+      11.8
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Lamp": {
+     "color": [
+      1,
+      0.39,
+      0.12
+     ],
+     "intensity": 17.48,
+     "range": 9,
+     "size": 0.65
+    }
+   }
+  },
+  {
+   "id": 839,
+   "components": {
+    "Name": "Grotto light 5",
+    "Transform": {
+     "translation": [
+      -7.6,
+      98,
+      11.8
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Lamp": {
+     "color": [
+      1,
+      0.39,
+      0.12
+     ],
+     "intensity": 17.48,
+     "range": 9,
+     "size": 0.65
+    }
+   }
+  },
+  {
+   "id": 840,
+   "components": {
+    "Name": "Grotto light 6",
+    "Transform": {
+     "translation": [
+      -10,
+      83,
+      11
+     ],
+     "rotation": [
+      0,
+      0,
+      0,
+      1
+     ],
+     "scale": [
+      1,
+      1,
+      1
+     ]
+    },
+    "Lamp": {
+     "color": [
+      0.12,
+      0.64,
+      0.91
+     ],
+     "intensity": 19.0,
+     "range": 9,
+     "size": 0.65
+    }
+   }
+  },
+  {
+   "id": 5040,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22,
+      40,
+      12.959999999999999
+     ],
+     "scale": [
+      1.6,
+      2.2,
+      0.16
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5041,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.76,
+      40,
+      13.14
+     ],
+     "scale": [
+      0.1,
+      2.2,
+      0.17
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5042,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.76,
+      40,
+      13.33
+     ],
+     "scale": [
+      0.1,
+      2.2,
+      0.17
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5043,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.76,
+      40,
+      13.52
+     ],
+     "scale": [
+      0.1,
+      2.2,
+      0.17
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5044,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.75,
+      39,
+      13.24
+     ],
+     "scale": [
+      0.12,
+      0.12,
+      0.94
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.066,
+      0.037,
+      0.023,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5045,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.75,
+      41,
+      13.24
+     ],
+     "scale": [
+      0.12,
+      0.12,
+      0.94
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.066,
+      0.037,
+      0.023,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5046,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.58,
+      38.15,
+      12.86
+     ],
+     "scale": [
+      0.12,
+      2,
+      0.13
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5047,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.91,
+      40,
+      12.81
+     ],
+     "scale": [
+      1.13,
+      1.13,
+      0.18
+     ],
+     "rotation": [
+      0,
+      0.7071080798594735,
+      0,
+      0.7071054825112363
+     ]
+    },
+    "Primitive": {
+     "shape": "Cylinder",
+     "color": [
+      0.066,
+      0.037,
+      0.023,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5048,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -23.02,
+      40,
+      12.81
+     ],
+     "scale": [
+      0.82,
+      0.82,
+      0.06
+     ],
+     "rotation": [
+      0,
+      0.7071080798594735,
+      0,
+      0.7071054825112363
+     ]
+    },
+    "Primitive": {
+     "shape": "Cylinder",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5049,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -23.06,
+      40,
+      12.81
+     ],
+     "scale": [
+      0.23,
+      0.23,
+      0.08
+     ],
+     "rotation": [
+      0,
+      0.7071080798594735,
+      0,
+      0.7071054825112363
+     ]
+    },
+    "Primitive": {
+     "shape": "Cylinder",
+     "color": [
+      0.95,
+      0.5,
+      0.08,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5050,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.24,
+      40,
+      13.14
+     ],
+     "scale": [
+      0.1,
+      2.2,
+      0.17
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5051,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.24,
+      40,
+      13.33
+     ],
+     "scale": [
+      0.1,
+      2.2,
+      0.17
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5052,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.24,
+      40,
+      13.52
+     ],
+     "scale": [
+      0.1,
+      2.2,
+      0.17
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5053,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.25,
+      39,
+      13.24
+     ],
+     "scale": [
+      0.12,
+      0.12,
+      0.94
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.066,
+      0.037,
+      0.023,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5054,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.25,
+      41,
+      13.24
+     ],
+     "scale": [
+      0.12,
+      0.12,
+      0.94
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.066,
+      0.037,
+      0.023,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5055,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.42,
+      38.15,
+      12.86
+     ],
+     "scale": [
+      0.12,
+      2,
+      0.13
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5056,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.09,
+      40,
+      12.81
+     ],
+     "scale": [
+      1.13,
+      1.13,
+      0.18
+     ],
+     "rotation": [
+      0,
+      0.7071080798594735,
+      0,
+      0.7071054825112363
+     ]
+    },
+    "Primitive": {
+     "shape": "Cylinder",
+     "color": [
+      0.066,
+      0.037,
+      0.023,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5057,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -20.98,
+      40,
+      12.81
+     ],
+     "scale": [
+      0.82,
+      0.82,
+      0.06
+     ],
+     "rotation": [
+      0,
+      0.7071080798594735,
+      0,
+      0.7071054825112363
+     ]
+    },
+    "Primitive": {
+     "shape": "Cylinder",
+     "color": [
+      0.32,
+      0.13,
+      0.045,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5058,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -20.94,
+      40,
+      12.81
+     ],
+     "scale": [
+      0.23,
+      0.23,
+      0.08
+     ],
+     "rotation": [
+      0,
+      0.7071080798594735,
+      0,
+      0.7071054825112363
+     ]
+    },
+    "Primitive": {
+     "shape": "Cylinder",
+     "color": [
+      0.95,
+      0.5,
+      0.08,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5059,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22,
+      40.27,
+      13.49
+     ],
+     "scale": [
+      1.14,
+      1,
+      1
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.54,
+      0.25,
+      0.08,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5060,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -22.39,
+      40.27,
+      13.49
+     ],
+     "scale": [
+      0.08,
+      1.03,
+      1.03
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.95,
+      0.5,
+      0.08,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  },
+  {
+   "id": 5061,
+   "components": {
+    "Name": "Red Pass \u2022 lost cart",
+    "Transform": {
+     "translation": [
+      -21.61,
+      40.27,
+      13.49
+     ],
+     "scale": [
+      0.08,
+      1.03,
+      1.03
+     ],
+     "rotation": [
+      0,
+      0.0,
+      0,
+      1.0
+     ]
+    },
+    "Primitive": {
+     "shape": "Cube",
+     "color": [
+      0.95,
+      0.5,
+      0.08,
+      1
+     ],
+     "metallic": 0.08,
+     "roughness": 0.8
+    }
+   }
+  }
+ ]
+}
