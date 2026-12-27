@@ -1,0 +1,717 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Driftwood Isle • The Tide Pearl</title>
+<style>
+*{box-sizing:border-box}body{background:#081f25;color:#fff3dc;margin:0;font:16px system-ui}main{max-width:720px;margin:auto;padding:0 0 max(22px,env(safe-area-inset-bottom))}header{display:flex;justify-content:space-between;align-items:center;padding:16px 5%;font:bold 11px system-ui;color:#e8bf76;letter-spacing:2px}img{width:100%;display:block;aspect-ratio:1.6;object-fit:cover}section{padding:20px 5%}small{color:#86d4bc;letter-spacing:1.6px;font:bold 11px system-ui}h1{font:normal clamp(30px,7vw,44px) Georgia;margin:6px 0}p{color:#dce7df;line-height:1.5;margin:9px 0 18px}button{font:600 16px system-ui;color:#fff3dc;background:#10343a;cursor:pointer;touch-action:manipulation;border:1px solid #406061;border-radius:9px;padding:13px 15px;text-align:left;width:100%;margin-bottom:9px}button:after{content:"›";float:right}button:first-child{background:#edc279;color:#122931;border-color:#edc279}button:hover{filter:brightness(1.14)}header button{width:auto;padding:6px 10px;font-size:12px;margin:0}header button:after{content:""}@media(min-width:850px){main{max-width:1280px;display:grid;grid-template-columns:56% 44%;align-items:center;min-height:80vh}header{grid-column:1/-1}section{padding:5%}}
+
+.scene{position:relative}#art{aspect-ratio:auto;height:auto}.pin,.pin:first-child{position:absolute;transform:translate(-50%,-50%);width:auto;padding:6px 9px;background:#06282bee;color:#ffedc5;border:1px solid #ffc975;border-radius:22px;font-size:14px;margin:0;box-shadow:0 2px 8px #0006}.pin:after{content:''}.pin[aria-pressed=true]{background:#ffd489;color:#09242a}.light{position:absolute;left:64%;top:34%;width:10px;height:12px;background:#fff9cb;box-shadow:0 0 20px 10px #ffc55c;border-radius:50%}#goal{color:#ffcf89;margin-bottom:16px;font-weight:600;font-size:15px}#choices{display:grid;grid-template-columns:1fr 1fr;gap:8px}#choices button{margin:0;grid-column:span 2}main:has(.pin) #choices button:nth-last-child(n+2){grid-column:span 1}@media(max-width:500px){.pin,.pin:first-child{font-size:12px;padding:5px 7px}.pin:before{content:'';position:absolute;inset:-8px 0}section{padding-top:14px}#choices button{padding:12px 10px}}@media(min-width:850px){.scene{position:sticky;top:12px}}
+
+nav,dialog{color:#fff3dc;background:#081f25}nav,dialog div.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;padding:8px}nav button,dialog button,nav button:first-child,dialog button:first-child{width:auto;margin:0;font-size:14px;text-align:center;padding:12px;background:#12383d;color:#ffdf9e;border:1px solid #547777}nav button:after,dialog button:after{content:none}dialog{width:min(1100px,100%);max-width:100%;max-height:98dvh;padding:8px;border:1px solid #59878a;border-radius:10px}dialog::backdrop{background:#03161aee}#chart{position:relative;overflow:hidden;cursor:crosshair}#chart img{aspect-ratio:1.5}#ship{position:absolute;transform:translate(-50%,-50%);font-size:clamp(17px,3vw,32px);line-height:1.2;background:#102e38;border:2px solid gold;border-radius:50%;pointer-events:none}#report,#log{text-align:center;color:#ffda92;display:block}#report{margin:10px 0;min-height:42px}dialog p{font-size:15px;margin:8px}#log:empty{display:none}nav{position:sticky;top:0;z-index:4}#log{flex-basis:100%;font-size:14px}
+
+#atlas{background:radial-gradient(ellipse at 35% 45%,#154857,#041820 72%);border:1px solid #736344;width:min(980px,100%);padding:12px;color:#fff2d4}#atlas[open]{display:block}#atlas header{padding:4px 6px;font:24px Georgia;letter-spacing:0}#globe{display:block;width:100%;height:auto;aspect-ratio:1;touch-action:none;cursor:grab}#globe:active{cursor:grabbing}.screen{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:10px}.deck{padding:6px}.deck button{flex:1 0 auto}#atlas .tools{padding:5px 0}#atlas #report{font-size:16px;margin:8px 0}#atlas p{color:#c8dbda;line-height:1.45}#atlas button{min-height:42px;padding:10px}#atlas .deck strong{color:#ffc97f}#atlas .deck b{color:#74f2e7}@media(max-width:700px){.screen{display:block}#globe{max-width:47dvh;margin:auto}#atlas{padding:6px}.deck{padding:2px}#atlas p{font-size:14px}#atlas header{font-size:20px}}
+#falls{max-width:min(94vw,690px)}#falls img{height:auto;max-height:48dvh;object-fit:cover}#falls .tools{display:flex;margin:12px 0;gap:6px}#falls button{flex:1;text-align:center}#passes button{flex:1 1 42%}</style><nav><button id=trial>Watch playtest</button><button id=mapBtn>World globe</button><output id=log></output></nav><dialog id=atlas><header>The Full Seas<button id=closeMap>Back to island</button></header><img id=texture style="display:none" src="../../assets/browser/1e30cb71711d0bbabc9dcf8cbee626a0bd9c17cff4e959069fc79f6fb3bc160c.png"><div class=screen><div><canvas id=globe width=800 height=800 tabindex=0 aria-label="Drag to rotate the world. Tap to sail."></canvas><div class=tools><button id=minus aria-label="Zoom out">−</button><button id=wallView>Peaks</button><button id=join>Pole</button><button id=beltView>Far side</button><button id=plus aria-label="Zoom in">+</button></div></div><div class=deck><output id=report aria-live=polite></output><div class=tools><button id=find>Find ship</button><button id=again>Reset ship</button><button id=south>Start south</button></div><p><strong>Mountain Wall</strong> · The peaks rise above the clouds. Only four waterfalls cross the range. Choose a pass to sail to its base.</p><div class=tools id=passes></div><p><b>Calm Belt</b> · Loops over both poles in turquoise. All ships stop on entry and stay stuck until reset.</p><div class=tools><button id=wall>Test peaks</button><button id=belt>Test calm belt</button></div><p>Drag to spin, tap to sail. The test ship ignores ordinary islands and stays separate from your island adventure.</p></div></div></dialog><dialog id=falls><header id=passName></header><img src="../../assets/browser/51985f3b085f788531176fdeb4856812aaf228df1c2063b04c5ace0ac7c14a23.png" alt="A ship climbing the falls between snowbound summits"><div style="padding:12px"><progress style="width:100%;accent-color:turquoise" max=3 id=rise></progress><p id=hint aria-live=polite></p><div class=tools id=steer></div><button id=retreat>Return to the foot of the falls</button></div></dialog><main><header>✦ THE TIDE PEARL · 0.11<button id=reset>Restart</button></header><div class="scene"><img id=art alt=""><div id=pins></div></div><section aria-live=polite><small id=rank></small><h1 id=title></h1><p id=story></p><aside hidden id=goal></aside><div id=choices></div></section></main>
+<script>
+const pages={
+  "start": {
+    "site": "Reach",
+    "title": "Driftwood Isle",
+    "text": "You arrive with no boat and no allegiance. A supply cart has vanished on the north road. Beyond the eastern reef, a bell rings underwater.",
+    "options": [
+      [
+        "Visit the Marine base",
+        "fort"
+      ],
+      [
+        "Climb Red Pass",
+        "pass"
+      ],
+      [
+        "Swim to the temple",
+        "shore"
+      ],
+      [
+        "Inspect the ships",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "boats": {
+    "site": "Ships",
+    "title": "The merchant’s anchorage",
+    "text": "Four fishing boats gather around the Rose of Brine. A crate swings from her cargo hoist. The green skiff waits on the other side of the pier.",
+    "options": [
+      [
+        "Talk to the angler",
+        "angler"
+      ],
+      [
+        "Ask about the cargo",
+        "cargoLog"
+      ],
+      [
+        "Walk to the Marine pier",
+        "pier"
+      ],
+      [
+        "Return to the island",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "fort": {
+    "site": "Fort",
+    "title": "An offer from Vale",
+    "text": "“We need a scout. Bring back the medicine stolen at Red Pass and I’ll put your name on the patrol roll. You can leave the service at any time.”",
+    "options": [
+      [
+        "Enlist as a Marine",
+        "marine"
+      ],
+      [
+        "Inspect the patrol ship",
+        "pier"
+      ],
+      [
+        "Stay independent",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "marine": {
+    "site": "Lookout",
+    "title": "Marine recruit",
+    "text": "Vale hands you a blue sash and a sealed order. Find the four bandits in the mountain camp and recover the medicine.",
+    "options": [
+      [
+        "Board the Sentinel",
+        "aboard"
+      ],
+      [
+        "Take the patrol road",
+        "patrol"
+      ],
+      [
+        "Resign and return the sash",
+        "start"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "patrol": {
+    "site": "Pass",
+    "title": "The missing medicine",
+    "text": "The bandit lookout spots your sash. The crates are by the tents. You can try the order or approach through the smoke.",
+    "options": [
+      [
+        "Circle the mountain to the north",
+        "caveM"
+      ],
+      [
+        "Read the surrender order",
+        "order"
+      ],
+      [
+        "Sneak behind the tents",
+        "cargo"
+      ],
+      [
+        "Return to Vale",
+        "marine"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "order": {
+    "site": "Pass",
+    "title": "A standoff",
+    "text": "“Four of us and one of you,” the lookout laughs. The ridge answers with a second echo.",
+    "options": [
+      [
+        "Call for an imaginary patrol",
+        "cargo"
+      ],
+      [
+        "Fall back",
+        "marine"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "cargo": {
+    "site": "Pass",
+    "title": "Cargo secured",
+    "text": "The bandits scatter down the ravine. In the supply chest you find the medicine and a brass key crusted with salt.",
+    "options": [
+      [
+        "Deliver the medicine",
+        "honor"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "honor": {
+    "site": "Lookout",
+    "title": "Marine scout",
+    "text": "Vale pins a brass star to your sash. “Keep the key. That lock has been under the tide longer than I’ve been alive.”",
+    "options": [
+      [
+        "Dive with the key",
+        "diveM"
+      ],
+      [
+        "Resign and keep the key",
+        "key"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "pass": {
+    "site": "Pass",
+    "title": "The Red Pass gang",
+    "text": "Four outlaws guard the fire. Their lookout offers a salt-stained key in exchange for your help hiding their tracks.",
+    "options": [
+      [
+        "Circle the mountain to the north",
+        "caveF"
+      ],
+      [
+        "Brush away the tracks",
+        "key"
+      ],
+      [
+        "Take the side trail",
+        "ledge"
+      ],
+      [
+        "Leave the camp",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "ledge": {
+    "site": "Pass",
+    "title": "The goat trail",
+    "text": "From above the tents you see a spare key tied to the flagpole. You cut it free while the lookout watches the road.",
+    "options": [
+      [
+        "Head for the inlet",
+        "key"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "key": {
+    "site": "Tides",
+    "title": "Keeper of the key",
+    "text": "You reach the inlet as a free sailor. The key matches a symbol carved just below the surface.",
+    "options": [
+      [
+        "Dive with the key",
+        "diveF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "shore": {
+    "site": "Tides",
+    "title": "Temple of the Tides",
+    "text": "Half the sanctuary lies below the waterline. The lower gate is locked. A carving shows a flag above a mountain camp.",
+    "options": [
+      [
+        "Search Red Pass",
+        "pass"
+      ],
+      [
+        "Return to the harbor",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "diveM": {
+    "site": "Dive",
+    "title": "One breath",
+    "text": "The key turns. Through the arch you see a glimmer far below and a stair leading toward a shaft of sunlight.",
+    "options": [
+      [
+        "Follow the submerged stairs",
+        "endM"
+      ],
+      [
+        "Chase the glimmer",
+        "airM"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "airM": {
+    "site": "Tides",
+    "title": "Out of air",
+    "text": "You break the surface beneath the jade arch. The glimmer was a reflection. The gate is still open.",
+    "options": [
+      [
+        "Catch your breath and retry",
+        "diveM"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "endM": {
+    "site": "Dive",
+    "title": "The tide pearl",
+    "text": "Marine scout • You surface inside the shrine and lift a pearl from the altar. Vale orders the inlet charted for the fleet.",
+    "options": [
+      [
+        "Start another voyage",
+        "start"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "diveF": {
+    "site": "Dive",
+    "title": "One breath",
+    "text": "The key turns. Through the arch you see a glimmer far below and a stair leading toward a shaft of sunlight.",
+    "options": [
+      [
+        "Follow the submerged stairs",
+        "endF"
+      ],
+      [
+        "Chase the glimmer",
+        "airF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "airF": {
+    "site": "Tides",
+    "title": "Out of air",
+    "text": "You break the surface beneath the jade arch. The glimmer was a reflection. The gate is still open.",
+    "options": [
+      [
+        "Catch your breath and retry",
+        "diveF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "endF": {
+    "site": "Dive",
+    "title": "The tide pearl",
+    "text": "Free sailor • You surface inside the shrine and lift a pearl from the altar. You keep the route to the hidden chamber to yourself.",
+    "options": [
+      [
+        "Start another voyage",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "angler": {
+    "site": "Fishing",
+    "title": "A line in the water",
+    "text": "“See those red topsails? I sell my catch to the Rose. Last night her crew hauled up a bell from the inlet. Funny thing is, you can still hear it ringing down there.”",
+    "options": [
+      [
+        "Find the cave behind the mountain",
+        "caveF"
+      ],
+      [
+        "Visit the inlet",
+        "shore"
+      ],
+      [
+        "Look at the merchant ship",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "cargoLog": {
+    "site": "Ships",
+    "title": "One crate short",
+    "text": "The purser turns his ledger around. “Twelve cases of medicine ashore. Only eleven reached the fort. A cart took the last one up Red Pass.”",
+    "options": [
+      [
+        "Track the missing cart",
+        "pass"
+      ],
+      [
+        "Report to Lieutenant Vale",
+        "fort"
+      ],
+      [
+        "Back to the quay",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "pier": {
+    "site": "Patrol",
+    "title": "The Sentinel",
+    "text": "The Sentinel guards the western approach. A Marine at the gangway checks your papers. “Visitors stay on the pier. Vale handles recruitment inside the fort.”",
+    "options": [
+      [
+        "Meet Lieutenant Vale",
+        "fort"
+      ],
+      [
+        "Return to the merchant quay",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "aboard": {
+    "site": "Patrol",
+    "title": "On deck with the watch",
+    "text": "Your blue sash gets you aboard the Sentinel. The lookout points past the clock tower. “Smoke in the saddle between those peaks. Follow it to the stolen medicine.”",
+    "options": [
+      [
+        "Follow the smoke",
+        "patrol"
+      ],
+      [
+        "Return to the base",
+        "marine"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "caveF": {
+    "site": "Cave",
+    "title": "Echo Grotto",
+    "text": "The trail drops toward the northern sea. A pair of torches marks a crack in the mountain. A trident taps the stone twice. Something in the pool taps back.",
+    "options": [
+      [
+        "Cross the stepping stones",
+        "talkF"
+      ],
+      [
+        "Return to Red Pass",
+        "pass"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "talkF": {
+    "site": "Neral",
+    "title": "Neral the Fishman",
+    "text": "“No colors. Good. A flag won’t help you breathe down here.” Neral lowers his trident. “The merchants took a bell from our shrine. Now the reef has no voice.”",
+    "options": [
+      [
+        "Ask about the flooded temple",
+        "answerF"
+      ],
+      [
+        "Back away quietly",
+        "caveF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "answerF": {
+    "site": "Neral",
+    "title": "The keeper’s warning",
+    "text": "“Take the brass key from the mountain camp. When the water closes over your head, follow the steps toward daylight. The glimmer below is a lure.” He offers you a shell that hums against your palm.",
+    "options": [
+      [
+        "Accept the shell and return to camp",
+        "pass"
+      ],
+      [
+        "Ask how to return the bell",
+        "bellF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "bellF": {
+    "site": "Ships",
+    "title": "A bell for the reef",
+    "text": "You find the bell wedged between two barrels on the merchant brig. The purser says it is the only thing keeping the night watch awake.",
+    "options": [
+      [
+        "Offer to stand the night watch",
+        "reefF"
+      ],
+      [
+        "Leave the bell and return to camp",
+        "pass"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "reefF": {
+    "site": "Neral",
+    "title": "The reef sings again",
+    "text": "Neral sinks the bronze bell into the pool. The mountain answers with a note you feel through your boots. He hands you a spare shrine key. “The eastern inlet is safe to cross now.”",
+    "options": [
+      [
+        "Take the key to the temple",
+        "key"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "caveM": {
+    "site": "Cave",
+    "title": "Echo Grotto",
+    "text": "The trail drops toward the northern sea. A pair of torches marks a crack in the mountain. A trident taps the stone twice. Something in the pool taps back.",
+    "options": [
+      [
+        "Cross the stepping stones",
+        "talkM"
+      ],
+      [
+        "Return to Red Pass",
+        "patrol"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "talkM": {
+    "site": "Neral",
+    "title": "Neral the Fishman",
+    "text": "“Blue sash. Did Vale send you to take my bell too?” Neral lowers his trident. “The merchants took a bell from our shrine. Now the reef has no voice.”",
+    "options": [
+      [
+        "Ask about the flooded temple",
+        "answerM"
+      ],
+      [
+        "Back away quietly",
+        "caveM"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "answerM": {
+    "site": "Neral",
+    "title": "The keeper’s warning",
+    "text": "“Take the brass key from the mountain camp. When the water closes over your head, follow the steps toward daylight. The glimmer below is a lure.” He offers you a shell that hums against your palm.",
+    "options": [
+      [
+        "Accept the shell and return to camp",
+        "patrol"
+      ],
+      [
+        "Ask how to return the bell",
+        "bellM"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "bellM": {
+    "site": "Ships",
+    "title": "A bell for the reef",
+    "text": "You find the bell wedged between two barrels on the merchant brig. The purser says it is the only thing keeping the night watch awake.",
+    "options": [
+      [
+        "Show Vale’s order",
+        "reefM"
+      ],
+      [
+        "Leave the bell and return to camp",
+        "patrol"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "reefM": {
+    "site": "Neral",
+    "title": "The reef sings again",
+    "text": "Neral lowers the bell into the pool. The mountain answers with a note you feel through your boots. He shows you a hidden path behind the supply crates. “Take the medicine back to Vale before the tide turns.”",
+    "options": [
+      [
+        "Use the hidden path",
+        "cargo"
+      ]
+    ],
+    "rank": "Marine recruit"
+  }
+},pictures={"Ships": "../../assets/browser/81c76d8d4ae32002be7515247c4f995887c11ef35f095d3ed98c89acb663201a.jpg", "Dive": "../../assets/browser/5829788b859d3ed609cf9fa80f0c6204a03d2bd0084aecc399a6204567799c9d.jpg", "Lookout": "../../assets/browser/84cdf1075166e434fecf8e159e06a0730b955d8f52de79b39b07a982bbf215fe.jpg", "Cave": "../../assets/browser/42120f805bbea723b890f99c64b4e3dcfecb9d81ac842505af774348a1b914eb.jpg", "Patrol": "../../assets/browser/b4c785971cd2aebde3346228b6ecf96f4fc2e3cc41d73474f2702df71aa924c2.jpg", "Tides": "../../assets/browser/b14240aaab3a01aafb8a8357b01045b3061d62abc6828317ca752e92703b6c37.jpg", "Fishing": "../../assets/browser/0b842387efdaee4c501b0716fb8529f4eb04653a079d188e06dbf9d8c2bb0876.jpg", "Fort": "../../assets/browser/e33d022fbbdfcd03d3cffee457e128bc00bdbb374e51bc3a5bab936b8ccf92e5.jpg", "Pass": "../../assets/browser/c06154df33502ae0e8896a14e146a0dac71e5e1cbae4708879c76cff6452e1fb.jpg", "Reach": "../../assets/browser/b3b7f4bd64842cf7e17ef5a8cf7b0080088be4fb36c4d816abeffc7d3446fc79.jpg", "Neral": "../../assets/browser/012f3a94822cb2b0521cfa42ded3171463057d70a652586152ee50a4c8be9b5f.jpg"};
+pictures.Town="../../assets/browser/327228c8a2247bcd6856cdd0c0ef9851d4493c0090eefd379a4d972b9d86f9fd.png";
+const el=id=>document.getElementById(id);
+let stage=0,route='F',here=''
+const stops=[
+ ['Neral',19,63,'The gatekeeper','Neral rests his trident on the stone. “Listen. Even the waterfall sounds different since the merchants took our bell.”'],
+ ['Market',88,51,'Mira’s shell market','Mira sets an empty lantern on the counter. “The bridge light went out. Can you bring me a glow shell from behind the falls?”'],
+ ['Docks',64,55,'The fishing docks','Tavi reels in his line. “I saw the merchant crew haul up a bronze bell. They’re still anchored off the quay.”'],
+ ['Falls',51,37,'Behind the falls','A curtain of cold water hides a ledge. Tiny shells glow between the roots.'],
+ ['Bridge',65,28,'The rope bridge','A rope bridge sways between the shell cottages. Its middle lantern hangs dark above the pool.'],
+ ['Homes',26,21,'The upper cottages','Warm light spills from round windows. A net maker sits on the steps, weaving a basket for the morning catch.']
+]
+function write(title,story,rank){el('title').textContent=title;el('story').textContent=story;el('rank').textContent=rank.toUpperCase();el('choices').replaceChildren();window.scrollTo(0,0)}
+function add(label,fn){let b=document.createElement('button');b.textContent=label;b.onclick=fn;el('choices').append(b)}
+function town(i=-1){
+ here='town';el('art').src=pictures.Town;el('art').alt='Five shell cottages around a turquoise pool inside Echo Grotto'
+ const goal=['Meet Mira at the market','Find a glow shell at the falls','Bring the shell to Mira','Light the lantern on the bridge','Bridge lantern lit · Shrine key earned'][stage]
+ let story=i<0?'Neral steps aside. Five shell roofs rise above the water. Tap a marker or choose a place below.':stops[i][4]
+ if(i===1&&stage)story=['','“Look for blue light behind the waterfall.”','“That’s the one!” Mira fits the shell inside a brass lantern.','“Hang it on the bridge so the children can find their way home.”','“Look at that reflection! The whole pool is glowing.”'][stage]
+ if(i===3&&stage>=2)story='The empty ledge glitters with spray. Below, a line of fish darts through the shallows.'
+ if(i===4&&stage===4)story='The new light ripples across the pool. A courier crosses safely and presses a brass shrine key into your hand.'
+ write(i<0?'Fishman town':stops[i][3],story,route==='M'?'Marine recruit · Echo Grotto':'Independent · Echo Grotto')
+ el('goal').textContent='✦  '+goal;el('goal').hidden=false
+ const pins=el('pins');pins.replaceChildren()
+ stops.forEach(([name,x,y],j)=>{const b=document.createElement('button');b.className='pin';b.textContent=name;b.style.left=x+'%';b.style.top=y+'%';b.setAttribute('aria-pressed',i===j);b.onclick=()=>town(j);pins.append(b)})
+ if(stage===4)pins.insertAdjacentHTML('beforeend','<span class="light"></span>')
+ if(i<0)stops.forEach(([name],j)=>add(name,()=>town(j)))
+ if(i===0)add('Ask Neral about the stolen bell',()=>show('talk'+route))
+ if(i===2)add(route==='M'?'Board the Sentinel':'Visit the merchant ship',()=>show(route==='M'?'aboard':'boats'))
+ if(i===5)add('Follow the path to the market',()=>town(1))
+ if([1,3,1,4][stage]===i)add(['Help Mira','Collect a glow shell','Take the lantern','Hang the lantern'][stage],()=>{stage++;town(i)})
+ if(stage===4)add(route==='M'?'Follow the courier to the stolen medicine':'Take the key to the temple',()=>show(route==='M'?'cargo':'key'))
+ if(i>=0)add('Explore town',()=>town())
+ add('Leave through Echo Grotto',()=>show('cave'+route))
+}
+function show(id){
+ here=id;if(id==='start')stage=0
+ el('pins').replaceChildren();el('goal').hidden=true
+ const p=pages[id];el('art').src=pictures[p.site];el('art').alt=p.site;write(p.title,p.text,p.rank)
+ if(id==='start'||/^cave[FM]$|^talk[FM]$/.test(id))add('Explore Fishman town',()=>{route=id.endsWith('M')?'M':'F';town()})
+ for(const [label,to] of p.options)add(label,()=>show(to))
+}
+el('reset').onclick=()=>show('start');show('start')
+const trial=el('trial'),atlas=el('atlas'),statusLine=el('log')
+let timer,stepIndex=0,x,y,stuck
+const steps=['Explore Fishman town','Market','Help Mira','Falls','Collect a glow shell','Market','Take the lantern','Bridge','Hang the lantern','Take the key to the temple','Dive with the key','Follow the submerged stairs']
+function stop(){clearTimeout(timer);timer=null;trial.textContent='Watch playtest';document.querySelector('main').inert=false}
+function advance(){
+ if(stepIndex===steps.length){stop();statusLine.textContent='Playtest complete · Tide Pearl recovered';return}
+ let label=steps[stepIndex++]
+ let target=[...el('pins').children,...el('choices').children].find(b=>b.textContent===label)
+ if(!target){stop();statusLine.textContent='Route interrupted';return}
+ target.click();statusLine.textContent=stepIndex+' / '+steps.length+' · '+label
+ timer=setTimeout(advance,2300)
+}
+trial.onclick=()=>{if(timer){stop();statusLine.textContent='Your turn · Continue playing';return}
+ show('start');stepIndex=0;trial.textContent='Take control';document.querySelector('main').inert=true;statusLine.textContent='Independent route · Driftwood Isle';timer=setTimeout(advance,1500)}
+const pi=Math.PI,wrap=v=>(v%100+100)%100,clamp=(v,a,b)=>Math.min(b,Math.max(a,v))
+let lon=39,lat=7,zoom=1,pixels,drag=null,frame
+function project(X,Y,L,P){
+ const z=Math.sqrt(Math.max(0,1-X*X-Y*Y)),c=Math.cos(P),s=Math.sin(P)
+ return [wrap(L+Math.atan2(X,z*c-Y*s)*50/pi),50-Math.asin(clamp(Y*c+z*s,-1,1))*100/pi]
+}
+function paint(out,N,L,P,Z,src){
+ let R=N*.477*Z
+ for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+ let X=(i+.5-N/2)/R,Y=(N/2-j-.5)/R,q=X*X+Y*Y,k=(j*N+i)*4
+ if(q>1)continue
+ let [a,b]=project(X,Y,L,P)
+ let u=a*17.74,v=Math.min(886,b*8.87)
+ let h=(Math.floor(v)*1774+Math.floor(u))*4,z=Math.sqrt(1-q)
+ let light=.63+.4*z-.13*X+.12*Y,edge=55*Math.pow(1-z,3)
+ out[k]=src[h]*light+edge*.6;out[k+1]=src[h+1]*light+edge;out[k+2]=src[h+2]*light+edge;out[k+3]=255
+ }}
+const globe=el('globe'),ctx=globe.getContext('2d')
+function render(){
+ if(!pixels)return
+ let n=drag?360:Math.min(1120,Math.max(680,Math.round(globe.clientWidth*2)))
+ globe.width=globe.height=n
+ let im=ctx.createImageData(n,n),P=lat*pi/180
+ paint(im.data,n,lon,P,zoom,pixels);ctx.putImageData(im,0,0)
+ for(const [a,name] of routes){
+ let angle=(a-lon)*pi/50,depth=Math.cos(angle)
+ if(depth*Math.cos(P)<.08)continue
+ let u=n*(.5+.477*zoom*Math.sin(angle)),v=n*(.5+.477*zoom*depth*Math.sin(P))
+ ctx.save();ctx.translate(u,v);ctx.rotate(Math.atan2(Math.sin(angle)*Math.sin(P),depth))
+ ctx.lineCap='round';ctx.strokeStyle='#042d4a';ctx.lineWidth=.021*n;ctx.beginPath();ctx.moveTo(0,-.069*n*zoom);ctx.lineTo(0,.069*n*zoom);ctx.stroke();ctx.lineWidth=n*.012;ctx.strokeStyle='#81faff';ctx.stroke();ctx.restore()
+ ctx.font='bold '+n*.033+'px sans-serif';ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#062339';ctx.strokeText(name,u,v-.085*n*zoom);ctx.fillStyle='#fff2bf';ctx.fillText(name,u,v-.085*n*zoom)
+ }
+ let d=(x-lon)*pi/50,p=(50-y)*pi/100
+ let X=Math.sin(d)*Math.cos(p),Y=Math.sin(p)*Math.cos(P)-Math.cos(p)*Math.cos(d)*Math.sin(P),z=Math.sin(p)*Math.sin(P)+Math.cos(p)*Math.cos(d)*Math.cos(P)
+ if(z>0){let u=n*(.5+.477*zoom*X),v=n*(.5-.477*zoom*Y)
+ ctx.beginPath();ctx.arc(u,v,n*.026,0,2*pi);ctx.fillStyle='#08242e';ctx.fill();ctx.strokeStyle=stuck?'#ff8759':'#ffd586';ctx.lineWidth=n*.004;ctx.stroke();ctx.font=n*.034+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('⛵',u,v)}
+}
+function update(){cancelAnimationFrame(frame);frame=requestAnimationFrame(render)}
+function face(a,b=0){lon=wrap(a);lat=clamp(b,-90,90);zoom=1;update()}
+function draw(msg){el('report').textContent=msg;update()}
+function resetSea(a=40,b=40){x=a;y=b;stuck=false;draw('Tap the globe to sail. Drag to rotate.')}
+function sail(a,b){
+ if(stuck)return draw('Becalmed · No ship can move. Reset the test to try again.')
+ let dx=a-x;if(dx>50)dx-=100;if(dx< -50)dx+=100
+ let dy=b-y,n=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy))*10)||1
+ let sx=x,sy=y
+ for(let i=1;i<=n;i++){
+ let nx=(sx+dx*i/n+100)%100,ny=sy+dy*i/n
+ if(Math.abs(ny-50)<=4.5){
+ let gate=routes.findIndex(r=>Math.abs(nx-r[0])<.7)
+ if(gate>=0)return begin(gate)
+ return draw('Impassable peaks · Sail to one of the four waterfalls.')
+ }
+ if(distance(nx,ny)<=.067){ x=nx;y=ny;stuck=true;return draw('Calm Belt · Ship immobilized. Reset to try again.')
+ }
+ x=nx;y=ny
+ }
+ draw('Open sea · Course complete.')
+}
+globe.onpointerdown=e=>{if(drag)return;globe.setPointerCapture(e.pointerId);drag={id:e.pointerId,X:e.clientX,Y:e.clientY,lon,lat,moved:false}}
+globe.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return
+ let dx=e.clientX-drag.X,dy=e.clientY-drag.Y
+ if(Math.hypot(dx,dy)<5&&!drag.moved)return
+ drag.moved=true;lon=wrap(drag.lon-42*dx/globe.clientWidth/zoom);lat=clamp(drag.lat+160*dy/globe.clientWidth/zoom,-90,90);update()}
+globe.onpointercancel=()=>{drag=null;update()}
+globe.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return
+ if(!drag.moved){let r=globe.getBoundingClientRect(),X=((e.clientX-r.left)/r.width-.5)/(.477*zoom),Y=(.5-(e.clientY-r.top)/r.height)/(.477*zoom)
+ if(X*X+Y*Y<=1)sail(...project(X,Y,lon,lat*pi/180))}
+ drag=null;update()}
+globe.onkeydown=e=>{let a={ArrowLeft:[-5,0],ArrowRight:[5,0],ArrowUp:[0,12],ArrowDown:[0,-12]}[e.key];if(a){e.preventDefault();face(lon+a[0],lat+a[1])}}
+el('wallView').onclick=()=>face(25);el('beltView').onclick=()=>face(0);el('join').onclick=()=>face(50,90)
+el('find').onclick=()=>face(x,90-y*1.8)
+el('plus').onclick=()=>{zoom=Math.min(3,zoom+.5);update()}
+el('minus').onclick=()=>{zoom=Math.max(1,zoom-.5);update()}
+el('mapBtn').onclick=()=>{if(timer){stop();statusLine.textContent='Your turn · Continue playing'}atlas.showModal();update()}
+el('closeMap').onclick=()=>atlas.close()
+el('wall').onclick=()=>{face(28);resetSea(28,40);sail(28,70)}
+el('belt').onclick=()=>{face(50);resetSea(42,38);sail(58,38)}
+el('south').onclick=()=>{face(70,-22);resetSea(70,65)}
+el('again').onclick=()=>{face(46,7);resetSea()}
+el('reset').onclick=()=>{stop();statusLine.textContent='';show('start')}
+resetSea()
+const chartImage=el('texture')
+function loadGlobe(){let c=document.createElement('canvas');c.width=1774;c.height=887;let g=c.getContext('2d');g.drawImage(chartImage,0,0,1774,887);pixels=g.getImageData(0,0,1774,887).data;beltTexture(pixels);update()}
+if(chartImage.complete)loadGlobe();else chartImage.onload=loadGlobe
+
+function distance(a,b){return Math.abs(Math.sin(a*pi/50)*Math.sin(b*pi/100))}
+function beltTexture(data){
+ for(let j=0;j<887;j++)for(let i=0;i<1774;i++){
+ let b=j/8.87,d=distance(i/17.74,b)/.067
+ if(d>1.23)continue
+ let k=4*(j*1774+i),ridge=Math.abs(b-50),t=clamp((1.22-d)*5,0,1)*(.23+.77*clamp((ridge-3)/2,0,1))
+ let glow=80*Math.exp(-((d-1)**2)*600)+12*Math.cos(d*4)
+ for(let c=0;c<3;c++)data[k+c]=data[k+c]*(1-t)+t*([25,191,198][c]+glow+.11*data[k+c])
+ }}
+
+const routes=[[12.5,'Mistfall',[0,2,1]],[37.5,'Sunspire',[2,1,0]],[62.5,'Stormveil',[1,0,2]],[87.5,'Frostfall',[2,0,1]]]
+let pass=-1,level=0,side
+const lanes=['Left','Center','Right']
+function begin(i){
+ pass=i;side=Math.sign(y-50);level=0;face(routes[i][0]);draw(routes[i][1]+' · At the foot of the falls')
+ el('passName').textContent=routes[i][1]+' · '+(side<0?'Southbound':'Northbound')
+ clue('');el('falls').showModal()
+}
+function clue(prefix){
+ el('rise').value=level
+ el('hint').textContent=prefix+'Climb '+(level+1)+' of 3. '+['White water smashes against the right cliff. Take the left channel.','Both banks are full of rocks. Keep to the center.','The current bends right. Follow it before the next surge.'][routes[pass][2][level]]
+}
+function steer(i){
+ if(pass<0)return
+ if(routes[pass][2][level]!==i){level=Math.max(0,level-1);return clue('A wave pushes you back. ')}
+ if(++level<3)return clue('You climb higher. ')
+ x=routes[pass][0];y=50-side*7;el('falls').close();face(x);draw(routes[pass][1]+' crossed · You reached the '+(y>50?'southern':'northern')+' sea.');pass=-1
+}
+function action(parent,name,fn){let b=document.createElement('button');b.textContent=name;b.onclick=fn;el(parent).append(b)}
+lanes.forEach((name,i)=>action('steer',name,()=>steer(i)))
+routes.forEach(([a,name],i)=>action('passes',name,()=>{
+ if(stuck)return draw('Becalmed · Reset the test ship first.')
+ face(a);sail(a,y);if(!stuck && Math.abs(x-a)<.001)sail(a,50)
+}))
+el('retreat').onclick=()=>{pass=-1;el('falls').close();draw('Back at the base. Choose another heading.')}
+el('falls').oncancel=()=>{pass=-1}
+el('mapBtn').click()
+</script></html>

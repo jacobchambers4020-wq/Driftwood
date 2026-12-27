@@ -1,0 +1,376 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Driftwood Isle • The Tide Pearl</title>
+<style>
+*{box-sizing:border-box}body{background:#081f25;color:#fff3dc;margin:0;font:16px system-ui}main{max-width:720px;margin:auto;padding:0 0 max(22px,env(safe-area-inset-bottom))}header{display:flex;justify-content:space-between;align-items:center;padding:16px 5%;font:bold 11px system-ui;color:#e8bf76;letter-spacing:2px}img{width:100%;display:block;aspect-ratio:1.6;object-fit:cover}section{padding:20px 5%}small{color:#86d4bc;letter-spacing:1.6px;font:bold 11px system-ui}h1{font:normal clamp(30px,7vw,44px) Georgia;margin:6px 0}p{color:#dce7df;line-height:1.5;margin:9px 0 18px}button{font:600 16px system-ui;color:#fff3dc;background:#10343a;cursor:pointer;touch-action:manipulation;border:1px solid #406061;border-radius:9px;padding:13px 15px;text-align:left;width:100%;margin-bottom:9px}button:after{content:"›";float:right}button:first-child{background:#edc279;color:#122931;border-color:#edc279}button:hover{filter:brightness(1.14)}header button{width:auto;padding:6px 10px;font-size:12px;margin:0}header button:after{content:""}@media(min-width:850px){main{max-width:1280px;display:grid;grid-template-columns:56% 44%;align-items:center;min-height:80vh}header{grid-column:1/-1}section{padding:5%}}
+</style><main><header>✦ THE TIDE PEARL<button id=reset>Restart</button></header><img id=art alt=""><section aria-live=polite><small id=rank></small><h1 id=title></h1><p id=story></p><div id=choices></div></section></main>
+<script>
+const pages={
+  "start": {
+    "site": "Reach",
+    "title": "Driftwood Isle",
+    "text": "You arrive with no boat and no allegiance. A supply cart has vanished on the north road. Beyond the eastern reef, a bell rings underwater.",
+    "options": [
+      [
+        "Visit the Marine base",
+        "fort"
+      ],
+      [
+        "Climb Red Pass",
+        "pass"
+      ],
+      [
+        "Swim to the temple",
+        "shore"
+      ],
+      [
+        "Inspect the ships",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "boats": {
+    "site": "Ships",
+    "title": "The merchant’s anchorage",
+    "text": "Four fishing boats gather around the Rose of Brine. A crate swings from her cargo hoist. The green skiff waits on the other side of the pier.",
+    "options": [
+      [
+        "Talk to the angler",
+        "angler"
+      ],
+      [
+        "Ask about the cargo",
+        "cargoLog"
+      ],
+      [
+        "Walk to the Marine pier",
+        "pier"
+      ],
+      [
+        "Return to the island",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "fort": {
+    "site": "Fort",
+    "title": "An offer from Vale",
+    "text": "“We need a scout. Bring back the medicine stolen at Red Pass and I’ll put your name on the patrol roll. You can leave the service at any time.”",
+    "options": [
+      [
+        "Enlist as a Marine",
+        "marine"
+      ],
+      [
+        "Inspect the patrol ship",
+        "pier"
+      ],
+      [
+        "Stay independent",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "marine": {
+    "site": "Lookout",
+    "title": "Marine recruit",
+    "text": "Vale hands you a blue sash and a sealed order. Find the four bandits in the mountain camp and recover the medicine.",
+    "options": [
+      [
+        "Board the Sentinel",
+        "aboard"
+      ],
+      [
+        "Take the patrol road",
+        "patrol"
+      ],
+      [
+        "Resign and return the sash",
+        "start"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "patrol": {
+    "site": "Pass",
+    "title": "The missing medicine",
+    "text": "The bandit lookout spots your sash. The crates are by the tents. You can try the order or approach through the smoke.",
+    "options": [
+      [
+        "Read the surrender order",
+        "order"
+      ],
+      [
+        "Sneak behind the tents",
+        "cargo"
+      ],
+      [
+        "Return to Vale",
+        "marine"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "order": {
+    "site": "Pass",
+    "title": "A standoff",
+    "text": "“Four of us and one of you,” the lookout laughs. The ridge answers with a second echo.",
+    "options": [
+      [
+        "Call for an imaginary patrol",
+        "cargo"
+      ],
+      [
+        "Fall back",
+        "marine"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "cargo": {
+    "site": "Pass",
+    "title": "Cargo secured",
+    "text": "The bandits scatter down the ravine. In the supply chest you find the medicine and a brass key crusted with salt.",
+    "options": [
+      [
+        "Deliver the medicine",
+        "honor"
+      ]
+    ],
+    "rank": "Marine recruit"
+  },
+  "honor": {
+    "site": "Lookout",
+    "title": "Marine scout",
+    "text": "Vale pins a brass star to your sash. “Keep the key. That lock has been under the tide longer than I’ve been alive.”",
+    "options": [
+      [
+        "Dive with the key",
+        "diveM"
+      ],
+      [
+        "Resign and keep the key",
+        "key"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "pass": {
+    "site": "Pass",
+    "title": "The Red Pass gang",
+    "text": "Four outlaws guard the fire. Their lookout offers a salt-stained key in exchange for your help hiding their tracks.",
+    "options": [
+      [
+        "Brush away the tracks",
+        "key"
+      ],
+      [
+        "Take the side trail",
+        "ledge"
+      ],
+      [
+        "Leave the camp",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "ledge": {
+    "site": "Pass",
+    "title": "The goat trail",
+    "text": "From above the tents you see a spare key tied to the flagpole. You cut it free while the lookout watches the road.",
+    "options": [
+      [
+        "Head for the inlet",
+        "key"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "key": {
+    "site": "Tides",
+    "title": "Keeper of the key",
+    "text": "You reach the inlet as a free sailor. The key matches a symbol carved just below the surface.",
+    "options": [
+      [
+        "Dive with the key",
+        "diveF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "shore": {
+    "site": "Tides",
+    "title": "Temple of the Tides",
+    "text": "Half the sanctuary lies below the waterline. The lower gate is locked. A carving shows a flag above a mountain camp.",
+    "options": [
+      [
+        "Search Red Pass",
+        "pass"
+      ],
+      [
+        "Return to the harbor",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "diveM": {
+    "site": "Dive",
+    "title": "One breath",
+    "text": "The key turns. Through the arch you see a glimmer far below and a stair leading toward a shaft of sunlight.",
+    "options": [
+      [
+        "Follow the submerged stairs",
+        "endM"
+      ],
+      [
+        "Chase the glimmer",
+        "airM"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "airM": {
+    "site": "Tides",
+    "title": "Out of air",
+    "text": "You break the surface beneath the jade arch. The glimmer was a reflection. The gate is still open.",
+    "options": [
+      [
+        "Catch your breath and retry",
+        "diveM"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "endM": {
+    "site": "Dive",
+    "title": "The tide pearl",
+    "text": "Marine scout • You surface inside the shrine and lift a pearl from the altar. Vale orders the inlet charted for the fleet.",
+    "options": [
+      [
+        "Start another voyage",
+        "start"
+      ]
+    ],
+    "rank": "Marine scout"
+  },
+  "diveF": {
+    "site": "Dive",
+    "title": "One breath",
+    "text": "The key turns. Through the arch you see a glimmer far below and a stair leading toward a shaft of sunlight.",
+    "options": [
+      [
+        "Follow the submerged stairs",
+        "endF"
+      ],
+      [
+        "Chase the glimmer",
+        "airF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "airF": {
+    "site": "Tides",
+    "title": "Out of air",
+    "text": "You break the surface beneath the jade arch. The glimmer was a reflection. The gate is still open.",
+    "options": [
+      [
+        "Catch your breath and retry",
+        "diveF"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "endF": {
+    "site": "Dive",
+    "title": "The tide pearl",
+    "text": "Free sailor • You surface inside the shrine and lift a pearl from the altar. You keep the route to the hidden chamber to yourself.",
+    "options": [
+      [
+        "Start another voyage",
+        "start"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "angler": {
+    "site": "Fishing",
+    "title": "A line in the water",
+    "text": "“See those red topsails? I sell my catch to the Rose. Last night her crew hauled up a bell from the inlet. Funny thing is, you can still hear it ringing down there.”",
+    "options": [
+      [
+        "Visit the inlet",
+        "shore"
+      ],
+      [
+        "Look at the merchant ship",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "cargoLog": {
+    "site": "Ships",
+    "title": "One crate short",
+    "text": "The purser turns his ledger around. “Twelve cases of medicine ashore. Only eleven reached the fort. A cart took the last one up Red Pass.”",
+    "options": [
+      [
+        "Track the missing cart",
+        "pass"
+      ],
+      [
+        "Report to Lieutenant Vale",
+        "fort"
+      ],
+      [
+        "Back to the quay",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "pier": {
+    "site": "Patrol",
+    "title": "The Sentinel",
+    "text": "The Sentinel guards the western approach. A Marine at the gangway checks your papers. “Visitors stay on the pier. Vale handles recruitment inside the fort.”",
+    "options": [
+      [
+        "Meet Lieutenant Vale",
+        "fort"
+      ],
+      [
+        "Return to the merchant quay",
+        "boats"
+      ]
+    ],
+    "rank": "Independent"
+  },
+  "aboard": {
+    "site": "Patrol",
+    "title": "On deck with the watch",
+    "text": "Your blue sash gets you aboard the Sentinel. The lookout points past the clock tower. “Smoke in the saddle between those peaks. Follow it to the stolen medicine.”",
+    "options": [
+      [
+        "Follow the smoke",
+        "patrol"
+      ],
+      [
+        "Return to the base",
+        "marine"
+      ]
+    ],
+    "rank": "Marine recruit"
+  }
+},pictures={"Lookout": "../../assets/browser/84cdf1075166e434fecf8e159e06a0730b955d8f52de79b39b07a982bbf215fe.jpg", "Fishing": "../../assets/browser/0b842387efdaee4c501b0716fb8529f4eb04653a079d188e06dbf9d8c2bb0876.jpg", "Patrol": "../../assets/browser/b4c785971cd2aebde3346228b6ecf96f4fc2e3cc41d73474f2702df71aa924c2.jpg", "Dive": "../../assets/browser/5829788b859d3ed609cf9fa80f0c6204a03d2bd0084aecc399a6204567799c9d.jpg", "Tides": "../../assets/browser/b14240aaab3a01aafb8a8357b01045b3061d62abc6828317ca752e92703b6c37.jpg", "Pass": "../../assets/browser/c06154df33502ae0e8896a14e146a0dac71e5e1cbae4708879c76cff6452e1fb.jpg", "Fort": "../../assets/browser/e33d022fbbdfcd03d3cffee457e128bc00bdbb374e51bc3a5bab936b8ccf92e5.jpg", "Ships": "../../assets/browser/81c76d8d4ae32002be7515247c4f995887c11ef35f095d3ed98c89acb663201a.jpg", "Reach": "../../assets/browser/b3b7f4bd64842cf7e17ef5a8cf7b0080088be4fb36c4d816abeffc7d3446fc79.jpg"};
+const el=id=>document.getElementById(id);
+function show(id){
+ const p=pages[id];el('art').src=pictures[p.site];el('art').alt=p.site;
+ el('rank').textContent=p.rank.toUpperCase();el('title').textContent=p.title;el('story').textContent=p.text;el('choices').replaceChildren();
+ for(const [label,to] of p.options){let button=document.createElement('button');button.textContent=label;button.onclick=()=>show(to);el('choices').append(button)}
+ window.scrollTo(0,0)
+}
+el('reset').onclick=()=>show('start');show('start')
+</script></html>
