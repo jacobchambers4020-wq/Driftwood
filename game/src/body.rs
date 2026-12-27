@@ -43,7 +43,7 @@ impl Look {
         };
         // (the model's pictures are about 0.7 where nothing shades them)
         let f = |v: u8| (v as f32 / 255.0).powf(2.2) * 1.45;
-        let kind = if name == "skin" { MaterialKind::Skin } else { base.kind };
+        let kind = if name == "skin" && !crate::low() { MaterialKind::Skin } else { base.kind };
         Material { color: [f(c[0]), f(c[1]), f(c[2]), 1.0], kind, ..base }
     }
 }
@@ -81,7 +81,7 @@ fn data(name: &str) -> std::path::PathBuf {
 
 impl Wardrobe {
     pub fn load(r: &mut Renderer) -> Result<Wardrobe, String> {
-        let file = hearth_assets::load(&data("people.glb"))?;
+        let file = hearth_assets::load(&data(if crate::low() { "people_low.glb" } else { "people.glb" }))?;
         let (up, notes) = upload(r, file);
         for n in notes {
             eprintln!("people.glb: {n}");
@@ -123,9 +123,13 @@ impl Wardrobe {
                 w.set_parent(e, Some(root))?;
                 w.insert(e, Model { mesh: part.mesh, material: l.material(name.rsplit(':').next().unwrap_or(name), part.material) });
                 w.insert(e, Skinned { bones: skin.iter().map(|b| b.0).collect(), inverse_bind: skin.iter().map(|b| b.1).collect() });
+                if let Some(f) = w.get_mut::<Figure>(root) {
+                    f.parts.push(e);
+                }
                 let simpler = self.up.simpler(mesh, k);
-                if !simpler.is_empty() {
-                    w.insert(e, Lods { meshes: simpler.to_vec(), size: 0.7 });
+                // (only well away: up close the simpler copies show at the seams and in the hair)
+                if !simpler.is_empty() && !(crate::low() && l.pieces.contains(&"plume")) {
+                    w.insert(e, Lods { meshes: simpler.to_vec(), size: if crate::low() { 1.0 } else { 5.0 } });
                 }
             }
         }
@@ -137,6 +141,8 @@ impl Wardrobe {
 pub struct Figure {
     torso: Entity,
     head: Entity,
+    /// What's drawn on them.
+    pub parts: Vec<Entity>,
     arms: [Entity; 2],
     fores: [Entity; 2],
     thighs: [Entity; 2],
@@ -173,7 +179,7 @@ pub fn joints(w: &mut World, root: Entity, seed: f32) {
     let fores = arms.map(|a| joint(a, Vec3::Z * -0.30));
     let thighs = [-1.0f32, 1.0].map(|s| joint(root, Vec3::new(s * 0.088, 0.0, 0.93)));
     let shins = thighs.map(|t| joint(t, Vec3::Z * -0.46));
-    w.insert(root, Figure { torso, head, arms, fores, thighs, shins, stride: 0.0, speed: 0.0, air: 0.0, swim: 0.0, clock: seed, look: [0.0; 2] });
+    w.insert(root, Figure { torso, head, parts: Vec::new(), arms, fores, thighs, shins, stride: 0.0, speed: 0.0, air: 0.0, swim: 0.0, clock: seed, look: [0.0; 2] });
 }
 
 /// Moves somebody's joints on by `dt` seconds.

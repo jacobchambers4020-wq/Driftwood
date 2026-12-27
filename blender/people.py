@@ -770,7 +770,7 @@ def weigh(ob, how):
             w["shin." + a] = leg * sides[a] * knee
     else:
         t, off = along_arm(v.T)
-        arm = smooth(-0.045, 0.060, t) * smooth(0.135, 0.100, off) * (np.abs(x) > 0.10)
+        arm = smooth(-0.045, 0.060, t) * smooth(0.135, 0.100, off) * smooth(0.06, 0.13, np.abs(x))
         elbow = smooth(UP - 0.045, UP + 0.045, t)
         rest = 1 - arm
         # the coat's skirts go with the legs, more the lower down
@@ -885,8 +885,17 @@ def bake(ob, size):
             old = slot.material
             slot.material = m
             bpy.data.materials.remove(old)
-    for k in pics.values():
-        k.pack()
+    # no empty space between the pieces of a picture: it takes the nearest colour, or far-off simpler copies show dark cracks
+    for kind, pic in pics.items():
+        px = np.empty(size * size * 4, np.float32)
+        pic.pixels.foreach_get(px)
+        px = px.reshape(size, size, 4)
+        empty = px[..., :3].max(2) < 0.004
+        near = ndimage.distance_transform_edt(empty, return_distances=False, return_indices=True)
+        px = px[near[0], near[1]]
+        pic.pixels.foreach_set(px.ravel())
+        pic.update()
+        pic.pack()
     # each piece keeps its own copy of its materials, with its own pictures
     for slot, m in zip(ob.material_slots, real):
         b = m.copy(); b.name = f"{ob.name}:{m.name}"

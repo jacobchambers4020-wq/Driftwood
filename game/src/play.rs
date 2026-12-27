@@ -128,6 +128,19 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     let p = w.resource::<Play>().ok_or("the game hasn't begun")?;
     let mut all = vec![(p.figure, captain_look())];
     all.extend(p.people.iter().map(|q| (q.root, look_of(q.who))));
+    if crate::low() {
+        // no moving shadows on a small card: a soft dark patch under everybody's feet instead
+        let n = 64usize;
+        let soft: Vec<u8> = (0..n * n).flat_map(|i| { let d = Vec2::new((i % n) as f32 - 31.5, (i / n) as f32 - 31.5).length() / 31.5; [255, 255, 255, (crate::land::smooth(1.0, 0.15, d) * 255.0) as u8] }).collect();
+        let texture = Some(r.add_texture(&soft, n as u32, n as u32)?);
+        let mesh = r.add_mesh(&hearth_render::shapes::plane(1.0))?;
+        for (root, _) in &all {
+            let e = w.spawn();
+            w.insert(e, Transform { translation: Vec3::Z * 0.04, scale: Vec3::new(1.0, 0.85, 1.0), ..Transform::default() });
+            w.set_parent(e, Some(*root))?;
+            w.insert(e, hearth_game::Model { mesh, material: hearth_render::Material { color: [0.02, 0.025, 0.035, 0.62], roughness: 1.0, texture, no_shadow: true, ..Default::default() } });
+        }
+    }
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -288,6 +301,17 @@ fn frame(p: &mut Play, w: &mut World) {
         }
         if let Some(f) = w.get_mut::<body::Figure>(q.root) {
             f.look[0] += (glance - f.look[0]) * (1.0 - (-dt * 5.0).exp());
+        }
+        // (on a small laptop, nobody's drawn or moved who's too far off to make out)
+        if crate::low() {
+            let gone = away.length() > 62.0;
+            let parts = w.get::<body::Figure>(q.root).map(|f| f.parts.clone()).unwrap_or_default();
+            if parts.first().is_some_and(|&e| w.has::<hearth_game::Hidden>(e) != gone) {
+                for e in parts {
+                    if gone { w.insert(e, hearth_game::Hidden) } else { w.remove::<hearth_game::Hidden>(e); }
+                }
+            }
+            if gone { continue }
         }
         body::step(w, q.root, Doing::default(), dt);
     }

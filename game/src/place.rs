@@ -19,7 +19,7 @@ pub struct Place {
     /// Everything built, one mesh for each surface.
     parts: Vec<(Surface, MeshData)>,
     solid: (Vec<Vec3>, Vec<[u32; 3]>),
-    palms: [Vec<Mat4>; 3],
+    pub palms: [Vec<Mat4>; 3],
     bushes: Vec<Mat4>,
     /// Where the pier starts and ends (y; it runs south along x = 0).
     pub pier: (f32, f32),
@@ -220,13 +220,30 @@ impl Place {
 
     /// Puts it all on the graphics card and into the world.
     pub fn draw(self, w: &mut World, r: &mut Renderer, land: &Land, fine: usize) -> Result<(), String> {
-        let texture = Some(r.add_texture(&land.picture(fine), fine as u32, fine as u32)?);
+        let low = crate::low();
+        // (a small laptop gets the ground with its shadows already painted in)
+        let texture = Some(if low {
+            let p = image::load_from_memory(include_bytes!("../data/ground_low.jpg")).map_err(|e| e.to_string())?.to_rgba8();
+            r.add_texture(&p, p.width(), p.height())?
+        } else {
+            r.add_texture(&land.picture(fine), fine as u32, fine as u32)?
+        });
         let g = w.find("Ground").ok_or("the ground isn't there")?;
-        let mesh = r.add_mesh(&land.mesh())?;
-        let shader = Some(r.add_material_shader(include_str!("../data/ground.wgsl"))?);
-        w.insert(g, Model { mesh, material: Material { color: [1.0; 4], roughness: 0.96, texture, shader, ..Material::default() } });
+        let whole = if low { land.mesh(148, true) } else { land.mesh(crate::land::POINTS, false) };
+        let shader = if crate::low() { None } else { Some(r.add_material_shader(include_str!("../data/ground.wgsl"))?) };
+        let material = Material { color: [1.0; 4], roughness: 0.96, texture, shader, ..Material::default() };
+        if low {
+            for m in pieces(&whole, 62.0) {
+                let mesh = r.add_mesh(&m)?;
+                let e = w.spawn_named("Ground piece", Transform::default());
+                w.insert(e, Model { mesh, material });
+            }
+        } else {
+            let mesh = r.add_mesh(&whole)?;
+            w.insert(g, Model { mesh, material });
+        }
 
-        let pictures = Pictures::make(512);
+        let pictures = Pictures::make(if crate::low() { 256 } else { 512 });
         for (s, m) in &self.parts {
             let rgba = pictures.pictures.iter().find(|p| p.0 == *s).map(|p| &p.1).ok_or("a surface has no picture")?;
             let texture = Some(r.add_texture(rgba, pictures.size, pictures.size)?);
@@ -243,9 +260,13 @@ impl Place {
                 _ => ([1.0; 4], 0.9, 0.0),
             };
             let glow = if s.glows() { [0.9, 0.55, 0.25] } else { [0.0; 3] };
-            let mesh = r.add_mesh(m)?;
-            let e = w.spawn_named(&format!("Built {s:?}"), Transform::default());
-            w.insert(e, Model { mesh, material: Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() } });
+            let material = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
+            // (in pieces on a small card, so what's behind you or behind the hill costs nothing)
+            for m in if low { pieces(m, 70.0) } else { vec![m.clone()] } {
+                let mesh = r.add_mesh(&m)?;
+                let e = w.spawn_named(&format!("Built {s:?}"), Transform::default());
+                w.insert(e, Model { mesh, material });
+            }
         }
 
         let mut copies = Vec::new();
@@ -255,14 +276,20 @@ impl Place {
             let leaf = Material { color: [0.105, 0.20, 0.045, 1.0], roughness: 0.7, double_sided: true, sway: 0.004, ..Material::default() };
             let bark = Material { color: [0.36, 0.27, 0.18, 1.0], roughness: 0.95, sway: 0.004, ..Material::default() };
             for (mesh, material) in [(fronds, leaf), (trunk, bark)] {
-                copies.push(Instanced { mesh: r.add_mesh(&mesh)?, material, set, max_distance: 0.0, min_distance: 0.0, crowd: None });
+                let near = if low { 26.0 } else { 0.0 };
+                copies.push(Instanced { mesh: r.add_mesh(&mesh)?, material, set, max_distance: near, min_distance: 0.0, crowd: None });
+                if low {
+                    // further off: a few of its triangles
+                    let simple = hearth_assets::lod::lods(&mesh).into_iter().nth(1).unwrap_or(mesh);
+                    copies.push(Instanced { mesh: r.add_mesh(&simple)?, material, set, max_distance: 0.0, min_distance: near, crowd: None });
+                }
             }
         }
         let set = r.add_instances(&self.bushes)?;
-        copies.push(Instanced { mesh: r.add_mesh(&bush())?, material: Material { color: [0.09, 0.155, 0.035, 1.0], roughness: 0.9, double_sided: true, sway: 0.02, ..Material::default() }, set, max_distance: 170.0, min_distance: 0.0, crowd: None });
+        copies.push(Instanced { mesh: r.add_mesh(&bush())?, material: Material { color: [0.09, 0.155, 0.035, 1.0], roughness: 0.9, double_sided: true, sway: 0.02, ..Material::default() }, set, max_distance: if crate::low() { 80.0 } else { 170.0 }, min_distance: 0.0, crowd: None });
         // grass: tufts where the ground is green, thickest off the paths
         let mut tufts = Vec::new();
-        for i in 0..260_000 {
+        for i in 0..if crate::low() { 110_000 } else { 260_000 } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * SIZE * 0.72;
             let h = land.at(q);
             if h > 2.3 && h < 24.0 && road(q).0 > 2.6 && q.distance(VILLAGE) > 13.0 && land.slope(q).length() < 0.6 && fbm(q / 12.0, 51) > 0.30 && !(q.distance(FORT) < 40.0 && (q - FORT).abs().max_element() < 29.0) {
@@ -271,7 +298,7 @@ impl Place {
             }
         }
         let set = r.add_instances(&tufts)?;
-        copies.push(Instanced { mesh: r.add_mesh(&tuft())?, material: Material { color: [0.115, 0.175, 0.035, 1.0], roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: 75.0, min_distance: 0.0, crowd: None });
+        copies.push(Instanced { mesh: r.add_mesh(&tuft())?, material: Material { color: if crate::low() { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if crate::low() { 24.0 } else { 75.0 }, min_distance: 0.0, crowd: None });
         w.insert_resource(MoreInstanced(copies));
         w.insert_resource(MoreWater(vec![sea()]));
         Ok(())
@@ -279,6 +306,10 @@ impl Place {
 }
 
 pub fn sea() -> Water {
+    if crate::low() {
+        // small waves only: the open sea's real swell costs a small card more than the whole island
+        return Water { center: Vec3::ZERO, size: [9000.0, 9000.0], absorb: [0.55, 0.13, 0.065], color: [0.006, 0.085, 0.15], roughness: 0.14, ripples: 0.9, ripple_size: 3.2, flow: [0.5, 0.25], refraction: 0.0, reflections: 0.0, caustics: 0.0, planar: false, foam: 0.5, ocean: None, ..Water::default() };
+    }
     Water { center: Vec3::ZERO, size: [24000.0, 24000.0], absorb: [0.42, 0.075, 0.05], color: [0.008, 0.10, 0.13], foam: 0.6, planar: false, ocean: Some(Ocean { height: 0.35, wind: 1.2, open: 0.6, round: crate::land::PLANET, ..Ocean::default() }), ..Water::default() }
 }
 
@@ -310,6 +341,23 @@ fn cart() -> Building {
     b.finish()
 }
 
+/// A mesh in squares `size` metres across, each only the corners it uses.
+fn pieces(m: &MeshData, size: f32) -> Vec<MeshData> {
+    let mut by: std::collections::BTreeMap<(i32, i32), (MeshData, std::collections::HashMap<u32, u32>)> = Default::default();
+    for t in m.indices.chunks_exact(3) {
+        if t[0] == t[1] || t[1] == t[2] || t[0] == t[2] {
+            continue;
+        }
+        let c = t.iter().map(|&i| Vec3::from(m.vertices[i as usize].pos)).sum::<Vec3>() / 3.0;
+        let (to, seen) = by.entry(((c.x / size).floor() as i32, (c.y / size).floor() as i32)).or_default();
+        for &i in t {
+            let k = *seen.entry(i).or_insert_with(|| { to.vertices.push(m.vertices[i as usize]); to.vertices.len() as u32 - 1 });
+            to.indices.push(k);
+        }
+    }
+    by.into_values().map(|p| p.0).collect()
+}
+
 /// Blades fanning out from a point.
 fn blades(n: usize, wide: f32, tall: f32, out: f32, seed: u32) -> MeshData {
     let mut m = MeshData::default();
@@ -332,6 +380,9 @@ fn blades(n: usize, wide: f32, tall: f32, out: f32, seed: u32) -> MeshData {
 }
 
 fn tuft() -> MeshData {
+    if crate::low() {
+        return blades(7, 0.050, 0.40, 0.30, 3);
+    }
     blades(13, 0.030, 0.40, 0.30, 3)
 }
 

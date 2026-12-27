@@ -134,20 +134,24 @@ impl Land {
         p.extend(self.at(p))
     }
 
-    pub fn mesh(&self) -> MeshData {
+    /// The ground to draw, `points` each way. `bare`: the flat sea floor far out is left off (nobody sees it).
+    pub fn mesh(&self, points: usize, bare: bool) -> MeshData {
         let mut m = MeshData::default();
-        for y in 0..POINTS {
-            for x in 0..POINTS {
-                let p = Land::point(x, y);
+        for y in 0..points {
+            for x in 0..points {
+                let uv = Vec2::new(x as f32, y as f32) / (points - 1) as f32;
+                let p = uv * SIZE - SIZE / 2.0;
                 let s = self.slope(p);
-                let uv = [x as f32 / (POINTS - 1) as f32, y as f32 / (POINTS - 1) as f32];
-                m.vertices.push(Vertex { pos: p.extend(self.heights[y * POINTS + x]).into(), normal: Vec3::new(-s.x, -s.y, 1.0).normalize().into(), uv });
+                m.vertices.push(Vertex { pos: p.extend(self.at(p)).into(), normal: Vec3::new(-s.x, -s.y, 1.0).normalize().into(), uv: uv.into() });
             }
         }
-        for y in 0..POINTS as u32 - 1 {
-            for x in 0..POINTS as u32 - 1 {
-                let i = y * POINTS as u32 + x;
-                let r = POINTS as u32;
+        for y in 0..points as u32 - 1 {
+            for x in 0..points as u32 - 1 {
+                let i = y * points as u32 + x;
+                let r = points as u32;
+                if bare && [i, i + 1, i + r, i + r + 1].iter().all(|&k| m.vertices[k as usize].pos[2] < -7.5) {
+                    continue;
+                }
                 m.indices.extend([i, i + 1, i + r + 1, i, i + r + 1, i + r]);
             }
         }

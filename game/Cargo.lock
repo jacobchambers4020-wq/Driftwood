@@ -774,6 +774,7 @@ dependencies = [
  "hearth-physics",
  "hearth-render",
  "hearth-world",
+ "image",
  "winit",
 ]
 
