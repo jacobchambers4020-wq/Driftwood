@@ -1,0 +1,45 @@
+# Claude handoff — Driftwood Isle
+
+## Owner and goal
+The project owner is developing an original open-world pirate RPG, Driftwood Isle, inspired by the adventure genre. Use original names, characters, art, and assets; do not copy copyrighted franchises. The owner prefers to see screenshots and video directly, wants mobile-friendly browser play with iPhone touch controls, and also targets lower-powered Linux hardware. He prefers iterative, playable updates, not just concept descriptions.
+
+## Repository map and starting points
+- `browser/index.html`: latest saved self-contained browser build, 0.24. Treat it as the browser baseline. Historical numbered HTML snapshots belong in `archives/browser/`.
+- `hearth/lite/`: editable Rust example and lower-resource scene and models, extracted from the latest Lite package. `hearth/standard/` is the standard Hearth 08 version. Original complete ZIPs (including Linux binary) live in `archives/hearth/`.
+- `ship/index.html`: latest saved Tide-Pearl ship experiment. Earlier versions are historical snapshots.
+- `art/`: saved concept art and actual game screenshots; distinguish concept images from implemented gameplay.
+- `media/`: gameplay previews; `docs/`: notes and inventory.
+- Do not rewrite or discard the historical files. Use separate commits and preserve assets. No engine or third-party dependency source is bundled unless explicitly present in an archive.
+
+## Desktop status and launch problem
+Hearth 08 is a first-person quest prototype on the East Sea starting island. The existing Rust example is `examples/driftwood.rs` inside each Hearth source folder. It uses Hearth's update schedule, input, level importer, camera, and UI. Lite reduces the ocean grid, terrain and texture resolution while retaining the original height map and quest logic; its executable is unchanged from 08. Prior notes describe headless screenshots as tested, but interactive desktop operation on target hardware is not confirmed.
+
+The latest desktop launch is unverified; diagnose any startup failure using the launcher log and GPU/driver capabilities. Vulkan enumeration alone does not prove the app can open a window. Do not assume a cause or install packages blindly.
+
+First troubleshooting sequence:
+1. Extract the entire `Driftwood-Lite.zip` on the target Linux machine; in a desktop terminal cd into the extracted directory and run `sh play.sh`. Ask for `launch.log` (the launcher logs startup, Vulkan summary, backtrace, and exit status).
+2. Check display session, architecture, executable permissions, dynamic library dependencies (`ldd ./driftwood`), supported Vulkan features/driver, and any exact error in the log. Determine if it fails before window creation or hangs during loading. Do not claim it works without a real interactive test.
+3. If necessary rebuild against the compatible Hearth revision. The upstream engine is `Hearth-Organization/hearth-engine`, branch `hearth/main`; an owner-maintained fork may also be available. Follow engine README and inspect its current state rather than assuming the latest revision matches the snapshot. From a **fresh** `hearth-rust` checkout, copy the selected `examples/driftwood.rs` to `hearth-game/examples/driftwood.rs` (avoid overwriting other work), set `DRIFTWOOD_SCENE` to the absolute `scene` path and run `cargo test -p hearth-game --example driftwood` then `cargo run -p hearth-game --example driftwood -- "$DRIFTWOOD_SCENE"`. See the original package READMEs.
+4. Flag any **new Rust code** to the project owner and especially any requested upstream engine change for collaborator review. This import is existing Rust, not new engine development. Do not push changes to the upstream engine or a fork without explicit permission.
+
+Desktop implementation per package README: WASD, mouse look, Shift sprint, E interact, R return to shore; two quest stages (dockmaster manifest to Lt. Vale, then broken cart investigation and seal return), coins, swimming stamina/recovery. Static ships, people and some scenery; building and pier collisions incomplete; sailing, combat, saves, other islands and mobile controls not yet implemented in this desktop build. The browser prototype may implement different systems; inspect its code and test instead of assuming parity.
+
+## Agreed world and creative direction (design goals, not claims of completed implementation)
+- Earth-like globe with North, East, South, West Seas; massive world-dividing mountain wall and a calm belt that prevents ordinary sailing. Four giant waterfall crossings. East Sea is the initial starting region. A player starts with no boat.
+- Driftwood Isle (East): starter settlement, mountains and bandits, tall Marine base, merchant ship, 3–4 fishing boats, grotto with small Fishman town, half-submerged temple.
+- Doom Island (West): desert kingdom, oppressive king, castle near human village, half-giant village on other side, smaller Marine outpost, desert raiders/criminals.
+- Frostbite Island (North; earlier artifacts may say Frostfang): snowy wasteland, three villages each with docks; mountain werebear village descends to its dock; iron-bottom ice-breaking boats.
+- Sky Peak Island (South): mountain peaks rising from ocean, bridges between high peaks, capital castle on tallest middle peak ruled by avian people, docks with up/down conveyors, trading village Marine outpost, lower caves, secret underwater dungeon beneath capital, volcano that launches to a floating island with avian monk temple. Some latest art shows eight peaks/docks; use current designs as reference, confirm final layout with the owner.
+- Role options: craftsman, musician, fighter, marksman/archer. Recruit crew to cover weaknesses; randomized recruitment can yield no recruits on an island. Reputation and player name matter.
+- Boats can be earned, purchased or stolen; stow away or join a crew then leave; consequences may include being thrown overboard. Swimming/survival and island save-point respawns; giant sea creatures in dangerous ocean zones. Weapons can grow powerful through mastery. Temples have puzzles and hidden doors, including some opened by musicians. Soul drinks grant powers but remove swimming ability; scrolls reveal drink information. Marines joinable; bases/outposts.
+- Visual style: less blocky, more realistic, but feasible on hardware. Preserve original art identity. Use mobile touch controls on browser; optimize scene assets for laptop.
+
+## Prioritized next work
+1. Fix/reproduce the Hearth Lite launch failure using actual log evidence; verify stock 08 and Lite separately.
+2. Test browser 0.24 on desktop and iPhone Safari (movement, UI, touch and all four starter islands). Inventory what is truly implemented rather than promising features.
+3. Establish single editable browser source and small tested incremental commits. Maintain version history. Avoid sending giant duplicated builds unnecessarily.
+4. Improve collision, NPC interaction, boat acquisition and sailing, crew, survival/save points. Build out remaining island content only with explicit design approval.
+5. Record test results, screenshots, version and known limitations in a changelog. Keep the game original and do not conflate render concepts with live gameplay.
+
+## Import caveat
+The archived source packages and art are prior saved artifacts, not a newly tested build. `docs/IMPORT-INVENTORY.md` identifies which saved files were copied and any retrieval failures. Do not assume every target system or feature works. The repository is public: avoid committing credentials, personal logs, unrelated projects, or private user information.
