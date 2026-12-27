@@ -4,11 +4,11 @@
 The project owner is developing an original open-world pirate RPG, Driftwood Isle, inspired by the adventure genre. Use original names, characters, art, and assets; do not copy copyrighted franchises. The owner prefers to see screenshots and video directly, wants mobile-friendly browser play with iPhone touch controls, and also targets lower-powered Linux hardware. He prefers iterative, playable updates, not just concept descriptions.
 
 ## Repository map and starting points
-- `browser/index.html`: latest saved self-contained browser build, 0.24. Treat it as the browser baseline. Historical numbered HTML snapshots belong in `archives/browser/`.
-- `hearth/lite/`: editable Rust example and lower-resource scene and models, extracted from the latest Lite package. `hearth/standard/` is the standard Hearth 08 version. Original complete ZIPs (including Linux binary) live in `archives/hearth/`.
+- `browser/index.html`: latest saved browser build, 0.24, with shared image assets in `assets/browser/`. Treat it as the browser baseline. Historical numbered HTML snapshots belong in `archives/browser/`.
+- `hearth/lite/`: editable Rust example and lower-resource scene configuration, extracted from the latest Lite package. `hearth/standard/` is the standard Hearth 08 version. The original complete ZIPs (including Linux binary) and model binaries are staged in the remaining-project transfer bundle; they are not yet on remote main.
 - `ship/index.html`: latest saved Tide-Pearl ship experiment. Earlier versions are historical snapshots.
 - `art/`: saved concept art and actual game screenshots; distinguish concept images from implemented gameplay.
-- `media/`: gameplay previews; `docs/`: notes and inventory.
+- `media/`: gameplay previews are in the remaining-project transfer bundle; `docs/`: inventory of the import.
 - Do not rewrite or discard the historical files. Use separate commits and preserve assets. No engine or third-party dependency source is bundled unless explicitly present in an archive.
 
 ## Desktop status and launch problem
@@ -42,4 +42,4 @@ Desktop implementation per package README: WASD, mouse look, Shift sprint, E int
 5. Record test results, screenshots, version and known limitations in a changelog. Keep the game original and do not conflate render concepts with live gameplay.
 
 ## Import caveat
-The archived source packages and art are prior saved artifacts, not a newly tested build. `docs/IMPORT-INVENTORY.md` identifies which saved files were copied and any retrieval failures. Do not assume every target system or feature works. The repository is public: avoid committing credentials, personal logs, unrelated projects, or private user information.
+The archived source packages and art (some still pending GitHub upload) are prior saved artifacts, not a newly tested build. `docs/IMPORT-INVENTORY.md` identifies which saved files were copied and any retrieval failures. Do not assume every target system or feature works. The repository is public: avoid committing credentials, personal logs, unrelated projects, or private user information.
