@@ -72,3 +72,7 @@ The archived source packages and art (some still pending GitHub upload) are prio
 - After changing an isle's ground or buildings, paint its laptop ground again: `BAKE_ISLE=n DRIFTWOOD_BAKE=x.png DRIFTWOOD_LOW=1 driftwood`,
   saved as `game/data/ground_low_n.jpg`.
 - Names and designs are Driftwood's own. The sea is the East Sea.
+- **Who lives where** (the owner, Dec 28, 2026: a mix of humans and different kinds of fish folk; some isles all one, some all the other,
+  some both). `folk()` in `story.rs` says which, and a test holds the townspeople to it. Humans: Gullrest, Cinder Isle, High Concord,
+  Millers' Down. Fish folk: Lantern Ring, Sawtooth, Tanglefoot. Both: Driftwood, Greenmantle, Port Halcyon.
+- Six kinds of fish folk so far (reef, shark, angler, octopus, eel, puffer), made by `blender/fishfolk.py` (then `low.py fish`).

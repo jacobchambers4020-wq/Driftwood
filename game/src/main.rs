@@ -154,6 +154,12 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("anchor", 8, [-8.0, 24.0], 0.0, 30.0, 10.0, 7.0, ""),
         ("swamp", 9, [0.4, -118.0], 0.0, 8.0, 4.0, 5.0, ""),
         ("heron", 9, [1.0, 0.0], 0.0, 26.0, 8.0, 6.0, ""),
+        // one of each kind of fish folk, either side of the captain
+        ("folk", 0, [0.0, -101.0], 180.0, 0.0, 4.0, 3.4, "L"),
+        ("ring", 3, [0.6, 19.6], 0.0, 12.0, 2.0, 3.0, ""),
+        ("wreckers", 8, [5.6, -106.4], -20.0, -32.0, 2.0, 3.2, ""),
+        ("mud", 9, [0.8, -2.4], 0.0, 0.0, 4.0, 3.2, ""),
+        ("mixed", 6, [0.4, -177.4], 0.0, 4.0, 2.0, 3.6, ""),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("ferry", 0, [0.0, pier.0 - 30.0], 0.0, 8.0, 12.0, 5.0, "e"),
         ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
@@ -172,7 +178,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
         let n = isles::nearest(at.into());
         let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at);
-        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron"].contains(&name);
+        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
             t.translation = Vec3::new(at[0], at[1], ground.max(-1.0) + 1.0);
@@ -187,6 +193,21 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                 if what.contains(c) { g.input_mut().set(Key(k), on) }
             }
         };
+        if keys.contains('L') {
+            let row: Vec<_> = g.world.resource_mut::<play::Play>().map(|p| {
+                let kinds = [story::Kin::Reef, story::Kin::Shark, story::Kin::Octopus, story::Kin::Angler, story::Kin::Eel, story::Kin::Puffer];
+                kinds.iter().zip([-3.0f32, -2.0, -1.0, 1.0, 2.0, 3.0]).filter_map(|(k, x)| {
+                    let q = p.people.iter_mut().find(|q| q.who.kin() == *k)?;
+                    let to = glam::Vec2::new(x * 0.92 + at[0], at[1] + 0.35 - x.abs() * 0.22);
+                    q.at = lands[0].on(to);
+                    (q.home, q.yaw) = (std::f32::consts::PI + x * 0.06, std::f32::consts::PI);
+                    Some((q.root, q.at))
+                }).collect()
+            }).unwrap_or_default();
+            for (e, to) in row {
+                if let Some(t) = g.world.get_mut::<Transform>(e) { t.translation = to }
+            }
+        }
         for _ in 0..40 {
             g.tick(1.0 / 60.0);
         }

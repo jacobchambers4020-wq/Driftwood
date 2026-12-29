@@ -1,9 +1,12 @@
 """The same people for a small laptop: far fewer triangles and small pictures, from people.blend (made by people.py).
-    python3 low.py      writes ../game/data/people_low.glb"""
-import bpy, os
+    python3 low.py          writes ../game/data/people_low.glb
+    python3 low.py fish     the fish folk, from fish.blend: ../game/data/fish_low.glb"""
+import bpy, os, sys
+WHO = sys.argv[1] if len(sys.argv) > 1 else "people"
 HERE = os.path.dirname(os.path.abspath(__file__))
-bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, "people.blend"))
-TRIS = {"coat": 7500, "head": 2600, "hair_long": 5600, "hair_tied": 4200, "legs": 2600, "hands": 1100, "shirt": 2000, "beard": 900, "tricorn": 900, "cap": 700, "bandana": 700, "sword": 500, "plume": 420, "epaulettes": 420}
+bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, WHO + ".blend"))
+TRIS = {"coat": 7500, "head": 2600, "hair_long": 5600, "hair_tied": 4200, "legs": 2600, "hands": 1100, "shirt": 2000, "beard": 900, "tricorn": 900, "cap": 700, "bandana": 700, "sword": 500, "plume": 420, "epaulettes": 420,
+        "reef": 3000, "shark": 3000, "angler": 3400, "octopus": 4200, "eel": 2800, "puffer": 3400, "webbed": 1500, "bare_legs": 2600, "backfin": 260}
 SIZE = {"coat": 512, "head": 512, "legs": 512}
 for o in [o for o in bpy.data.objects if o.type == "MESH"]:
     bpy.context.view_layer.objects.active = o
@@ -29,4 +32,4 @@ for m in bpy.data.materials:
     if m.use_nodes:
         for n in [n for n in m.node_tree.nodes if n.type == "NORMAL_MAP"]:
             m.node_tree.nodes.remove(n)
-bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, "../game/data/people_low.glb"), export_format="GLB", export_image_format="JPEG", export_image_quality=92, export_skins=True, export_animations=False, export_vertex_color="NONE", export_rest_position_armature=True)
+bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, f"../game/data/{WHO}_low.glb"), export_format="GLB", export_image_format="JPEG", export_image_quality=92, export_skins=True, export_animations=False, export_vertex_color="NONE", export_rest_position_armature=True)

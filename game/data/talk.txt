@@ -111,7 +111,12 @@ Old Tam: Not without coin, or a name worth knowing. You've neither yet. Give it 
 -> end
 
 == fisher
-Edda: Swim out past the pier and mind your strength. When it goes, it goes all at once. We've fished three out this month.
+Edda: Swim out past the pier and mind your strength. You've no gills, so when it goes, it goes all at once. I've fished three of you out this month.
+* Do many fish folk live here? -> fisher_folk
+* I'll be careful. -> end
+
+== fisher_folk
+Edda: A few of us. We like the company. Want a town with nobody dry in it, try the Lantern Ring. Want one with nobody wet in it, try the Downs.
 -> end
 
 == marine
@@ -217,4 +222,92 @@ Rook: I light the fire to warn them off. Some nights they think it's a harbour. 
 
 == sedge
 Sedge: Walk soft. The mud's been here longer than us, and it likes boots.
+-> end
+
+// ---- Fish folk, and the townspeople beside them ----
+
+== grist
+Grist: I lift, I stack, I go home. People see the teeth and think there's more to me. There isn't. I like stacking.
+-> end
+
+== wen
+Old Wen: Don't startle me, dear. The last lad who startled me sat down very carefully for a week.
+-> end
+
+== corrie
+Corrie: Fish folk? They swim past at dawn on the way to the Lantern Ring. Wave, and they wave back. Some of them wave a lot of arms.
+-> end
+
+== tolly
+Tolly: No fish folk on Cinder. Would you live here, if you had to keep your skin wet?
+-> end
+
+== murrow
+Murrow: You walked here? On the top of the water, in a boat? How strange. Mind the boards. We only built them for visitors.
+* Where do you live, then? -> murrow_down
+* Thanks for the boards. -> end
+
+== murrow_down
+Murrow: Under them. The best rooms are the deep ones. You'd find them a little short of air.
+-> end
+
+== bibb
+Bibb: I'm not cross. This is just my face. When I'm cross there's a great deal more of it.
+-> end
+
+== shale
+Shale: The lagoon's warm, the nets are full, and nobody's shot at us since spring. Best island in the East Sea.
+-> end
+
+== marrable
+Marrable: Quill reads the top half of the wall. I dive for the bottom half. Between us we've got nearly one whole sentence.
+* What does it say? -> marrable_says
+* Good luck. -> end
+
+== marrable_says
+Marrable: "Here the two peoples built together." And then a great deal of mud.
+-> end
+
+== fenn
+Fenn: Oake grows it, I carry it down to the boats. Half this town has gills and the other half has ladders.
+-> end
+
+== gullet
+Gullet: Need something heavy moved? Need something heavy found on the bottom of the harbour? Same price.
+-> end
+
+== dory
+Eight-Hand Dory: One hand for the scales, one for the coin, one for the ledger, and the rest to watch your pockets for you. No charge.
+-> end
+
+== hob
+Hob Lamplight: When the lamps in the square blow out, they send for me. I just stand there. It's steady work.
+-> end
+
+== wray
+Captain Wray: Half my crew breathe air and half breathe water. We've never once lost a man overboard. We've mislaid a few.
+-> end
+
+== hettie
+Hettie: Nobody but us and the wheat. A fish fellow came through once, for bread. Took forty loaves and paid in pearls. Lovely manners.
+-> end
+
+== tack
+Barnaby Tack: Everything on this table came off a wreck. If it's yours, I'm sorry for your loss, and it's three coins.
+-> end
+
+== splint
+Splint: I put my light out when a ship's near the Teeth. They steer for it, see. Everybody steers for a light.
+-> end
+
+== annie
+Bog Annie: Visitors! Sit anywhere that isn't moving.
+-> end
+
+== tamsin
+Tamsin Reed: The mud keeps the big ships off, and that keeps the big ships' owners off. We're very fond of the mud.
+-> end
+
+== mudlark
+Old Mudlark: I've eight arms and I've lost something in this swamp with every one of them. Sit a while. I'll tell you what.
 -> end

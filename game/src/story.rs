@@ -22,7 +22,38 @@ pub enum Who {
     ClimbDown,
 }
 
-/// Somebody on one of the other isles: their name, what they say (a part of talk.txt), the isle, where they stand on it (and
+/// What somebody is. Some isles are all human, some all fish folk, and on some they live side by side (`folk`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Kin {
+    Human,
+    Reef,
+    Shark,
+    Angler,
+    Octopus,
+    Eel,
+    Puffer,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Folk {
+    Humans,
+    FishFolk,
+    Both,
+}
+
+/// Who lives on each isle.
+pub fn folk(isle: usize) -> Folk {
+    match isle {
+        // Driftwood, Greenmantle, Port Halcyon
+        0 | 4 | 6 => Folk::Both,
+        // Lantern Ring, Sawtooth, Tanglefoot
+        3 | 8 | 9 => Folk::FishFolk,
+        // Gullrest, Cinder Isle, High Concord, Millers' Down
+        _ => Folk::Humans,
+    }
+}
+
+/// Somebody on one of the isles: their name, what they say (a part of talk.txt), the isle, where they stand on it (and
 /// how high, when it isn't on the ground), which way they face, and who they're dressed like.
 pub struct Local {
     pub name: &'static str,
@@ -32,28 +63,56 @@ pub struct Local {
     pub z: Option<f32>,
     pub yaw: f32,
     pub like: Who,
+    pub kin: Kin,
 }
 
-pub static LOCALS: [Local; 16] = [
-    Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher },
-    Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor },
-    Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster },
-    Local { name: "Ila", part: "ila", isle: 3, at: [2.2, 27.5], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Fisher },
-    Local { name: "Quill", part: "quill", isle: 4, at: [-26.0, 64.0], z: None, yaw: 2.7, like: Who::Merchant },
-    Local { name: "Mistress Oake", part: "oake", isle: 4, at: [4.0, -214.0], z: None, yaw: 2.8, like: Who::Merchant },
-    Local { name: "the quay guard", part: "quay", isle: 5, at: [-600.0, 7.5], z: None, yaw: 1.4, like: Who::Marine },
-    Local { name: "the gate guard", part: "gate", isle: 5, at: [-388.0, 13.0], z: None, yaw: 1.5, like: Who::Marine },
-    Local { name: "Commodore Reyes", part: "reyes", isle: 5, at: [-272.0, 10.5], z: None, yaw: 1.6, like: Who::Vale },
-    Local { name: "the harbourmaster", part: "harbourmaster", isle: 6, at: [4.5, -208.0], z: None, yaw: 2.7, like: Who::Dockmaster },
-    Local { name: "Pim", part: "pim", isle: 6, at: [7.0, -143.0], z: None, yaw: 2.4, like: Who::Merchant },
-    Local { name: "Old Barley", part: "barley", isle: 7, at: [-50.0, -80.0], z: None, yaw: -1.6, like: Who::Fisher },
-    Local { name: "Dot Miller", part: "dot", isle: 7, at: [4.0, -194.0], z: None, yaw: 2.8, like: Who::Merchant },
-    Local { name: "Mother Keel", part: "keel", isle: 8, at: [3.5, -104.0], z: None, yaw: 2.8, like: Who::Dockmaster },
-    Local { name: "Rook", part: "rook", isle: 8, at: [-10.0, 27.0], z: None, yaw: 2.4, like: Who::Sailor },
-    Local { name: "Sedge", part: "sedge", isle: 9, at: [0.6, 15.0], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Fisher },
+pub static LOCALS: [Local; 35] = [
+    Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Ila", part: "ila", isle: 3, at: [2.2, 27.5], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Fisher, kin: Kin::Angler },
+    Local { name: "Quill", part: "quill", isle: 4, at: [-26.0, 64.0], z: None, yaw: 2.7, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Mistress Oake", part: "oake", isle: 4, at: [4.0, -214.0], z: None, yaw: 2.8, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "the quay guard", part: "quay", isle: 5, at: [-600.0, 7.5], z: None, yaw: 1.4, like: Who::Marine, kin: Kin::Human },
+    Local { name: "the gate guard", part: "gate", isle: 5, at: [-388.0, 13.0], z: None, yaw: 1.5, like: Who::Marine, kin: Kin::Human },
+    Local { name: "Commodore Reyes", part: "reyes", isle: 5, at: [-272.0, 10.5], z: None, yaw: 1.6, like: Who::Vale, kin: Kin::Human },
+    Local { name: "the harbourmaster", part: "harbourmaster", isle: 6, at: [4.5, -208.0], z: None, yaw: 2.7, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Pim", part: "pim", isle: 6, at: [7.0, -143.0], z: None, yaw: 2.4, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Old Barley", part: "barley", isle: 7, at: [-50.0, -80.0], z: None, yaw: -1.6, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Dot Miller", part: "dot", isle: 7, at: [4.0, -194.0], z: None, yaw: 2.8, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Mother Keel", part: "keel", isle: 8, at: [3.5, -104.0], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Eel },
+    Local { name: "Rook", part: "rook", isle: 8, at: [-10.0, 27.0], z: None, yaw: 2.4, like: Who::Sailor, kin: Kin::Shark },
+    Local { name: "Sedge", part: "sedge", isle: 9, at: [0.6, 15.0], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Fisher, kin: Kin::Eel },
+    Local { name: "Grist", part: "grist", isle: 0, at: [4.3, -120.0], z: None, yaw: 2.2, like: Who::Sailor, kin: Kin::Shark },
+    Local { name: "Old Wen", part: "wen", isle: 0, at: [3.2, -90.8], z: None, yaw: 2.4, like: Who::Merchant, kin: Kin::Puffer },
+    Local { name: "Corrie", part: "corrie", isle: 1, at: [3.0, -48.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Tolly", part: "tolly", isle: 2, at: [-1.4, -225.3], z: None, yaw: -2.8, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Murrow", part: "murrow", isle: 3, at: [1.1, 22.2], z: Some(crate::place::DECK), yaw: 2.6, like: Who::Merchant, kin: Kin::Octopus },
+    Local { name: "Bibb", part: "bibb", isle: 3, at: [-7.1, 31.8], z: Some(crate::place::DECK), yaw: -2.4, like: Who::Sailor, kin: Kin::Puffer },
+    Local { name: "Shale", part: "shale", isle: 3, at: [-1.1, 4.7], z: Some(crate::place::DECK), yaw: -2.7, like: Who::Fisher, kin: Kin::Reef },
+    Local { name: "Marrable", part: "marrable", isle: 4, at: [-29.2, 63.4], z: None, yaw: -2.4, like: Who::Merchant, kin: Kin::Octopus },
+    Local { name: "Fenn", part: "fenn", isle: 4, at: [0.8, -212.7], z: None, yaw: -2.7, like: Who::Sailor, kin: Kin::Reef },
+    Local { name: "Gullet", part: "gullet", isle: 6, at: [1.3, -206.7], z: None, yaw: -2.6, like: Who::Sailor, kin: Kin::Shark },
+    Local { name: "Eight-Hand Dory", part: "dory", isle: 6, at: [3.0, -175.0], z: None, yaw: 2.3, like: Who::Merchant, kin: Kin::Octopus },
+    Local { name: "Hob Lamplight", part: "hob", isle: 6, at: [3.8, -141.7], z: None, yaw: -2.6, like: Who::Dockmaster, kin: Kin::Angler },
+    Local { name: "Captain Wray", part: "wray", isle: 6, at: [-2.2, -172.9], z: None, yaw: -2.4, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Hettie", part: "hettie", isle: 7, at: [0.8, -192.7], z: None, yaw: -2.7, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Barnaby Tack", part: "tack", isle: 8, at: [6.7, -102.8], z: None, yaw: 2.4, like: Who::Merchant, kin: Kin::Reef },
+    Local { name: "Splint", part: "splint", isle: 8, at: [-3.2, -78.7], z: None, yaw: -2.5, like: Who::Sailor, kin: Kin::Angler },
+    Local { name: "Bog Annie", part: "annie", isle: 9, at: [1.4, 9.2], z: Some(crate::place::DECK), yaw: 2.6, like: Who::Merchant, kin: Kin::Puffer },
+    Local { name: "Tamsin Reed", part: "tamsin", isle: 9, at: [1.7, 0.3], z: Some(crate::place::DECK), yaw: 2.5, like: Who::Fisher, kin: Kin::Reef },
+    Local { name: "Old Mudlark", part: "mudlark", isle: 9, at: [2.7, -11.0], z: Some(crate::place::DECK), yaw: 2.3, like: Who::Dockmaster, kin: Kin::Octopus },
 ];
 
 impl Who {
+    pub fn kin(self) -> Kin {
+        match self {
+            Who::Local(n) => LOCALS[n as usize].kin,
+            Who::Fisher => Kin::Reef,
+            _ => Kin::Human,
+        }
+    }
+
     /// What the prompt says.
     pub fn prompt(self) -> String {
         let s = match self {
