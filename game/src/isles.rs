@@ -4,7 +4,7 @@
 use crate::land::{fbm, noise, smooth};
 use glam::{Vec2, Vec3};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Driftwood,
     /// Low dunes and one knoll with a lighthouse.
@@ -25,6 +25,14 @@ pub enum Kind {
     Sawtooth,
     /// A mangrove swamp: mud, creeks, a village on legs.
     Tangle,
+    /// A bowl of cliffs round a turquoise cove, and the fish folk's houses in it.
+    Hollow,
+    /// Three pillars of rock with bridges between their tops.
+    Bells,
+    /// Flat, pale and cut into salt pans.
+    Brine,
+    /// Dunes, and the bones of something enormous.
+    Ribs,
 }
 
 pub struct Isle {
@@ -68,7 +76,7 @@ pub const CONCORD: Vec2 = v2(3300.0, 100.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 10] = [
+pub static ISLES: [Isle; 14] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, at: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -147,6 +155,37 @@ pub static ISLES: [Isle; 10] = [
         pier: (v2(0.0, -196.0), SOUTH, 40.0),
         places: &[("Mudlark Landing", v2(0.0, -168.0)), ("The Stilts", v2(0.0, -70.0)), ("Heron Pool", v2(0.0, 20.0))],
     },
+    Isle {
+        name: "Pearl Hollow", kind: Kind::Hollow, at: v2(-1640.0, 240.0), size: 540.0, points: 217,
+        plots: &[(v2(0.0, -112.0), 30.0, 3.2), (v2(-86.0, 38.0), 17.0, 13.0), (v2(0.0, 106.0), 20.0, 24.0), (v2(85.0, 45.0), 17.0, 14.0)],
+        roads: &[
+            &[v3(0.0, -204.0, 1.7), v3(0.0, -176.0, 2.7), v3(0.0, -112.0, 3.2), v3(-44.0, -78.0, 3.6), v3(-76.0, -30.0, 5.6), v3(-86.0, 38.0, 13.0), v3(-56.0, 86.0, 19.0), v3(0.0, 106.0, 24.0)],
+            &[v3(0.0, 106.0, 24.0), v3(54.0, 88.0, 19.0), v3(85.0, 45.0, 14.0)],
+        ],
+        pier: (v2(0.0, -172.0), SOUTH, 40.0),
+        places: &[("Shell Row", v2(0.0, -112.0)), ("The Moot", v2(0.0, 34.0)), ("High Ledge", v2(0.0, 106.0))],
+    },
+    Isle {
+        name: "Bellspire", kind: Kind::Bells, at: v2(900.0, -1900.0), size: 580.0, points: 241,
+        plots: &[(v2(0.0, -130.0), 26.0, 3.2), (v2(0.0, -36.0), 40.0, 34.0), (v2(-104.0, 66.0), 32.0, 46.0), (v2(78.0, 104.0), 36.0, 58.0)],
+        roads: &[&[v3(0.0, -196.0, 1.7), v3(0.0, -168.0, 2.7), v3(0.0, -130.0, 3.2), v3(36.0, -112.0, 5.0), v3(64.0, -82.0, 12.0), v3(72.0, -40.0, 20.0), v3(56.0, 2.0, 28.0), v3(28.0, 6.0, 33.0), v3(12.0, -18.0, 34.0)]],
+        pier: (v2(0.0, -164.0), SOUTH, 40.0),
+        places: &[("Clapper Landing", v2(0.0, -130.0)), ("Bellspire", v2(0.0, -36.0)), ("The Foundry", v2(-104.0, 66.0)), ("The Great Bell", v2(78.0, 104.0))],
+    },
+    Isle {
+        name: "Brinefield", kind: Kind::Brine, at: v2(-960.0, 2020.0), size: 640.0, points: 257,
+        plots: &[(v2(0.0, -166.0), 30.0, 3.0), (v2(0.0, 156.0), 24.0, 18.0)],
+        roads: &[&[v3(0.0, -250.0, 1.7), v3(0.0, -216.0, 2.6), v3(0.0, -166.0, 3.0), v3(0.0, -80.0, 2.9), v3(0.0, 78.0, 5.2), v3(0.0, 100.0, 7.0), v3(0.0, 138.0, 18.0)]],
+        pier: (v2(0.0, -212.0), SOUTH, 40.0),
+        places: &[("Rakers' End", v2(0.0, -166.0)), ("The Pans", v2(80.0, 6.0)), ("The White Hall", v2(0.0, 156.0))],
+    },
+    Isle {
+        name: "Ribhaven", kind: Kind::Ribs, at: v2(-1420.0, -1500.0), size: 580.0, points: 217,
+        plots: &[(v2(0.0, -150.0), 14.0, 3.0), (v2(-4.0, 142.0), 26.0, 9.0)],
+        roads: &[&[v3(0.0, -228.0, 1.7), v3(0.0, -196.0, 2.7), v3(0.0, -150.0, 3.0), v3(9.0, -100.0, 4.0), v3(12.0, -50.0, 5.5), v3(8.0, 0.0, 6.5), v3(0.0, 50.0, 7.5), v3(-4.0, 92.0, 8.5), v3(-4.0, 130.0, 9.0)]],
+        pier: (v2(0.0, -192.0), SOUTH, 40.0),
+        places: &[("Tail End", v2(0.0, -170.0)), ("Marrow Street", v2(12.0, -40.0)), ("The Jaws", v2(-4.0, 142.0))],
+    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -184,6 +223,24 @@ impl Isle {
                 // creeks through the mud, wide pools, and a dry end where the pier is
                 let wet = smooth(0.11, 0.03, creek(74.0, 841)) * 40.0 + smooth(46.0, 30.0, p.distance(v2(0.0, 20.0))) * 60.0 + smooth(34.0, 20.0, p.distance(v2(0.0, -80.0))) * 60.0;
                 land.min(30.0) - wet * smooth(-126.0, -106.0, p.y)
+            }
+            Kind::Hollow => {
+                // the cove, and the way in to it from the south-east
+                let cove = p.length() - 60.0 + (fbm(p / 18.0, 942) - 0.5) * 16.0;
+                let (way, along) = (v2(0.77, -0.64), p.dot(v2(0.77, -0.64)).max(0.0));
+                let gate = p.distance(way * along) - 13.0 + (fbm(p / 13.0, 943) - 0.5) * 8.0;
+                round(208.0, 2.6, 940).min(cove).min(gate)
+            }
+            Kind::Bells => {
+                let edge = (fbm(p / 24.0, 1040) - 0.5) * 26.0;
+                let foot = |c: Vec2, r: f32| r - p.distance(c);
+                let low = 52.0 - (p - v2(4.0, -134.0)).length();
+                low.max(foot(v2(8.0, -38.0), 90.0)).max(foot(crate::far::SPIRES[1].0, 52.0)).max(foot(crate::far::SPIRES[2].0, 58.0)) + edge
+            }
+            Kind::Brine => round(252.0, 4.0, 1140),
+            Kind::Ribs => {
+                let q = v2(p.x * 1.42, p.y);
+                226.0 * (1.0 + 0.07 * (3.0 * a + 1.0).sin() + 0.05 * (5.0 * a).sin()) + (fbm(p / 26.0, 1240) - 0.5) * 24.0 - q.length()
             }
         }
     }
@@ -226,6 +283,32 @@ impl Isle {
                 let teeth = ridges(26.0, 721).powi(3);
                 shore(-24.0) + smooth(4.0, 40.0, d) * (30.0 * hill(p, v2(-10.0, 34.0), 58.0) + 40.0 * teeth * smooth(-70.0, 10.0, p.y) + fbm(p / 14.0, 707) * 6.0)
             }
+            Kind::Hollow => {
+                let r = p.length() + (fbm(p / 21.0, 921) - 0.5) * 26.0;
+                let out = 214.0 - p.length();
+                // a wall of rock round all but the south, in two leaps
+                let wall = smooth(70.0, 86.0, r) * 17.0 + smooth(98.0, 122.0, r) * (22.0 + 26.0 * ridges(38.0, 923));
+                let open = smooth(-92.0, -30.0, p.y + 0.15 * p.x);
+                shore(if p.length() < 78.0 { -3.0 } else { -22.0 }) + open * wall * smooth(4.0, 58.0, out) * smooth(2.0, 12.0, d) + smooth(8.0, 30.0, d) * fbm(p / 20.0, 907) * 2.0
+            }
+            Kind::Bells => {
+                let mut h = shore(-24.0) + smooth(4.0, 24.0, d) * fbm(p / 14.0, 1007) * 4.0;
+                for (c, r, z) in crate::far::SPIRES {
+                    let ribs = (noise(Vec2::new((p - c).y.atan2((p - c).x) * 7.0, c.x), 1021) - 0.5) * 9.0 + (fbm(p / 9.0, 1031) - 0.5) * 9.0;
+                    let off = p.distance(c) + ribs;
+                    // sheer, with a skirt of fallen rock
+                    let t = smooth(r + 13.0, r + 2.0, off) * 0.86 + smooth(r + 30.0, r + 8.0, off) * 0.14;
+                    if t > 0.0 {
+                        h = h.max(z * t + (h.min(0.0)) * (1.0 - t) + (fbm(p / 16.0, 1041) - 0.5) * 2.0 * t);
+                    }
+                }
+                h
+            }
+            Kind::Brine => {
+                let hill = 19.0 * smooth(74.0, 26.0, p.distance(v2(0.0, 156.0)) + (fbm(p / 20.0, 1121) - 0.5) * 22.0);
+                shore(-22.0).min(2.6) + smooth(10.0, 50.0, d) * fbm(p / 40.0, 1107) * 1.4 + hill * smooth(10.0, 40.0, d)
+            }
+            Kind::Ribs => shore(-22.0) + smooth(10.0, 50.0, d) * (6.5 * smooth(-190.0, 120.0, p.y) + 7.0 * crate::far::dunes(p) * smooth(16.0, 60.0, (p.x - self.street(p.y)).abs())),
             // (never much above the tide)
             Kind::Tangle => if d < 0.0 { (d * 0.10).max(if p.length() < 190.0 { -2.2 } else { -22.0 }) } else { 1.5 * (1.0 - (-d / 9.0).exp()) + smooth(8.0, 30.0, d) * fbm(p / 17.0, 807) * 1.1 },
         };
@@ -235,7 +318,12 @@ impl Isle {
         let (off, z) = self.road(p);
         // (wider on the bigger isles, whose ground is made coarser)
         let (flat, side) = if self.kind == Kind::Driftwood { (2.6, 12.0) } else { (4.6, 19.0) };
-        z + (h - z) * smooth(flat, side, off)
+        h = z + (h - z) * smooth(flat, side, off);
+        // (the pans are level right up to the causeway)
+        if let (Kind::Brine, Some((i, e))) = (self.kind, crate::far::pan(p)) {
+            h += (crate::far::pan_height(i.1) - 0.12 - h) * smooth(-0.5, 1.0, e);
+        }
+        h
     }
 
     /// The Great Wall where the citadel is: level on top, a straight cutting for the climb, a quay at the foot.
@@ -253,6 +341,12 @@ impl Isle {
             h = h.max(shelf.max(-24.0));
         }
         h
+    }
+
+    /// Where the first road is (x) at a height up the map: the middle of Ribhaven's street.
+    pub fn street(&self, y: f32) -> f32 {
+        let r = self.roads[0];
+        r.windows(2).find(|s| y <= s[1].y).map_or(r[r.len() - 1].x, |s| s[0].x + (s[1].x - s[0].x) * smooth(s[0].y, s[1].y, y))
     }
 
     /// How far off the nearest road is, and the road's height there.

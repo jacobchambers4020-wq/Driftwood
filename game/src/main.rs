@@ -4,6 +4,7 @@
 //! `DRIFTWOOD_LOW=1` draws less finely, for weak graphics cards.
 
 mod body;
+mod far;
 mod hud;
 mod isles;
 mod land;
@@ -176,6 +177,24 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("wreckers", 8, [5.6, -106.4], -20.0, -32.0, 2.0, 3.2, ""),
         ("mud", 9, [0.8, -2.4], 0.0, 0.0, 4.0, 3.2, ""),
         ("mixed", 6, [0.4, -177.4], 0.0, 4.0, 2.0, 3.6, ""),
+        ("hollow", 10, [0.0, -40.0], 0.0, 10.0, 0.0, 7.0, ""),
+        ("shellrow", 10, [0.0, -150.0], 0.0, 0.0, 4.0, 5.0, ""),
+        ("ledge", 10, [-3.0, 96.0], 180.0, 180.0, 16.0, 7.0, ""),
+        ("moot", 10, [0.0, 8.0], 0.0, -20.0, 0.0, 6.0, ""),
+        ("bellfoot", 11, [0.0, -186.0], 0.0, 0.0, -8.0, 6.0, ""),
+        ("belltown", 11, [14.0, -24.0], 120.0, 130.0, 2.0, 6.0, ""),
+        ("bridge", 11, [-28.0, -8.0], 45.0, 62.0, 4.0, 8.0, ""),
+        ("ropes", 11, [-72.0, 72.0], -78.0, -78.0, 6.0, 6.0, ""),
+        ("greatbell", 11, [66.0, 84.0], -30.0, -30.0, -6.0, 9.0, ""),
+        ("rakers", 12, [0.0, -196.0], 0.0, 0.0, 2.0, 5.0, ""),
+        ("pans", 12, [0.0, -84.0], 0.0, 28.0, 20.0, 9.0, ""),
+        ("whitehall", 12, [0.0, 128.0], 180.0, 172.0, 22.0, 9.0, ""),
+        ("tail", 13, [0.0, -214.0], 0.0, 0.0, -4.0, 5.0, ""),
+        ("marrow", 13, [11.0, -76.0], 0.0, 4.0, -4.0, 6.0, ""),
+        ("jaws", 13, [-3.0, 88.0], 0.0, 4.0, -8.0, 7.0, ""),
+        ("skull", 13, [-34.0, 92.0], 0.0, -38.0, -6.0, 9.0, ""),
+        ("falls", 10, [0.0, 103.0], 0.0, 0.0, -8.0, 6.0, ""),
+        ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("ferry", 0, [0.0, pier.0 - 30.0], 0.0, 8.0, 12.0, 5.0, "e"),
         ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
@@ -194,7 +213,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
         let n = isles::nearest(at.into());
         let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at);
-        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud"].contains(&name);
+        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
             t.translation = Vec3::new(at[0], at[1], ground.max(-1.0) + 1.0);

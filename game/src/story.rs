@@ -44,11 +44,11 @@ pub enum Folk {
 /// Who lives on each isle.
 pub fn folk(isle: usize) -> Folk {
     match isle {
-        // Driftwood, Greenmantle, Port Halcyon
-        0 | 4 | 6 => Folk::Both,
-        // Lantern Ring, Sawtooth, Tanglefoot
-        3 | 8 | 9 => Folk::FishFolk,
-        // Gullrest, Cinder Isle, High Concord, Millers' Down
+        // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven
+        0 | 4 | 6 | 12 | 13 => Folk::Both,
+        // Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow
+        3 | 8 | 9 | 10 => Folk::FishFolk,
+        // Gullrest, Cinder Isle, High Concord, Millers' Down, Bellspire
         _ => Folk::Humans,
     }
 }
@@ -66,7 +66,7 @@ pub struct Local {
     pub kin: Kin,
 }
 
-pub static LOCALS: [Local; 35] = [
+pub static LOCALS: [Local; 47] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -102,6 +102,18 @@ pub static LOCALS: [Local; 35] = [
     Local { name: "Bog Annie", part: "annie", isle: 9, at: [1.4, 9.2], z: Some(crate::place::DECK), yaw: 2.6, like: Who::Merchant, kin: Kin::Puffer },
     Local { name: "Tamsin Reed", part: "tamsin", isle: 9, at: [1.7, 0.3], z: Some(crate::place::DECK), yaw: 2.5, like: Who::Fisher, kin: Kin::Reef },
     Local { name: "Old Mudlark", part: "mudlark", isle: 9, at: [2.7, -11.0], z: Some(crate::place::DECK), yaw: 2.3, like: Who::Dockmaster, kin: Kin::Octopus },
+    Local { name: "Mother Nacre", part: "nacre", isle: 10, at: [2.6, 30.0], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Merchant, kin: Kin::Octopus },
+    Local { name: "Finn Scallop", part: "finn", isle: 10, at: [4.6, -116.0], z: None, yaw: 2.5, like: Who::Sailor, kin: Kin::Reef },
+    Local { name: "Old Barnacle", part: "barnacle", isle: 10, at: [-4.6, 101.0], z: None, yaw: -2.6, like: Who::Dockmaster, kin: Kin::Shark },
+    Local { name: "Tobias Clapper", part: "clapper", isle: 11, at: [4.6, -134.0], z: None, yaw: 2.6, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Marta Tolling", part: "tolling", isle: 11, at: [6.0, -30.0], z: None, yaw: -0.8, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Brother Hush", part: "hush", isle: 11, at: [68.0, 91.0], z: None, yaw: 2.2, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Wick Raker", part: "raker", isle: 12, at: [4.4, -168.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Sluice", part: "sluice", isle: 12, at: [3.4, -96.0], z: None, yaw: 2.5, like: Who::Fisher, kin: Kin::Eel },
+    Local { name: "Pinch", part: "pinch", isle: 12, at: [-4.2, 134.0], z: None, yaw: -2.6, like: Who::Merchant, kin: Kin::Puffer },
+    Local { name: "Osric Marrow", part: "marrow", isle: 13, at: [4.6, -152.0], z: None, yaw: 2.6, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Glim", part: "glim", isle: 13, at: [-1.0, 125.0], z: None, yaw: 2.9, like: Who::Dockmaster, kin: Kin::Angler },
+    Local { name: "Sal Dunnock", part: "sal", isle: 13, at: [4.6, 1.0], z: None, yaw: 1.7, like: Who::Fisher, kin: Kin::Human },
 ];
 
 impl Who {

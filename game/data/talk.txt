@@ -311,3 +311,68 @@ Tamsin Reed: The mud keeps the big ships off, and that keeps the big ships' owne
 == mudlark
 Old Mudlark: I've eight arms and I've lost something in this swamp with every one of them. Sit a while. I'll tell you what.
 -> end
+
+// ---- The outer isles ----
+
+== nacre
+Mother Nacre: Every shell on every roof was somebody's house before it was ours. We ask. Mostly they've finished with it.
+* And the big one? -> nacre_big
+* It's a beautiful town. -> end
+
+== nacre_big
+Mother Nacre: We didn't ask that one. We found it empty, and nobody's ever been sure how pleased to be about that.
+-> end
+
+== finn
+Finn Scallop: You can walk it all without getting your feet wet. We think that's a bit sad, but you're very welcome.
+-> end
+
+== barnacle
+Old Barnacle: The fall comes out of the rock sweet, and nobody's found where it goes in. I've been up there forty years with a cup.
+-> end
+
+== clapper
+Tobias Clapper: Bells for every harbour in the East Sea, and all of them carried down that path by somebody. Usually me.
+-> end
+
+== tolling
+Marta Tolling: If you hear a flat one, say so. Loudly. My husband cast it and he won't be told by me.
+* What's across the bridge? -> tolling_bridge
+* They all sound fine. -> end
+
+== tolling_bridge
+Marta Tolling: The foundry. Then the rope bridge, then the Great Bell. Don't look down on the second one. Or do. The view's the good part.
+-> end
+
+== hush
+Brother Hush: We ring it once a year. The rest of the time my whole work is making sure nobody leans on the rope.
+-> end
+
+== raker
+Wick Raker: Sea comes in blue, goes green, goes pink, and then it's money. Takes about a month. Don't lick your boots.
+-> end
+
+== sluice
+Sluice: They rake and I run the gates. I can taste when a pan's ready. They used to laugh at that, until I went on holiday.
+-> end
+
+== pinch
+Pinch: The whole hall's cut from salt. Every wet winter we lose a saint's nose. We've stopped putting them back.
+-> end
+
+== marrow
+Osric Marrow: Mind the ribs. The low ones have had more hats than I've sold. And I sell hats.
+* What was it? -> marrow_what
+* I'll duck. -> end
+
+== marrow_what
+Osric Marrow: Nobody knows. There's a bigger question, which is what it was running from.
+-> end
+
+== glim
+Glim: Somebody has to keep a light in its mouth. Ships see the teeth and turn round, otherwise. Very bad for trade.
+-> end
+
+== sal
+Sal Dunnock: Best shade in the East Sea, this street. It cost somebody a great deal, mind.
+-> end

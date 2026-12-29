@@ -64,7 +64,7 @@ Desktop implementation per package README: WASD, mouse look, Shift sprint, E int
 The archived source packages and art (some still pending GitHub upload) are prior saved artifacts, not a newly tested build. `docs/IMPORT-INVENTORY.md` identifies which saved files were copied and any retrieval failures. Do not assume every target system or feature works. The repository is public: avoid committing credentials, personal logs, unrelated projects, or private user information.
 
 ## The world so far (December 28, 2026)
-- `game/src/isles.rs`: where each isle is, its shape, building plots, roads and pier. Ten: Driftwood, Gullrest, Cinder Isle, Lantern Ring,
+- `game/src/isles.rs`: where each isle is, its shape, building plots, roads and pier. The first ten: Driftwood, Gullrest, Cinder Isle, Lantern Ring,
   Greenmantle, High Concord (the World Government's citadel on the Great Wall), Port Halcyon, Millers' Down, Sawtooth, Tanglefoot.
 - `settle.rs`: what's built on each. `place.rs`: Driftwood's own, and drawing them all (the near isle in full, the rest as their skyline).
 - `sea.rs`: the strong card's ocean (shore maps, breakers, boats that ride the waves). The laptop's sea is flat.
@@ -74,9 +74,14 @@ The archived source packages and art (some still pending GitHub upload) are prio
 - Names and designs are Driftwood's own. The sea is the East Sea.
 - **Who lives where** (the owner, Dec 28, 2026: a mix of humans and different kinds of fish folk; some isles all one, some all the other,
   some both). `folk()` in `story.rs` says which, and a test holds the townspeople to it. Humans: Gullrest, Cinder Isle, High Concord,
-  Millers' Down. Fish folk: Lantern Ring, Sawtooth, Tanglefoot. Both: Driftwood, Greenmantle, Port Halcyon.
+  Millers' Down, Bellspire. Fish folk: Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow. Both: Driftwood, Greenmantle, Port Halcyon,
+  Brinefield, Ribhaven.
 - Six kinds of fish folk so far (reef, shark, angler, octopus, eel, puffer), made by `blender/fishfolk.py` (then `low.py fish`).
 - Fish folk stand taller and are built heavier than people (the owner, Dec 28, 2026): `stature()` in `play.rs`. Sharks are the biggest.
 - **Two pictures, picked by the graphics card** (`low()` in `main.rs`): built-in graphics get the laptop's, a card of its own gets the
   average PC's (the owner, Dec 28, 2026: "just make it for a average decent computer"). `DRIFTWOOD_LOW=1` or `=0` overrides it. Both keep
   only the isle you're on in full and lower their own sharpness to hold 60 frames a second. Never yet timed on a real separate card.
+- **The outer isles** (`far.rs`; Dec 28, 2026): Pearl Hollow (fish folk, shell-roofed houses in a cove, after `art/Echo Grotto Fishman Village.png`),
+  Bellspire (humans, a bell-founders' town on three pillars of rock with bridges between), Brinefield (both, salt pans) and Ribhaven
+  (both, a street under a giant skeleton). Isles with colours of their own have them in `place.rs`'s `tinted`. The ferry lists nine at a
+  time; 0 turns the page. New isles go at the end of `ISLES`: their numbers are used all over.

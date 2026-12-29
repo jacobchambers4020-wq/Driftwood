@@ -53,6 +53,8 @@ pub struct Play {
     pub map: u8,
     /// Choosing where the ferry goes.
     pub ferry: bool,
+    /// Which page of the ferry's list is up.
+    pub page: usize,
     /// The isle you're at (the last one, out at sea).
     pub isle: usize,
     /// Where you stand at each isle's pier, and the way you face.
@@ -168,7 +170,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         people.push(Person { who: Who::Local(n as u8), root, at, yaw: l.yaw, home: l.yaw });
     }
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at.extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, near: None, story: Story::new(), map: 0, ferry: false, isle: 0, docks, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, near: None, story: Story::new(), map: 0, ferry: false, page: 0, isle: 0, docks, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -287,7 +289,9 @@ fn frame(p: &mut Play, w: &mut World) {
         p.story.news = Some((if washed { "A fishing crew pulls you from the water" } else { "Back at the pier" }.into(), 0.0));
     }
     // where to, on the ferry
-    if let (true, Some(n), false) = (p.ferry, answer, p.paused) {
+    if let (true, Some(10), false) = (p.ferry, answer, p.paused) {
+        p.page = (p.page + 1) % ISLES.len().div_ceil(PAGE);
+    } else if let (true, Some(n), false) = (p.ferry, answer.map(|n| n + p.page * PAGE).filter(|n| *n <= ISLES.len()), p.paused) {
         p.ferry = false;
         if n - 1 != p.isle {
             let (dock, yaw) = p.docks[n - 1];
@@ -340,7 +344,7 @@ fn frame(p: &mut Play, w: &mut World) {
         }
     } else if let (true, Some(who), false) = (act, p.near, p.swimming) {
         match who {
-            Who::Ferry => p.ferry = true,
+            Who::Ferry => (p.ferry, p.page) = (true, 0),
             Who::ClimbUp | Who::ClimbDown => {
                 let up = who == Who::ClimbUp;
                 let (to, yaw) = if up { (CLIMB[1] + Vec3::X * 3.5, -PI / 2.0) } else { (CLIMB[0] - Vec3::X * 3.5, PI / 2.0) };
@@ -388,6 +392,9 @@ fn frame(p: &mut Play, w: &mut World) {
         body::step(w, q.root, Doing::default(), dt);
     }
 }
+
+/// How many isles the ferry's list shows at once (keys 1 to 9; 0 turns the page).
+pub const PAGE: usize = 9;
 
 /// Where the Climb's cars are got into, at the foot and at the top.
 const CLIMB: [Vec3; 2] = [Vec3::new(ISLES_CONCORD.x - LIP - FOOT - 9.0, ISLES_CONCORD.y, QUAY), Vec3::new(ISLES_CONCORD.x - LIP + 9.0, ISLES_CONCORD.y, TOP)];

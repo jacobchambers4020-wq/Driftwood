@@ -163,6 +163,10 @@ impl Land {
             Kind::Downs => ([v(0.86, 0.78, 0.60), v(0.94, 0.88, 0.72)], [v(0.33, 0.48, 0.16), v(0.55, 0.62, 0.26)], [v(0.72, 0.70, 0.64), v(0.88, 0.86, 0.80)]),
             Kind::Sawtooth => ([v(0.44, 0.41, 0.38), v(0.60, 0.56, 0.51)], [v(0.28, 0.33, 0.19), v(0.42, 0.44, 0.28)], [v(0.19, 0.19, 0.21), v(0.38, 0.37, 0.38)]),
             Kind::Tangle => ([v(0.36, 0.29, 0.20), v(0.50, 0.42, 0.30)], [v(0.20, 0.29, 0.12), v(0.34, 0.41, 0.18)], [v(0.30, 0.28, 0.24), v(0.44, 0.41, 0.34)]),
+            Kind::Hollow => ([v(0.90, 0.82, 0.68), v(0.97, 0.92, 0.82)], [v(0.18, 0.40, 0.22), v(0.36, 0.54, 0.28)], [v(0.34, 0.41, 0.45), v(0.56, 0.61, 0.62)]),
+            Kind::Bells => ([v(0.74, 0.68, 0.56), v(0.85, 0.79, 0.67)], [v(0.26, 0.42, 0.18), v(0.46, 0.54, 0.26)], [v(0.44, 0.42, 0.40), v(0.72, 0.68, 0.62)]),
+            Kind::Brine => ([v(0.86, 0.80, 0.72), v(0.96, 0.92, 0.86)], [v(0.46, 0.46, 0.26), v(0.66, 0.50, 0.36)], [v(0.70, 0.66, 0.62), v(0.88, 0.85, 0.80)]),
+            Kind::Ribs => ([v(0.88, 0.70, 0.46), v(0.96, 0.82, 0.60)], [v(0.85, 0.66, 0.42), v(0.95, 0.80, 0.56)], [v(0.62, 0.44, 0.30), v(0.80, 0.62, 0.44)]),
             Kind::Driftwood => ([v(0.86, 0.75, 0.55), v(0.93, 0.85, 0.68)], [v(0.27, 0.40, 0.15), v(0.50, 0.56, 0.24)], [v(0.40, 0.25, 0.19), v(0.66, 0.46, 0.35)]),
         };
         let sand = sands[0].lerp(sands[1], broad) * (0.90 + 0.08 * fine + 0.08 * grain);
@@ -210,11 +214,31 @@ impl Land {
                 }
                 c = c.lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
             }
+            Kind::Bells => {
+                // paved on the tops
+                let i = (p / 1.9).floor();
+                let laid = v(0.62, 0.59, 0.54) * (0.82 + 0.24 * hash(i.x as i32, i.y as i32, 84)) * (0.90 + 0.16 * fine);
+                let on = [30.0f32, 17.0, 15.0].iter().zip(crate::far::SPIRES).map(|(r, s)| r - p.distance(s.0)).fold(f32::MIN, f32::max);
+                c = c.lerp(laid, smooth(-1.0, 2.5, on + wobble * 2.0)).lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
+            }
+            Kind::Brine => {
+                // clay between the pans, white with old salt
+                let near = 1.0 - smooth(0.0, 16.0, (p.x.abs() - 156.0).max((p.y - 6.0).abs() - 74.0));
+                let clay = v(0.70, 0.60, 0.50).lerp(v(0.97, 0.95, 0.92), smooth(0.35, 0.65, fine * 0.6 + broad * 0.5));
+                let yard = smooth(-84.0, -90.0, p.y) * smooth(-120.0, -112.0, p.y) * smooth(136.0, 120.0, p.x.abs());
+                c = c.lerp(clay * (0.88 + 0.16 * grain), near.max(yard) * smooth(1.6, 2.4, h)).lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
+            }
+            Kind::Ribs => {
+                // the wind's ripples over the dunes, and scrub in the hollows
+                let ripple = ((p.x * 0.35 + p.y) * 2.4 + fbm(p / 5.0, 86) * 9.0).sin() * 0.5 + 0.5;
+                c *= 0.92 + 0.10 * ripple;
+                c = c.lerp(v(0.52, 0.50, 0.28) * (0.8 + 0.3 * grain), smooth(0.62, 0.72, fbm(p / 15.0, 87)) * 0.6 * smooth(2.4, 3.4, h));
+            }
             _ => c = c.lerp(dirt, (1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0)) * if kind == Kind::Lantern { 0.4 } else { 1.0 }),
         }
         // wet sand at the water's edge, and dark water plants below
         c *= 1.0 - 0.32 * (1.0 - smooth(0.1, 0.55, h));
-        let deep = if kind == Kind::Lantern && p.length() < 160.0 { 0.0 } else if kind == Kind::Tangle { 0.5 * smooth(0.0, -1.5, h) } else { smooth(-1.5, -7.0, h) * 0.7 };
+        let deep = if kind == Kind::Lantern && p.length() < 160.0 || kind == Kind::Hollow && p.length() < 90.0 { 0.0 } else if kind == Kind::Tangle { 0.5 * smooth(0.0, -1.5, h) } else { smooth(-1.5, -7.0, h) * 0.7 };
         c.lerp(v(0.20, 0.36, 0.30), deep).clamp(Vec3::ZERO, Vec3::ONE)
     }
 }

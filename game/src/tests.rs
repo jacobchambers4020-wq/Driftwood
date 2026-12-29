@@ -196,7 +196,10 @@ fn ferry(g: &mut Game, to: usize) {
     put(g, dock + Vec3::Z);
     wait(g, 0.5);
     talk_or(g, Who::Ferry);
-    tap(g, [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5, K::Digit6, K::Digit7, K::Digit8, K::Digit9, K::Digit0][to]);
+    for _ in 0..to / crate::play::PAGE {
+        tap(g, K::Digit0);
+    }
+    tap(g, [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5, K::Digit6, K::Digit7, K::Digit8, K::Digit9][to % crate::play::PAGE]);
     wait(g, 0.5);
     let p = g.world.resource::<Play>().unwrap();
     assert_eq!(p.isle, to);
@@ -211,7 +214,7 @@ fn talk_or(g: &mut Game, who: Who) {
 #[test]
 fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
     let (mut g, _) = new();
-    for n in [1, 2, 3, 4, 6, 7, 8, 9] {
+    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13] {
         ferry(&mut g, n);
         let isle = &crate::isles::ISLES[n];
         let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at).collect();
@@ -219,7 +222,15 @@ fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
         if n == 9 { way.extend([[0.0, -104.0], [-5.0, -66.0], [4.0, -30.0], [0.0, 16.0]].map(|p| Vec2::from(p) + isle.at)) }
         // (round the clock in the middle of the square)
         if n == 6 { way.splice(1..3, [Vec2::new(-9.0, -160.0) + isle.at, Vec2::new(-9.0, -140.0) + isle.at]); }
+        // (over both bridges, to the Great Bell)
+        if n == 11 { way.extend([crate::far::span(0, 1).0, crate::far::span(0, 1).1, (crate::far::SPIRES[1].0 + Vec2::new(18.0, -12.0)).extend(0.0), (crate::far::SPIRES[1].0 + Vec2::new(19.0, 4.0)).extend(0.0), crate::far::span(1, 2).0, crate::far::span(1, 2).1].map(|p| p.truncate() + isle.at)) }
         walk(&mut g, &way, 2.4);
+        if n == 11 { assert!((at(&g).z - 0.9 - crate::far::SPIRES[2].2).abs() < 1.5, "across: {:?}", at(&g)) }
+        // (and out along the boards to the moot)
+        if n == 10 {
+            put(&mut g, (isle.at + Vec2::new(0.0, -100.0)).extend(4.6));
+            walk(&mut g, &[isle.at + Vec2::new(0.0, -60.0), isle.at + Vec2::new(0.0, 28.0)], 1.5);
+        }
         assert!(at(&g).z > 1.5, "{}: {:?}", isle.name, at(&g));
     }
 }
