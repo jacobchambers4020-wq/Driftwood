@@ -247,3 +247,28 @@ fn everybody_stands_on_something() {
         assert!((hit.distance - 1.0).abs() < 0.3, "{:?} is {} off the ground", q.who, hit.distance - 1.0);
     }
 }
+
+#[test]
+fn each_isle_has_the_folk_it_should() {
+    use crate::story::{folk, Folk, Kin, LOCALS};
+    let mut kinds = std::collections::HashSet::new();
+    for n in 0..crate::isles::ISLES.len() {
+        let mut kin: Vec<Kin> = LOCALS.iter().filter(|l| l.isle == n).map(|l| l.kin).collect();
+        if n == 0 {
+            kin.extend([Who::Dockmaster, Who::Vale, Who::Merchant, Who::Sailor, Who::Fisher, Who::Marine].map(Who::kin));
+        }
+        let (dry, wet) = (kin.contains(&Kin::Human), kin.iter().any(|k| *k != Kin::Human));
+        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk => (false, true), Folk::Both => (true, true) }, "isle {n}: {kin:?}");
+        kinds.extend(kin);
+    }
+    assert_eq!(kinds.len(), 7, "people, and six kinds of fish folk");
+}
+
+#[test]
+fn everybody_has_something_to_say() {
+    for n in 0..crate::story::LOCALS.len() {
+        let mut s = crate::story::Story::new();
+        s.start(Who::Local(n as u8));
+        assert!(s.talking() && !s.line.1.is_empty(), "{}", crate::story::LOCALS[n].name);
+    }
+}

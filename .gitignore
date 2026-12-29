@@ -8,3 +8,4 @@ target/
 game/target/
 blender/*.blend
 blender/*.blend1
+blender/__pycache__/

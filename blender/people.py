@@ -122,6 +122,9 @@ LOOKS = {
     "leather": ((0.075, 0.028, 0.012), 0.52, 0.0, "leather"), "hat": ((0.022, 0.014, 0.015), 0.88, 0.0, "wool"),
     "gold": ((0.80, 0.52, 0.17), 0.30, 1.0, None), "steel": ((0.60, 0.62, 0.65), 0.28, 1.0, None),
     "eye": ((0.80, 0.77, 0.72), 0.16, 0.0, None), "iris": ((0.10, 0.045, 0.018), 0.14, 0.0, None), "pupil": ((0.004, 0.004, 0.004), 0.10, 0.0, None),
+    # the fish folk's (fishfolk.py)
+    "scale": ((0.10, 0.36, 0.34), 0.38, 0.0, "scales"), "fin": ((0.80, 0.30, 0.05), 0.45, 0.0, "skin"), "wet": ((0.10, 0.36, 0.34), 0.30, 0.0, "skin"),
+    "fisheye": ((0.85, 0.50, 0.08), 0.12, 0.0, None), "tooth": ((0.82, 0.78, 0.66), 0.35, 0.0, None), "glow": ((0.55, 1.0, 0.85), 0.3, 0.0, None), "gum": ((0.20, 0.03, 0.04), 0.4, 0.0, None),
     "feather": ((0.72, 0.66, 0.54), 0.9, 0.0, "hair"),
 }
 
@@ -136,6 +139,9 @@ def material(name):
     b.inputs["Base Color"].default_value = (*c, 1)
     b.inputs["Roughness"].default_value = rough
     b.inputs["Metallic"].default_value = metal
+    if name == "glow":
+        b.inputs["Emission Color"].default_value = (*c, 1)
+        b.inputs["Emission Strength"].default_value = 1.0
     m.diffuse_color = (*c, 1)
     return m
 
@@ -424,7 +430,7 @@ def make_shirt():
         cuffs.append(tube([c - d * 0.014, c - d * 0.012, c + d * 0.012, c + d * 0.014], [0.041, 0.0455, 0.0455, 0.041], 20))
     return merge("shirt", [body, chest, solid("cuffs", *pile(cuffs), 0, "shirt")])
 
-def make_legs():
+def make_legs(bare=False):
     def pants(p):
         q = mirror(p)
         d = ovals(p, [(0.80, 0.150, 0.110, -0.006), (0.90, 0.165, 0.120, -0.008), (0.97, 0.166, 0.118, -0.004), (1.04, 0.153, 0.106, 0.0)])
@@ -433,7 +439,7 @@ def make_legs():
         d = join(d, leg, 0.030)
         knee = np.exp(-((p[2] - 0.47) / 0.07) ** 2) + 0.8 * np.exp(-((p[2] - 0.82) / 0.055) ** 2)
         d = d - 0.0036 * (np.sin(p[2] * 165 + p[1] * 26 + 3 * noise(p, 0.05, 1)) * knee + 0.9 * noise(p, 0.032, 5, (1, 1, 3.5)))
-        return np.maximum(np.maximum(d, p[2] - 1.035), 0.34 - p[2])
+        return np.maximum(np.maximum(d, p[2] - 1.035), (0.385 + 0.010 * np.sin(p[0] * 160) if bare else 0.34) - p[2])
     out = [clay("trousers", pants, (-0.20, -0.15, 0.32), (0.20, 0.15, 1.05), 0.0036, 9000, "trousers", None, 3)]
     def boot(p):
         q = mirror(p)
@@ -444,20 +450,34 @@ def make_legs():
         ankle = np.exp(-((p[2] - 0.115) / 0.045) ** 2) + 0.5 * np.exp(-((p[2] - 0.33) / 0.06) ** 2)
         d = d - 0.0030 * np.sin(p[2] * 190 - p[1] * 60 + 2.5 * noise(p, 0.04, 1)) * ankle - 0.0012 * noise(p, 0.03, 3)
         return np.maximum(np.maximum(d, p[2] - 0.445), 0.012 - p[2])
-    out.append(clay("boot", boot, (-0.17, -0.11, 0.0), (0.17, 0.20, 0.46), 0.0028, 9000, "boots", None, 3))
-    def sole(p):
+    def foot(p):
+        # bare, webbed, three long toes
         q = mirror(p)
-        foot = join(rod(q, (0.090, -0.034, 0.03), (0.096, 0.070, 0.03), 0.044, 0.047), rod(q, (0.096, 0.070, 0.03), (0.101, 0.142, 0.03), 0.047, 0.036), 0.02)
-        heel = np.maximum(np.maximum(foot, p[2] - 0.034), p[1] + 0.012)
-        return np.maximum(np.minimum(np.maximum(np.maximum(foot, p[2] - 0.028), 0.013 - p[2]), heel), -p[2])
-    out.append(clay("sole", sole, (-0.17, -0.11, -0.006), (0.17, 0.20, 0.05), 0.0028, 2600, "leather", lambda q: np.full((q.shape[1], 3), 0.42), 1))
-    def cuff(p):
-        q = mirror(p)
-        r = np.sqrt((q[0] - 0.090) ** 2 + (p[1] + 0.004) ** 2)
-        want = 0.069 + 0.16 * np.maximum(p[2] - 0.385, 0) + 0.0022 * noise(p, 0.03, 9, (1, 1, 3))
-        high = 0.475 + 0.018 * smooth(-0.05, 0.07, p[1])
-        return np.maximum(np.abs(r - want) - 0.0042, np.maximum(p[2] - high, 0.378 - p[2]))
-    out.append(clay("bootcuff", cuff, (-0.19, -0.11, 0.37), (0.19, 0.10, 0.50), 0.0026, 5000, "leather", None, 2))
+        d = rod(q, KNEE, (0.090, -0.012, 0.10), 0.052, 0.034)
+        d = join(d, egg(q, (0.090, -0.026, 0.29), (0.045, 0.054, 0.11)), 0.020)
+        d = join(d, rod(q, (0.090, -0.040, 0.034), (0.096, 0.070, 0.036), 0.032, 0.030), 0.030)
+        for x, y in ((0.052, 0.150), (0.100, 0.178), (0.146, 0.146)):
+            d = join(d, rod(q, (0.096 + (x - 0.096) * 0.4, 0.065, 0.032), (x, y, 0.017), 0.0185, 0.0125), 0.010)
+        web = np.maximum(np.abs(q[2] - 0.020) - 0.0045, np.hypot((q[0] - 0.098) / 0.052, (q[1] - 0.085) / 0.074) * 0.05 - 0.05)
+        d = join(d, web, 0.006)
+        return np.maximum(np.maximum(d, p[2] - 0.46), 0.004 - p[2])
+    if bare:
+        out.append(clay("foot", foot, (-0.18, -0.12, 0.0), (0.18, 0.21, 0.47), 0.0028, 9000, "scale", lambda q: (0.66 + 0.16 * smooth(0.10, 0.0, q[1]) * smooth(0.05, 0.2, q[2]))[:, None] * np.ones(3), 2))
+    else:
+        out.append(clay("boot", boot, (-0.17, -0.11, 0.0), (0.17, 0.20, 0.46), 0.0028, 9000, "boots", None, 3))
+        def sole(p):
+            q = mirror(p)
+            foot = join(rod(q, (0.090, -0.034, 0.03), (0.096, 0.070, 0.03), 0.044, 0.047), rod(q, (0.096, 0.070, 0.03), (0.101, 0.142, 0.03), 0.047, 0.036), 0.02)
+            heel = np.maximum(np.maximum(foot, p[2] - 0.034), p[1] + 0.012)
+            return np.maximum(np.minimum(np.maximum(np.maximum(foot, p[2] - 0.028), 0.013 - p[2]), heel), -p[2])
+        out.append(clay("sole", sole, (-0.17, -0.11, -0.006), (0.17, 0.20, 0.05), 0.0028, 2600, "leather", lambda q: np.full((q.shape[1], 3), 0.42), 1))
+        def cuff(p):
+            q = mirror(p)
+            r = np.sqrt((q[0] - 0.090) ** 2 + (p[1] + 0.004) ** 2)
+            want = 0.069 + 0.16 * np.maximum(p[2] - 0.385, 0) + 0.0022 * noise(p, 0.03, 9, (1, 1, 3))
+            high = 0.475 + 0.018 * smooth(-0.05, 0.07, p[1])
+            return np.maximum(np.abs(r - want) - 0.0042, np.maximum(p[2] - high, 0.378 - p[2]))
+        out.append(clay("bootcuff", cuff, (-0.19, -0.11, 0.37), (0.19, 0.10, 0.50), 0.0026, 5000, "leather", None, 2))
     # the belt and its buckle
     def belt(p):
         d = ovals(p, [(0.96, 0.172, 0.123, -0.003), (1.00, 0.166, 0.118, -0.001), (1.045, 0.163, 0.115, 0.001)])
@@ -467,7 +487,7 @@ def make_legs():
     out.append(solid("buckle", *pile([tube(np.array(ring[i:i + 2]) + (0, 0.003, 0), [0.0042, 0.0042], 8) for i in range(4)] + [tube([(0, 0.127, 0.982), (0, 0.128, 1.027)], [0.0026, 0.0026], 6)]), 0, "gold"))
     return merge("legs", out)
 
-def make_hands():
+def make_hands(web=False):
     def hand(p):
         q = mirror(p)
         # in the hand's own space: down the arm, across the palm (front to back), and through it
@@ -482,8 +502,12 @@ def make_hands():
             c = (y * 1.08, -0.030, a[2] + l * 0.98)
             d = join(d, join(rod(h, a, b, r * 1.08, r), rod(h, b, c, r, r * 0.82), 0.004), 0.006)
         th = join(rod(h, (0.026, -0.006, 0.022), (0.050, -0.018, 0.048), 0.0130, 0.0108), rod(h, (0.050, -0.018, 0.048), (0.053, -0.028, 0.076), 0.0104, 0.0084), 0.005)
-        return join(d, th, 0.012)
-    return clay("hands", hand, (-0.72, -0.07, 0.86), (0.72, 0.08, 1.08), 0.0024, 9000, "skin", lambda q: 1 - 0.10 * smooth(0.10, 0.17, np.abs(q[2] - WR[2]))[:, None] * np.array([0.0, 1.0, 1.0]), 3)
+        d = join(d, th, 0.012)
+        if web:
+            d = join(d, egg(h, (0.002, -0.012, 0.094), (0.039, 0.0042, 0.028)), 0.006)
+            d = join(d, egg(h, (0.040, -0.014, 0.050), (0.017, 0.0040, 0.022)), 0.006)
+        return d
+    return clay("hands", hand, (-0.72, -0.07, 0.86), (0.72, 0.08, 1.08), 0.0024, 9000, "scale" if web else "skin", lambda q: 1 - 0.10 * smooth(0.10, 0.17, np.abs(q[2] - WR[2]))[:, None] * np.array([0.0, 1.0, 1.0]), 3)
 
 COAT = [(0.44, 0.285, 0.262, -0.028), (0.60, 0.250, 0.226, -0.022), (0.80, 0.206, 0.166, -0.012), (0.94, 0.182, 0.136, -0.004), (1.03, 0.170, 0.122, 0.002), (1.14, 0.178, 0.128, 0.008), (1.27, 0.202, 0.143, 0.008), (1.35, 0.196, 0.137, 0.000), (1.42, 0.150, 0.110, -0.010), (1.475, 0.100, 0.090, -0.016), (1.56, 0.090, 0.086, -0.018)]
 
@@ -820,7 +844,7 @@ def skeleton():
 # ---- surfaces: grain, creases' shadow and colour, baked into pictures ----
 
 GRAIN = {  # (kind, size across a metre, strength of the bump, how much its colour varies)
-    "wool": (900, 0.22, 0.16), "linen": (1100, 0.25, 0.12), "leather": (420, 0.34, 0.26), "skin": (900, 0.10, 0.07), "hair": (700, 0.40, 0.45), "braid": (520, 0.55, 0.30),
+    "wool": (900, 0.22, 0.16), "linen": (1100, 0.25, 0.12), "leather": (420, 0.34, 0.26), "skin": (900, 0.10, 0.07), "hair": (700, 0.40, 0.45), "scales": (150, 0.55, 0.34), "braid": (520, 0.55, 0.30),
 }
 
 def bake(ob, size):
@@ -846,8 +870,10 @@ def bake(ob, size):
             co = N.new("ShaderNodeTexCoord")
             bump_from = None
             if grain:
-                n1 = N.new("ShaderNodeTexNoise"); n1.inputs["Scale"].default_value = grain[0]; n1.inputs["Detail"].default_value = 2
                 kind_ = LOOKS[m.name][3]
+                n1 = N.new("ShaderNodeTexVoronoi" if kind_ == "scales" else "ShaderNodeTexNoise"); n1.inputs["Scale"].default_value = grain[0]
+                if kind_ != "scales":
+                    n1.inputs["Detail"].default_value = 2
                 if kind_ in ("hair", "braid"):
                     mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (1, 1, 0.07) if kind_ == "hair" else (1, 1, 1)
                     L.new(co.outputs["Object"], mp.inputs[0]); L.new(mp.outputs[0], n1.inputs["Vector"])
@@ -950,4 +976,5 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(out, "people.blend"), compress=True)
     bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, "../game/data/people.glb"), export_format="GLB", export_image_format="JPEG", export_image_quality=92, export_skins=True, export_animations=False, export_vertex_color="NONE", export_rest_position_armature=True)
 
-main()
+if __name__ == "__main__":
+    main()

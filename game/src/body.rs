@@ -1,5 +1,5 @@
 //! Driftwood's people: the model made in Blender (`blender/people.py`, all our own), jointed at the hips, knees, shoulders,
-//! elbows and neck, and moved by sums instead of animation files. Feet at z = 0, facing +y, about 1.8 m tall.
+//! elbows and neck (the fish folk's heads, hands and feet are `blender/fishfolk.py`'s, on the same joints), and moved by sums instead of animation files. Feet at z = 0, facing +y, about 1.8 m tall.
 
 use glam::{Mat4, Quat, Vec3};
 use hearth_assets::ModelFile;
@@ -14,6 +14,8 @@ use std::f32::consts::{PI, TAU};
 pub struct Look {
     pub pieces: &'static [&'static str],
     pub skin: [u8; 3],
+    /// A fish folk's fins.
+    pub fin: [u8; 3],
     pub hair: [u8; 3],
     pub coat: [u8; 3],
     pub trim: [u8; 3],
@@ -24,12 +26,16 @@ pub struct Look {
     pub hat: [u8; 3],
     /// Their head's width, depth and height against the model's.
     pub head: [f32; 3],
+    /// How heavily they're built, against the model: how much broader their chest and shoulders are, and how much thicker their
+    /// arms and legs.
+    pub build: [f32; 3],
 }
 
 impl Look {
     fn material(&self, name: &str, base: Material) -> Material {
         let c = match name {
-            "skin" => self.skin,
+            "skin" | "scale" | "wet" => self.skin,
+            "fin" => self.fin,
             "hair" => self.hair,
             "coat" => self.coat,
             "trim" => self.trim,
@@ -43,7 +49,14 @@ impl Look {
         };
         // (the model's pictures are about 0.7 where nothing shades them)
         let f = |v: u8| (v as f32 / 255.0).powf(2.2) * 1.45;
-        let kind = if name == "skin" && !crate::low() { MaterialKind::Skin } else { base.kind };
+        // (fish skin: quieter than the colour's name, or it glows in the sun)
+        if matches!(name, "scale" | "wet" | "fin") || name == "skin" && !self.pieces.contains(&"head") {
+            let c = c.map(f);
+            let grey = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
+            let q = |v: f32| (v + (grey - v) * 0.30) * if name == "fin" { 0.85 } else { 0.66 };
+            return Material { color: [q(c[0]), q(c[1]), q(c[2]), 1.0], ..base };
+        }
+        let kind = if name == "skin" && !crate::low() && self.pieces.contains(&"head") { MaterialKind::Skin } else { base.kind };
         Material { color: [f(c[0]), f(c[1]), f(c[2]), 1.0], kind, ..base }
     }
 }
@@ -69,9 +82,9 @@ fn bind(bone: &str) -> Option<Mat4> {
     })
 }
 
-/// The model on the graphics card, shared by everybody.
+/// The models on the graphics card, shared by everybody: people and their clothes, and what's the fish folk's own.
 pub struct Wardrobe {
-    up: Uploaded,
+    ups: Vec<Uploaded>,
 }
 
 pub fn data(name: &str) -> std::path::PathBuf {
@@ -81,12 +94,15 @@ pub fn data(name: &str) -> std::path::PathBuf {
 
 impl Wardrobe {
     pub fn load(r: &mut Renderer) -> Result<Wardrobe, String> {
-        let file = hearth_assets::load(&data(if crate::low() { "people_low.glb" } else { "people.glb" }))?;
-        let (up, notes) = upload(r, file);
-        for n in notes {
-            eprintln!("people.glb: {n}");
+        let mut ups = Vec::new();
+        for name in if crate::low() { ["people_low.glb", "fish_low.glb"] } else { ["people.glb", "fish.glb"] } {
+            let (up, notes) = upload(r, hearth_assets::load(&data(name))?);
+            for n in notes {
+                eprintln!("{name}: {n}");
+            }
+            ups.push(up);
         }
-        Ok(Wardrobe { up })
+        Ok(Wardrobe { ups })
     }
 
     /// Dresses somebody: their pieces of the model, in their colours, on their joints.
@@ -96,26 +112,47 @@ impl Wardrobe {
             let k = n.ends_with('R') as usize;
             Some(match n.split('.').next()? { "torso" => f.torso, "head" => f.head, "arm" => f.arms[k], "fore" => f.fores[k], "thigh" => f.thighs[k], "shin" => f.shins[k], _ => return None })
         };
-        let file: &ModelFile = &self.up.file;
+        // (each part swells about its own bone, so nothing further down the limb is stretched)
+        let [chest, arm, leg] = l.build;
+        let brawn = |n: &str| match n.split('.').next() {
+            Some("torso") => Vec3::new(chest, 1.0 + (chest - 1.0) * 0.85, 1.0),
+            Some("arm" | "fore") => Vec3::new(arm, arm, 1.0),
+            Some("thigh" | "shin") => Vec3::new(leg, leg, 1.0),
+            _ => Vec3::ONE,
+        };
         let up = Mat4::from_quat(ModelFile::UP_FIX);
-        let mut bones = Vec::new();
-        for s in &file.skins {
-            let mut b = Vec::new();
-            for &j in &s.joints {
-                let n = &file.nodes[j].name;
-                b.push((joint(n).ok_or_else(|| format!("the model has a bone the game doesn't know: {n}"))?, bind(n).ok_or("a bone without a place")?.inverse() * up));
+        let mut all_bones = Vec::new();
+        for file in self.ups.iter().map(|u| &u.file) {
+            let mut bones = Vec::new();
+            for s in &file.skins {
+                let mut b = Vec::new();
+                for &j in &s.joints {
+                    let n = &file.nodes[j].name;
+                    b.push((joint(n).ok_or_else(|| format!("the model has a bone the game doesn't know: {n}"))?, Mat4::from_scale(brawn(n)) * bind(n).ok_or("a bone without a place")?.inverse() * up));
+                }
+                bones.push(b);
             }
-            bones.push(b);
+            all_bones.push(bones);
         }
-        let head = f.head;
+        let (head, arms, thighs) = (f.head, f.arms, f.thighs);
+        for (joints, x, wide) in [(arms, SHOULDER.x, chest), (thighs, 0.088, 1.0 + (leg - 1.0) * 0.8)] {
+            for (e, s) in joints.into_iter().zip([-1.0f32, 1.0]) {
+                if let Some(t) = w.get_mut::<Transform>(e) {
+                    t.translation.x = s * x * wide;
+                }
+            }
+        }
         if let Some(t) = w.get_mut::<Transform>(head) {
             t.scale = Vec3::from(l.head);
         }
         for piece in l.pieces {
-            let n = file.nodes.iter().position(|n| n.name == *piece && n.mesh.is_some()).ok_or_else(|| format!("the model has no {piece}"))?;
+            let find = |f: &ModelFile| f.nodes.iter().position(|n| n.name == *piece && n.mesh.is_some());
+            let (which, n) = self.ups.iter().enumerate().find_map(|(k, u)| Some((k, find(&u.file)?))).ok_or_else(|| format!("the model has no {piece}"))?;
+            let (from, bones) = (&self.ups[which], &all_bones[which]);
+            let file: &ModelFile = &from.file;
             let mesh = file.nodes[n].mesh.unwrap_or(0);
             let skin = &bones[file.nodes[n].skin.ok_or("a piece with no bones")?];
-            let made = self.up.parts_with_nodes();
+            let made = from.parts_with_nodes();
             for (k, (part, _, _)) in made.iter().filter(|p| p.2 == n).enumerate() {
                 let name = file.meshes[mesh].parts[k].1.map(|m| file.materials[m].name.as_str()).unwrap_or("");
                 let e = w.spawn();
@@ -126,7 +163,7 @@ impl Wardrobe {
                 if let Some(f) = w.get_mut::<Figure>(root) {
                     f.parts.push(e);
                 }
-                let simpler = self.up.simpler(mesh, k);
+                let simpler = from.simpler(mesh, k);
                 // (only well away: up close the simpler copies show at the seams and in the hair)
                 if !simpler.is_empty() && !(crate::low() && l.pieces.contains(&"plume")) {
                     w.insert(e, Lods { meshes: simpler.to_vec(), size: if crate::low() { 1.0 } else { 5.0 } });
