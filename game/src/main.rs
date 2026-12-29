@@ -155,7 +155,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("swamp", 9, [0.4, -118.0], 0.0, 8.0, 4.0, 5.0, ""),
         ("heron", 9, [1.0, 0.0], 0.0, 26.0, 8.0, 6.0, ""),
         // one of each kind of fish folk, either side of the captain
-        ("folk", 0, [0.0, -101.0], 180.0, 0.0, 4.0, 3.4, "L"),
+        ("folk", 0, [0.0, -101.0], 180.0, 0.0, 4.0, 4.2, "L"),
         ("ring", 3, [0.6, 19.6], 0.0, 12.0, 2.0, 3.0, ""),
         ("wreckers", 8, [5.6, -106.4], -20.0, -32.0, 2.0, 3.2, ""),
         ("mud", 9, [0.8, -2.4], 0.0, 0.0, 4.0, 3.2, ""),
@@ -196,7 +196,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if keys.contains('L') {
             let row: Vec<_> = g.world.resource_mut::<play::Play>().map(|p| {
                 let kinds = [story::Kin::Reef, story::Kin::Shark, story::Kin::Octopus, story::Kin::Angler, story::Kin::Eel, story::Kin::Puffer];
-                kinds.iter().zip([-3.0f32, -2.0, -1.0, 1.0, 2.0, 3.0]).filter_map(|(k, x)| {
+                kinds.iter().zip([-3.5f32, -2.35, -1.15, 1.15, 2.35, 3.5]).filter_map(|(k, x)| {
                     let q = p.people.iter_mut().find(|q| q.who.kin() == *k)?;
                     let to = glam::Vec2::new(x * 0.92 + at[0], at[1] + 0.35 - x.abs() * 0.22);
                     q.at = lands[0].on(to);

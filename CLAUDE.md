@@ -76,3 +76,4 @@ The archived source packages and art (some still pending GitHub upload) are prio
   some both). `folk()` in `story.rs` says which, and a test holds the townspeople to it. Humans: Gullrest, Cinder Isle, High Concord,
   Millers' Down. Fish folk: Lantern Ring, Sawtooth, Tanglefoot. Both: Driftwood, Greenmantle, Port Halcyon.
 - Six kinds of fish folk so far (reef, shark, angler, octopus, eel, puffer), made by `blender/fishfolk.py` (then `low.py fish`).
+- Fish folk stand taller and are built heavier than people (the owner, Dec 28, 2026): `stature()` in `play.rs`. Sharks are the biggest.

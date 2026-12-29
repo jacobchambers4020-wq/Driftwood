@@ -62,7 +62,7 @@ pub struct Play {
 }
 
 pub fn captain_look() -> Look {
-    Look { pieces: &["head", "hands", "legs", "coat", "hair_long", "tricorn", "plume", "sword"], skin: [214, 158, 122], fin: [214, 120, 52], hair: [64, 40, 28], coat: [128, 32, 36], trim: [172, 128, 62], vest: [120, 104, 82], shirt: [236, 226, 206], trousers: [70, 62, 68], boots: [58, 40, 30], hat: [48, 38, 40], head: [1.0; 3] }
+    Look { pieces: &["head", "hands", "legs", "coat", "hair_long", "tricorn", "plume", "sword"], skin: [214, 158, 122], fin: [214, 120, 52], hair: [64, 40, 28], coat: [128, 32, 36], trim: [172, 128, 62], vest: [120, 104, 82], shirt: [236, 226, 206], trousers: [70, 62, 68], boots: [58, 40, 30], hat: [48, 38, 40], head: [1.0; 3], build: [1.0; 3] }
 }
 
 /// Somebody as they're drawn: their clothes, and for fish folk their own head, hands, feet and colours.
@@ -80,7 +80,20 @@ fn look_of(who: Who) -> Look {
         Kin::Puffer => (&["puffer", "webbed", "bare_legs", "coat"], &["puffer", "webbed", "bare_legs", "shirt"], [([206, 172, 96], [236, 188, 74]), ([196, 148, 116], [236, 132, 92]), ([146, 166, 120], [232, 206, 96])]),
     };
     let (skin, fin) = colours[k % 3];
-    Look { pieces: if l.pieces.contains(&"coat") { coat } else { plain }, skin, fin, head: [1.0; 3], ..l }
+    Look { pieces: if l.pieces.contains(&"coat") { coat } else { plain }, skin, fin, head: [1.06; 3], build: stature(who.kin()).1, ..l }
+}
+
+/// How tall a kind stands against people, and how it's built (chest, arms, legs). Fish folk are bigger and stronger than people.
+pub fn stature(k: Kin) -> (f32, [f32; 3]) {
+    match k {
+        Kin::Human => (1.0, [1.0; 3]),
+        Kin::Reef => (1.10, [1.24, 1.34, 1.18]),
+        Kin::Shark => (1.24, [1.38, 1.55, 1.28]),
+        Kin::Angler => (1.14, [1.32, 1.42, 1.22]),
+        Kin::Octopus => (1.12, [1.28, 1.36, 1.18]),
+        Kin::Eel => (1.18, [1.20, 1.32, 1.15]),
+        Kin::Puffer => (1.10, [1.42, 1.44, 1.28]),
+    }
 }
 
 fn clothes_of(who: Who) -> Look {
@@ -142,7 +155,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         let p = Vec2::new(x, y);
         let at = if who == Who::Sailor { p.extend(DECK) } else { land.on(p) };
         solid_person(w, &format!("{who:?}"), at, false);
-        let root = w.spawn_named(&format!("{who:?}'s body"), Transform { translation: at, rotation: Quat::from_rotation_z(yaw), scale: Vec3::splat(0.96 + (x.abs() * 7.0).fract() * 0.07) });
+        let root = w.spawn_named(&format!("{who:?}'s body"), Transform { translation: at, rotation: Quat::from_rotation_z(yaw), scale: Vec3::splat(0.96 + (x.abs() * 7.0).fract() * 0.07) * stature(who.kin()).0 });
         body::joints(w, root, x.abs() * 3.0);
         people.push(Person { who, root, at, yaw, home: yaw });
     }
@@ -150,7 +163,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         let (p, isle) = (Vec2::from(l.at), &ISLES[l.isle]);
         let at = p.extend(l.z.unwrap_or_else(|| lands[l.isle].at(p))) + isle.at.extend(0.0);
         solid_person(w, l.name, at, false);
-        let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(l.yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) });
+        let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(l.yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) * stature(l.kin).0 });
         body::joints(w, root, n as f32 * 1.7);
         people.push(Person { who: Who::Local(n as u8), root, at, yaw: l.yaw, home: l.yaw });
     }

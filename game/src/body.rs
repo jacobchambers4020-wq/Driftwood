@@ -26,6 +26,9 @@ pub struct Look {
     pub hat: [u8; 3],
     /// Their head's width, depth and height against the model's.
     pub head: [f32; 3],
+    /// How heavily they're built, against the model: how much broader their chest and shoulders are, and how much thicker their
+    /// arms and legs.
+    pub build: [f32; 3],
 }
 
 impl Look {
@@ -109,6 +112,14 @@ impl Wardrobe {
             let k = n.ends_with('R') as usize;
             Some(match n.split('.').next()? { "torso" => f.torso, "head" => f.head, "arm" => f.arms[k], "fore" => f.fores[k], "thigh" => f.thighs[k], "shin" => f.shins[k], _ => return None })
         };
+        // (each part swells about its own bone, so nothing further down the limb is stretched)
+        let [chest, arm, leg] = l.build;
+        let brawn = |n: &str| match n.split('.').next() {
+            Some("torso") => Vec3::new(chest, 1.0 + (chest - 1.0) * 0.85, 1.0),
+            Some("arm" | "fore") => Vec3::new(arm, arm, 1.0),
+            Some("thigh" | "shin") => Vec3::new(leg, leg, 1.0),
+            _ => Vec3::ONE,
+        };
         let up = Mat4::from_quat(ModelFile::UP_FIX);
         let mut all_bones = Vec::new();
         for file in self.ups.iter().map(|u| &u.file) {
@@ -117,13 +128,20 @@ impl Wardrobe {
                 let mut b = Vec::new();
                 for &j in &s.joints {
                     let n = &file.nodes[j].name;
-                    b.push((joint(n).ok_or_else(|| format!("the model has a bone the game doesn't know: {n}"))?, bind(n).ok_or("a bone without a place")?.inverse() * up));
+                    b.push((joint(n).ok_or_else(|| format!("the model has a bone the game doesn't know: {n}"))?, Mat4::from_scale(brawn(n)) * bind(n).ok_or("a bone without a place")?.inverse() * up));
                 }
                 bones.push(b);
             }
             all_bones.push(bones);
         }
-        let head = f.head;
+        let (head, arms, thighs) = (f.head, f.arms, f.thighs);
+        for (joints, x, wide) in [(arms, SHOULDER.x, chest), (thighs, 0.088, 1.0 + (leg - 1.0) * 0.8)] {
+            for (e, s) in joints.into_iter().zip([-1.0f32, 1.0]) {
+                if let Some(t) = w.get_mut::<Transform>(e) {
+                    t.translation.x = s * x * wide;
+                }
+            }
+        }
         if let Some(t) = w.get_mut::<Transform>(head) {
             t.scale = Vec3::from(l.head);
         }
