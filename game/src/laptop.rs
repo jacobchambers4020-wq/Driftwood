@@ -1,4 +1,4 @@
-//! Keeping it at 60 frames a second on small laptops: how finely the 3D picture is drawn follows how long the graphics card
+//! Keeping it at 60 frames a second: how finely the 3D picture is drawn follows how long the graphics card
 //! takes (words and menus always stay sharp), and the island's shadows are painted into its ground ahead of time.
 
 use crate::land::{hash, smooth, Land};
@@ -21,19 +21,22 @@ pub struct Fineness {
     frames: Vec<f32>,
 }
 
-const START: f32 = 0.80;
 const LEAST: f32 = 0.40;
 const MOST: f32 = 1.0;
+/// Where it starts: an average card can usually draw every dot, a small laptop can't.
+fn start() -> f32 {
+    if crate::low() { 0.80 } else { 0.90 }
+}
 /// Milliseconds of the card's time a frame may take: a 60th of a second, less what showing it and the desktop take.
 const ROOM: f32 = 11.8;
 
 pub fn begin(w: &mut World) {
-    let start = std::env::var("DRIFTWOOD_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(START);
+    let start = std::env::var("DRIFTWOOD_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(start());
     w.insert_resource(Fineness { now: start, took: 0.0, since: 0.0, too_much: MOST, clock: 0.0, window: [0; 2], frames: Vec::new() });
 }
 
 pub fn start_scale() -> f32 {
-    std::env::var("DRIFTWOOD_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(START)
+    std::env::var("DRIFTWOOD_SCALE").ok().and_then(|s| s.parse().ok()).unwrap_or(start())
 }
 
 /// Each frame: looks at how long the card took, and draws less or more finely when it's been over or well under for a while.

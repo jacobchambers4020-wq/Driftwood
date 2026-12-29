@@ -442,13 +442,13 @@ impl Kit {
         };
         // (a small laptop gets the ground with its shadows already painted in)
         // (and from afar, a small one that stays)
-        let small = if low && far {
-            let i = painted(n).and_then(|(d, x, y)| image::RgbaImage::from_raw(x, y, d)).map(|i| image::imageops::thumbnail(&i, 256, 256).into_raw()).unwrap_or_else(|| land.picture(256));
-            Some(r.add_texture(&i, 256, 256)?)
+        let small = if far && crate::one_at_a_time() {
+            let i = painted(n).and_then(|(d, x, y)| image::RgbaImage::from_raw(x, y, d)).map(|i| image::imageops::thumbnail(&i, 512, 512).into_raw()).unwrap_or_else(|| land.picture(512));
+            Some(r.add_texture(&i, 512, 512)?)
         } else {
             None
         };
-        let texture = if low && !near { small } else { Some(match painted(n).filter(|_| low) {
+        let texture = if !near { small } else { Some(match painted(n).filter(|_| low) {
             Some((rgba, x, y)) => r.add_texture(&rgba, x, y)?,
             None => {
                 let fine = if low { 1024 } else if n == 0 { 3072 } else { 2048 };
@@ -456,13 +456,13 @@ impl Kit {
             }
         }) };
         let ground = Material { color: [1.0; 4], roughness: 0.96, texture, shader: self.shader, ..Material::default() };
-        s.held.1.extend(texture.filter(|_| low && near));
+        s.held.1.extend(texture.filter(|_| near));
         let size = (isle.size / 7.0).max(62.0);
         let (flat, steep) = land.mesh(if !near { 2 } else if low { ((isle.size / 3.0) as usize).min(isle.points) } else { isle.points }, low);
-        for m in if !near { Vec::new() } else if low { pieces(&flat, size) } else { vec![flat] } {
+        for m in if !near { Vec::new() } else { pieces(&flat, size) } {
             put(w, r, true, "Ground piece", &m, ground)?;
         }
-        for m in if !near { Vec::new() } else if low { pieces(&steep, size) } else { vec![steep] } {
+        for m in if !near { Vec::new() } else { pieces(&steep, size) } {
             put(w, r, true, "Cliffs", &m, self.cliff)?;
         }
         let (flat, steep) = land.mesh((isle.size / 14.0).max(40.0) as usize, true);
@@ -471,7 +471,7 @@ impl Kit {
         for (kind, m) in &p.parts {
             let material = self.surface(r, *kind, isle.kind == Kind::Concord)?;
             // (in pieces on a small card, so what's behind you or behind the hill costs nothing)
-            for m in if low { pieces(m, (isle.size / 6.0).max(70.0)) } else { vec![m.clone()] } {
+            for m in pieces(m, (isle.size / 6.0).max(70.0)) {
                 put(w, r, true, &format!("Built {kind:?}"), &m, material)?;
             }
         }
@@ -501,12 +501,12 @@ impl Kit {
             // (on a strong card, trees have all their leaves close by)
             let leaves = k == 3 && !self.near_trees.is_empty();
             for &(mesh, material) in self.near_trees.iter().filter(|_| leaves) {
-                s.copies.push(Instanced { mesh, material, set, max_distance: 110.0, min_distance: 0.0, crowd: None });
+                s.copies.push(Instanced { mesh, material, set, max_distance: 75.0, min_distance: 0.0, crowd: None });
             }
             let near = if low { 26.0 } else { 0.0 };
             for &(mesh, less, material) in &self.grown[k] {
                 if leaves {
-                    s.copies.push(Instanced { mesh, material, set, max_distance: 0.0, min_distance: 110.0, crowd: None });
+                    s.copies.push(Instanced { mesh, material, set, max_distance: 0.0, min_distance: 75.0, crowd: None });
                     continue;
                 }
                 s.copies.push(Instanced { mesh, material, set, max_distance: near, min_distance: 0.0, crowd: None });
@@ -523,9 +523,9 @@ impl Kit {
         // grass: tufts where the ground is green, thickest off the paths
         let mut tufts = Vec::new();
         let across = isle.size * 0.72;
-        let tries = ((if low { 110_000.0 } else { 420_000.0 }) * (across / 317.0).powi(2)) as i32;
+        let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
         let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else { 90.0 };
-        for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 1_100_000 }) } {
+        for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
             // (cheapest questions first)
             if fbm(q / 12.0, 51) <= 0.30 {
@@ -540,7 +540,7 @@ impl Kit {
         if !tufts.is_empty() {
             let set = r.add_instances(&tufts)?;
             s.held.2.push(set);
-            s.copies.push(Instanced { mesh: self.tuft, material: Material { color: if low { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if low { 24.0 } else { 95.0 }, min_distance: 0.0, crowd: None });
+            s.copies.push(Instanced { mesh: self.tuft, material: Material { color: if low { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if low { 24.0 } else { 70.0 }, min_distance: 0.0, crowd: None });
         }
         // flowers in the grass, ferns under trees, shells and stones along the tide's edge, driftwood
         for (k, (mesh, material, far)) in self.little.iter().enumerate() {
@@ -556,7 +556,9 @@ impl Kit {
                 let (_, turn, spot) = m.to_scale_rotation_translation();
                 let root = w.spawn_named("Boat", Transform { translation: spot + at, rotation: turn, ..Transform::default() });
                 for (kind, m) in &b.parts {
-                    let model = Model { mesh: r.add_mesh(m)?, material: self.surface(r, *kind, isle.kind == Kind::Concord)? };
+                    let mesh = r.add_mesh(m)?;
+                    s.held.0.push(mesh);
+                    let model = Model { mesh, material: self.surface(r, *kind, isle.kind == Kind::Concord)? };
                     let e = w.spawn();
                     w.insert(e, Transform::default());
                     w.set_parent(e, Some(root))?;
@@ -565,7 +567,7 @@ impl Kit {
                 }
                 boats.push((root, spot + at, turn, *long, n));
             }
-            let mut shore = crate::sea::Shore::new(land);
+            let mut shore = crate::sea::Shore::new(land, n);
             shore.upload(r)?;
             shores.push(shore);
         }
@@ -573,7 +575,7 @@ impl Kit {
     }
 }
 
-/// A small laptop's one isle at a time: which is there, what's solid on it, and one that's made but not yet on the card.
+/// One isle at a time: which is there, what's solid on it, and one that's made but not yet on the card.
 pub struct Here {
     pub lands: Vec<Land>,
     pub isle: usize,
@@ -626,10 +628,20 @@ pub fn bring(w: &mut World, r: &mut Renderer) -> Result<(), String> {
         s.copies.clear();
         (s.loaded, s.close) = (false, None);
     }
-    let made = kit.isle(w, r, n, &p, &h.lands[n], (true, false), &mut Vec::new(), &mut Vec::new());
+    let (mut boats, mut shores) = (Vec::new(), Vec::new());
+    if let Some(old) = w.remove_resource::<crate::sea::Sea>() {
+        for b in &old.boats {
+            w.despawn(b.0);
+        }
+        old.shores.iter().filter_map(|s| s.map).for_each(|t| r.remove_texture(t));
+    }
+    let made = kit.isle(w, r, n, &p, &h.lands[n], (true, false), &mut boats, &mut shores);
     if let Ok(mut s) = made {
         s.far = std::mem::take(&mut sights.0[n].far);
         sights.0[n] = s;
+    }
+    if !crate::low() {
+        w.insert_resource(crate::sea::Sea { shores, boats });
     }
     w.insert_resource(kit);
     w.insert_resource(sights);

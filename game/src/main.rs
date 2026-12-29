@@ -23,10 +23,24 @@ use hearth_world::Transform;
 use land::Land;
 use place::Place;
 
-/// Drawn for a small laptop (Intel's built-in graphics, 4 GB of memory).
+/// Drawn for a small laptop (Intel's built-in graphics, 4 GB of memory). `DRIFTWOOD_LOW=1` asks for it and `DRIFTWOOD_LOW=0` for
+/// the full picture; left to itself, the game goes by the graphics card: built into the processor or one of its own.
 pub fn low() -> bool {
     static LOW: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *LOW.get_or_init(|| std::env::var_os("DRIFTWOOD_LOW").is_some())
+    *LOW.get_or_init(|| match std::env::var("DRIFTWOOD_LOW") {
+        Ok(s) => s != "0",
+        Err(_) if cfg!(test) => false,
+        Err(_) => {
+            let i = wgpu::Instance::default();
+            let best = wgpu::RequestAdapterOptions { power_preference: wgpu::PowerPreference::HighPerformance, ..Default::default() };
+            pollster::block_on(i.request_adapter(&best)).is_ok_and(|a| a.get_info().device_type == wgpu::DeviceType::IntegratedGpu)
+        }
+    })
+}
+
+/// Whether only the isle you're on is kept whole (always, but for painting the laptops' ground and the tests that visit them all).
+pub fn one_at_a_time() -> bool {
+    std::env::var_os("DRIFTWOOD_BAKE").is_none()
 }
 
 /// The whole game, except what's drawn (that needs a graphics card: `dress`).
@@ -40,7 +54,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
             let all: Vec<_> = some.iter().map(|&n| s.spawn(move || {
                 let l = Land::new(n);
                 let p = Place::new(&l);
-                (l, if low() && n > 0 { p.slimmed() } else { p })
+                (l, if one_at_a_time() && n > 0 { p.slimmed() } else { p })
             })).collect();
             made.extend(all.into_iter().filter_map(|t| t.join().ok()));
         });
@@ -50,7 +64,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
         p.solid(&mut g.world, l);
     }
     play::begin(&mut g, &lands, &places);
-    if low() {
+    if one_at_a_time() {
         place::Here::begin(&mut g.world, &lands);
         g.update.add("arrive", place::arrive);
     }
@@ -60,10 +74,12 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
         sky: Some(Sky { physical: true, clouds: 0.42, ground: [0.40, 0.42, 0.42], ..Sky::default() }),
         fog: Some(Fog { color: [0.50, 0.65, 0.80], density: 0.00030, height_falloff: 0.0022, max: 0.72, sun_glow: 0.35, ..Fog::default() }),
         // (light from all round, from what is really there: the plain sky light draws hard lines across faces)
-        gi: if low() { GiVolume::Off } else { GiVolume::High },
+        // (an average card's share of it all: a middling grid of light, sun shadows 256 m out, and no ray tracing)
+        gi: if low() { GiVolume::Off } else { GiVolume::Medium },
+        ray_tracing: false,
         wind: [2.2, 0.8, 0.0],
         sun_clipmap: if low() { SunClipmap::Off } else { SunClipmap::High },
-        post: Post { ao: if low() { 0.0 } else { 0.8 }, smooth_edges: true, temporal: !low(), bloom: 0.14, saturation: 1.14, contrast: 1.07, warmth: 0.03, reflections: 0.8, bounce: 0.7, ..Post::default() },
+        post: Post { ao: if low() { 0.0 } else { 0.8 }, smooth_edges: true, temporal: !low(), bloom: 0.14, saturation: 1.14, contrast: 1.07, warmth: 0.03, reflections: 0.0, bounce: 0.0, ..Post::default() },
         ..Environment::default()
     });
     if low() {
@@ -78,9 +94,9 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
             post: Post { ao: 0.0, bloom: 0.0, smooth_edges: false, temporal: false, reflections: 0.0, bounce: 0.0, saturation: 1.08, ..Post::default() },
             ..Environment::default()
         });
-        laptop::begin(&mut g.world);
-        g.update.add("fineness", laptop::system);
     }
+    laptop::begin(&mut g.world);
+    g.update.add("fineness", laptop::system);
     // (the engine can move the world back under the camera when it's far out; the instances, docks and maps here are in whole-sea
     // places, exact to a quarter of a millimetre at the Wall. Needed, and to be handled, when the map grows past about 15 km)
     g.world.insert_resource(hearth_game::FloatingOrigin { on: false, ..Default::default() });
@@ -382,7 +398,7 @@ fn main() -> Result<(), String> {
         return shots(std::path::Path::new(&folder));
     }
     let (g, lands, places) = game();
-    let settings = Settings { capture_mouse: true, fullscreen: low(), render_scale: if low() { laptop::start_scale() } else { 1.0 }, upscale: Upscale::Off, ..Settings::default() };
+    let settings = Settings { capture_mouse: true, fullscreen: true, render_scale: laptop::start_scale(), upscale: Upscale::Off, ..Settings::default() };
     run(g, settings, move |g, r, _| {
         if let Err(e) = dress(g, r, &lands, places) {
             eprintln!("The island couldn't be drawn: {e}");

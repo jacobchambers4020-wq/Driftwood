@@ -16,11 +16,12 @@ pub struct Shore {
     mid: Vec2,
     wide: f32,
     cells: Vec<[f32; 2]>,
-    map: Option<TextureId>,
+    pub map: Option<TextureId>,
+    isle: usize,
 }
 
 impl Shore {
-    pub fn new(land: &Land) -> Shore {
+    pub fn new(land: &Land, isle: usize) -> Shore {
         let wide = land.isle.size + 320.0;
         let cell = wide / N as f32;
         let mut deep = vec![0.0f32; N * N];
@@ -49,7 +50,7 @@ impl Shore {
             let k = smooth(60.0, 4.0, e);
             [deep[i].max(0.0) * (1.0 - k) + 40.0 * k, off[i].min(400.0) * (1.0 - k) + 300.0 * k]
         }).collect();
-        Shore { mid: land.isle.at, wide, cells, map: None }
+        Shore { mid: land.isle.at, wide, cells, map: None, isle }
     }
 
     pub fn upload(&mut self, r: &mut Renderer) -> Result<(), String> {
@@ -68,18 +69,25 @@ impl Shore {
     }
 }
 
-/// Every isle's shore, and what floats.
+/// The shore of the isle you're at, and what floats there.
 pub struct Sea {
     pub shores: Vec<Shore>,
     /// Each boat: its body, where it lies, which way, how long it is, and the isle it's at.
     pub boats: Vec<(Entity, Vec3, Quat, f32, usize)>,
 }
 
+impl Sea {
+    fn shore(&self, p: Vec2) -> [f32; 2] {
+        let n = crate::isles::nearest(p);
+        self.shores.iter().find(|s| s.isle == n).map_or([100.0, 1000.0], |s| s.at(p))
+    }
+}
+
 /// How high the sea stands at a place just now, over its level.
 pub fn rise(w: &World, p: Vec2) -> f32 {
     let Some(s) = w.resource::<Sea>() else { return 0.0 };
     let Some(ocean) = sea().ocean else { return 0.0 };
-    let [deep, off] = s.shores[crate::isles::nearest(p)].at(p);
+    let [deep, off] = s.shore(p);
     ocean.at(p.x, p.y, w.resource::<Time>().map_or(0.0, |t| t.elapsed as f32), ocean.open_over(deep, off)).0
 }
 
@@ -91,14 +99,16 @@ pub fn system(w: &mut World) {
     let eye = w.resource::<crate::play::Play>().and_then(|p| w.get::<Transform>(p.camera)).map_or(Vec2::ZERO, |t| t.translation.truncate());
     if let Some(o) = &mut water.ocean {
         let n = crate::isles::nearest(eye);
-        let shore = &s.shores[n];
-        let [deep, off] = shore.at(eye);
-        (o.shore, o.shore_center, o.shore_size, o.open) = (shore.map, shore.mid.into(), [shore.wide; 2], o.open_over(deep, off));
+        let [deep, off] = s.shore(eye);
+        o.open = o.open_over(deep, off);
+        if let Some(shore) = s.shores.iter().find(|s| s.isle == n) {
+            (o.shore, o.shore_center, o.shore_size) = (shore.map, shore.mid.into(), [shore.wide; 2]);
+        }
         for (e, at, turn, long, isle) in &s.boats {
             if *isle != n {
                 continue;
             }
-            let [deep, off] = shore.at(at.truncate());
+            let [deep, off] = s.shore(at.truncate());
             let (up, slope) = o.at(at.x, at.y, t, o.open_over(deep.max(1.2), off.max(12.0)));
             // a long hull rides over the short waves
             let k = (6.0 / long).min(1.0);

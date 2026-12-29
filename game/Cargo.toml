@@ -19,6 +19,9 @@ glam = "0.34"
 image = { version = "0.25", default-features = false, features = ["jpeg"] }
 egui = "0.37"
 winit = "0.30"
+# (only to see what kind of graphics card this is; the same ones the engine uses)
+wgpu = "30"
+pollster = "1"
 
 [profile.release]
 opt-level = 3
