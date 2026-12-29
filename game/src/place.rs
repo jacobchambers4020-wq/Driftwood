@@ -20,6 +20,7 @@ pub struct Place {
     /// Everything built, one mesh for each surface.
     parts: Vec<(Surface, MeshData)>,
     skyline: Vec<(Surface, MeshData)>,
+    slim: bool,
     solid: (Vec<Vec3>, Vec<[u32; 3]>),
     pub palms: [Vec<Mat4>; 3],
     pub bushes: Vec<Mat4>,
@@ -245,9 +246,21 @@ impl Place {
         let g = w.spawn_named("Ground", at);
         w.insert(g, Body::Fixed);
         w.insert(g, Shape::new(ShapeKind::Heights { columns: n, rows: n, heights: land.heights.clone(), size: Vec2::splat(land.isle.size) }));
-        let b = w.spawn_named("Built", at);
+        if !self.slim {
+            self.built(w, land);
+        }
+    }
+
+    fn built(&self, w: &mut World, land: &Land) -> Entity {
+        let b = w.spawn_named("Built", Transform::at(land.isle.at.extend(0.0)));
         w.insert(b, Body::Fixed);
         w.insert(b, Shape::new(ShapeKind::Mesh { vertices: self.solid.0.clone(), triangles: self.solid.1.clone() }));
+        b
+    }
+
+    /// Only what's needed of an isle you're not on: its skyline and its pier. (A small laptop hasn't the memory for them all.)
+    pub fn slimmed(self) -> Place {
+        Place { skyline: self.skyline, pier: self.pier, landing: self.landing, slim: true, ..Place::default() }
     }
 
     pub fn triangles(&self) -> usize {
@@ -264,6 +277,9 @@ struct Sight {
     /// Its palms, trees and grass.
     copies: Vec<Instanced>,
     close: Option<bool>,
+    /// Whether it's on the card close up, and all that's there of it then.
+    loaded: bool,
+    held: (Vec<hearth_render::MeshId>, Vec<hearth_render::TextureId>, Vec<hearth_render::InstancesId>),
 }
 
 /// Every isle, so only the one you're at is drawn in full.
@@ -276,7 +292,7 @@ pub fn sights(w: &mut World) {
     let mut changed = false;
     for i in &mut s.0 {
         // (it has to be well past the line to change back, so it never flickers)
-        let close = eye.distance(i.at) < i.reach + if i.close == Some(true) { 60.0 } else { 0.0 };
+        let close = i.loaded && eye.distance(i.at) < i.reach + if i.close == Some(true) { 60.0 } else { 0.0 };
         if i.close == Some(close) {
             continue;
         }
@@ -301,40 +317,27 @@ pub fn painted(n: usize) -> Option<(Vec<u8>, u32, u32)> {
     Some((p.into_raw(), w, h))
 }
 
-/// Puts every isle on the graphics card and into the world.
-pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land]) -> Result<(), String> {
+/// What all the isles are drawn with: each surface's look, what grows, the small things.
+pub struct Kit {
+    pictures: Pictures,
+    made: std::collections::HashMap<(Surface, bool), Material>,
+    shader: Option<hearth_render::MaterialShaderId>,
+    cliff: Material,
+    lava: Material,
+    grown: Vec<Vec<(hearth_render::MeshId, hearth_render::MeshId, Material)>>,
+    near_trees: Vec<(hearth_render::MeshId, Material)>,
+    little: Vec<(hearth_render::MeshId, Material, f32)>,
+    bush: hearth_render::MeshId,
+    tuft: hearth_render::MeshId,
+}
+
+type Boats = Vec<(Entity, Vec3, Quat, f32, usize)>;
+
+impl Kit {
+    fn new(r: &mut Renderer) -> Result<Kit, String> {
     let low = crate::low();
     // each surface's picture, once for all the isles
     let pictures = Pictures::make(if low { 256 } else { 1024 });
-    let mut made: std::collections::HashMap<(Surface, bool), Material> = Default::default();
-    // (`blue`: the World Government's roofs)
-    let mut surface = |r: &mut Renderer, s: Surface, blue: bool| -> Result<Material, String> {
-        if let Some(m) = made.get(&(s, blue)) {
-            return Ok(*m);
-        }
-        let rgba = pictures.pictures.iter().find(|p| p.0 == s).map(|p| &p.1).ok_or("a surface has no picture")?;
-        let texture = Some(r.add_texture(rgba, pictures.size, pictures.size)?);
-        let (color, roughness, metallic) = match s {
-            Surface::Glass => ([0.55, 0.75, 0.80, 1.0], 0.12, 0.0),
-            Surface::Gold => ([1.0; 4], 0.35, 0.8),
-            Surface::Iron => ([1.0; 4], 0.5, 0.6),
-            // sun-bleached wood, red mountain rock, sailcloth
-            Surface::Timber => ([1.65, 1.55, 1.45, 1.0], 0.85, 0.0),
-            Surface::Door => ([1.2, 1.1, 1.0, 1.0], 0.85, 0.0),
-            Surface::Rock => ([1.05, 0.72, 0.56, 1.0], 0.95, 0.0),
-            // (black lava rock, the picture's own grey otherwise)
-            Surface::Brick => ([0.34, 0.30, 0.31, 1.0], 0.95, 0.0),
-            Surface::Awning => ([1.15, 1.02, 0.86, 1.0], 0.95, 0.0),
-            Surface::Shutter => ([0.30, 0.62, 0.62, 1.0], 0.8, 0.0),
-            Surface::Slate if blue => ([0.62, 0.86, 1.30, 1.0], 0.8, 0.0),
-            Surface::PaleStone => ([1.12, 1.10, 1.06, 1.0], 0.9, 0.0),
-            _ => ([1.0; 4], 0.9, 0.0),
-        };
-        let glow = if s.glows() { [0.9, 0.55, 0.25] } else { [0.0; 3] };
-        let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
-        made.insert((s, blue), m);
-        Ok(m)
-    };
     let shader = if low { None } else { Some(r.add_material_shader(include_str!("../data/ground.wgsl"))?) };
     let cliff = {
         let n = if low { 1024 } else { 2048 };
@@ -382,45 +385,91 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
     };
     let little = if low { Vec::new() } else { little(r)? };
     let (bush, tuft) = (r.add_mesh(&bush())?, r.add_mesh(&tuft())?);
-    let (mut boats, mut shores) = (Vec::new(), Vec::new());
 
-    let mut sights = Vec::new();
-    for (n, (p, land)) in places.iter().zip(lands).enumerate() {
+        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, grown, near_trees, little, bush, tuft })
+    }
+
+    /// (`blue`: the World Government's roofs)
+    fn surface(&mut self, r: &mut Renderer, s: Surface, blue: bool) -> Result<Material, String> {
+        if let Some(m) = self.made.get(&(s, blue)) {
+            return Ok(*m);
+        }
+        let rgba = self.pictures.pictures.iter().find(|p| p.0 == s).map(|p| &p.1).ok_or("a surface has no picture")?;
+        let texture = Some(r.add_texture(rgba, self.pictures.size, self.pictures.size)?);
+        let (color, roughness, metallic) = match s {
+            Surface::Glass => ([0.55, 0.75, 0.80, 1.0], 0.12, 0.0),
+            Surface::Gold => ([1.0; 4], 0.35, 0.8),
+            Surface::Iron => ([1.0; 4], 0.5, 0.6),
+            // sun-bleached wood, red mountain rock, sailcloth
+            Surface::Timber => ([1.65, 1.55, 1.45, 1.0], 0.85, 0.0),
+            Surface::Door => ([1.2, 1.1, 1.0, 1.0], 0.85, 0.0),
+            Surface::Rock => ([1.05, 0.72, 0.56, 1.0], 0.95, 0.0),
+            // (black lava rock, the picture's own grey otherwise)
+            Surface::Brick => ([0.34, 0.30, 0.31, 1.0], 0.95, 0.0),
+            Surface::Awning => ([1.15, 1.02, 0.86, 1.0], 0.95, 0.0),
+            Surface::Shutter => ([0.30, 0.62, 0.62, 1.0], 0.8, 0.0),
+            Surface::Slate if blue => ([0.62, 0.86, 1.30, 1.0], 0.8, 0.0),
+            Surface::PaleStone => ([1.12, 1.10, 1.06, 1.0], 0.9, 0.0),
+            _ => ([1.0; 4], 0.9, 0.0),
+        };
+        let glow = if s.glows() { [0.9, 0.55, 0.25] } else { [0.0; 3] };
+        let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
+        self.made.insert((s, blue), m);
+        Ok(m)
+    }
+
+    /// Puts an isle on the card: close up, from afar, or both.
+    #[allow(clippy::too_many_arguments)]
+    fn isle(&mut self, w: &mut World, r: &mut Renderer, n: usize, p: &Place, land: &Land, (near, far): (bool, bool), boats: &mut Boats, shores: &mut Vec<crate::sea::Shore>) -> Result<Sight, String> {
+        let low = crate::low();
         let isle = land.isle;
         let at = isle.at.extend(0.0);
-        let mut s = Sight { at: isle.at, reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None };
-        let mut put = |w: &mut World, r: &mut Renderer, near: bool, name: &str, m: &MeshData, material: Material| -> Result<(), String> {
-            if m.indices.is_empty() {
+        let mut s = Sight { at: isle.at, reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
+        let mut put = |w: &mut World, r: &mut Renderer, close: bool, name: &str, m: &MeshData, material: Material| -> Result<(), String> {
+            if m.indices.is_empty() || !(if close { near } else { far }) {
                 return Ok(());
             }
             let mesh = r.add_mesh(m)?;
             let e = w.spawn_named(name, Transform::at(at));
             w.insert(e, Model { mesh, material });
-            if near { s.near.push(e) } else { s.far.push(e) }
+            if close {
+                s.near.push(e);
+                s.held.0.push(mesh);
+            } else {
+                s.far.push(e);
+            }
             Ok(())
         };
         // (a small laptop gets the ground with its shadows already painted in)
-        let texture = Some(match painted(n).filter(|_| low) {
+        // (and from afar, a small one that stays)
+        let small = if low && far {
+            let i = painted(n).and_then(|(d, x, y)| image::RgbaImage::from_raw(x, y, d)).map(|i| image::imageops::thumbnail(&i, 256, 256).into_raw()).unwrap_or_else(|| land.picture(256));
+            Some(r.add_texture(&i, 256, 256)?)
+        } else {
+            None
+        };
+        let texture = if low && !near { small } else { Some(match painted(n).filter(|_| low) {
             Some((rgba, x, y)) => r.add_texture(&rgba, x, y)?,
             None => {
                 let fine = if low { 1024 } else if n == 0 { 3072 } else { 2048 };
                 r.add_texture(&land.picture(fine), fine as u32, fine as u32)?
             }
-        });
-        let ground = Material { color: [1.0; 4], roughness: 0.96, texture, shader, ..Material::default() };
+        }) };
+        let ground = Material { color: [1.0; 4], roughness: 0.96, texture, shader: self.shader, ..Material::default() };
+        s.held.1.extend(texture.filter(|_| low && near));
         let size = (isle.size / 7.0).max(62.0);
-        let (flat, steep) = land.mesh(if low { ((isle.size / 3.0) as usize).min(isle.points) } else { isle.points }, low);
-        for m in if low { pieces(&flat, size) } else { vec![flat] } {
+        let (flat, steep) = land.mesh(if !near { 2 } else if low { ((isle.size / 3.0) as usize).min(isle.points) } else { isle.points }, low);
+        for m in if !near { Vec::new() } else if low { pieces(&flat, size) } else { vec![flat] } {
             put(w, r, true, "Ground piece", &m, ground)?;
         }
-        for m in if low { pieces(&steep, size) } else { vec![steep] } {
-            put(w, r, true, "Cliffs", &m, cliff)?;
+        for m in if !near { Vec::new() } else if low { pieces(&steep, size) } else { vec![steep] } {
+            put(w, r, true, "Cliffs", &m, self.cliff)?;
         }
         let (flat, steep) = land.mesh((isle.size / 14.0).max(40.0) as usize, true);
-        put(w, r, false, "Ground from afar", &flat, Material { shader: None, ..ground })?;
-        put(w, r, false, "Cliffs from afar", &steep, cliff)?;
+        put(w, r, false, "Ground from afar", &flat, Material { shader: None, texture: small.or(ground.texture), ..ground })?;
+        put(w, r, false, "Cliffs from afar", &steep, self.cliff)?;
         for (kind, m) in &p.parts {
-            let material = surface(r, *kind, isle.kind == Kind::Concord)?;
+            let material = self.surface(r, *kind, isle.kind == Kind::Concord)?;
             // (in pieces on a small card, so what's behind you or behind the hill costs nothing)
             for m in if low { pieces(m, (isle.size / 6.0).max(70.0)) } else { vec![m.clone()] } {
                 put(w, r, true, &format!("Built {kind:?}"), &m, material)?;
@@ -428,7 +477,7 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
         }
         // from out at sea: roofs, walls and masts, not their trim
         for (kind, m) in &p.skyline {
-            let material = surface(r, *kind, isle.kind == Kind::Concord)?;
+            let material = self.surface(r, *kind, isle.kind == Kind::Concord)?;
             put(w, r, false, &format!("Built {kind:?} from afar"), m, material)?;
         }
         if let Some((c, wide)) = p.lava {
@@ -436,22 +485,26 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
             for v in &mut m.vertices {
                 v.pos = (Vec3::from(v.pos) + c).into();
             }
-            put(w, r, true, "Lava", &m, lava)?;
+            put(w, r, true, "Lava", &m, self.lava)?;
         }
 
+        if !near {
+            return Ok(s);
+        }
         let out = |list: &[Mat4]| list.iter().map(|m| Mat4::from_translation(at) * *m).collect::<Vec<_>>();
         for (k, list) in [&p.palms[0], &p.palms[1], &p.palms[2], &p.trees, &p.pines].into_iter().enumerate() {
             if list.is_empty() {
                 continue;
             }
             let set = r.add_instances(&out(list))?;
+            s.held.2.push(set);
             // (on a strong card, trees have all their leaves close by)
-            let leaves = k == 3 && !near_trees.is_empty();
-            for &(mesh, material) in near_trees.iter().filter(|_| leaves) {
+            let leaves = k == 3 && !self.near_trees.is_empty();
+            for &(mesh, material) in self.near_trees.iter().filter(|_| leaves) {
                 s.copies.push(Instanced { mesh, material, set, max_distance: 110.0, min_distance: 0.0, crowd: None });
             }
             let near = if low { 26.0 } else { 0.0 };
-            for &(mesh, less, material) in &grown[k] {
+            for &(mesh, less, material) in &self.grown[k] {
                 if leaves {
                     s.copies.push(Instanced { mesh, material, set, max_distance: 0.0, min_distance: 110.0, crowd: None });
                     continue;
@@ -464,7 +517,8 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
         }
         if !p.bushes.is_empty() {
             let set = r.add_instances(&out(&p.bushes))?;
-            s.copies.push(Instanced { mesh: bush, material: Material { color: [0.09, 0.155, 0.030, 1.0], roughness: 1.0, double_sided: true, sway: 0.02, ..Material::default() }, set, max_distance: if low { 80.0 } else { 170.0 }, min_distance: 0.0, crowd: None });
+            s.held.2.push(set);
+            s.copies.push(Instanced { mesh: self.bush, material: Material { color: [0.09, 0.155, 0.030, 1.0], roughness: 1.0, double_sided: true, sway: 0.02, ..Material::default() }, set, max_distance: if low { 80.0 } else { 170.0 }, min_distance: 0.0, crowd: None });
         }
         // grass: tufts where the ground is green, thickest off the paths
         let mut tufts = Vec::new();
@@ -485,13 +539,15 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
         }
         if !tufts.is_empty() {
             let set = r.add_instances(&tufts)?;
-            s.copies.push(Instanced { mesh: tuft, material: Material { color: if low { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if low { 24.0 } else { 95.0 }, min_distance: 0.0, crowd: None });
+            s.held.2.push(set);
+            s.copies.push(Instanced { mesh: self.tuft, material: Material { color: if low { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if low { 24.0 } else { 95.0 }, min_distance: 0.0, crowd: None });
         }
         // flowers in the grass, ferns under trees, shells and stones along the tide's edge, driftwood
-        for (k, (mesh, material, far)) in little.iter().enumerate() {
+        for (k, (mesh, material, far)) in self.little.iter().enumerate() {
             let list: Vec<Mat4> = scattered(land, k).into_iter().map(|m| Mat4::from_translation(at) * m).collect();
             if !list.is_empty() {
                 let set = r.add_instances(&list)?;
+            s.held.2.push(set);
                 s.copies.push(Instanced { mesh: *mesh, material: *material, set, max_distance: *far, min_distance: 0.0, crowd: None });
             }
         }
@@ -500,7 +556,7 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
                 let (_, turn, spot) = m.to_scale_rotation_translation();
                 let root = w.spawn_named("Boat", Transform { translation: spot + at, rotation: turn, ..Transform::default() });
                 for (kind, m) in &b.parts {
-                    let model = Model { mesh: r.add_mesh(m)?, material: surface(r, *kind, isle.kind == Kind::Concord)? };
+                    let model = Model { mesh: r.add_mesh(m)?, material: self.surface(r, *kind, isle.kind == Kind::Concord)? };
                     let e = w.spawn();
                     w.insert(e, Transform::default());
                     w.set_parent(e, Some(root))?;
@@ -513,19 +569,96 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
             shore.upload(r)?;
             shores.push(shore);
         }
-        sights.push(s);
+        Ok(s)
+    }
+}
+
+/// A small laptop's one isle at a time: which is there, what's solid on it, and one that's made but not yet on the card.
+pub struct Here {
+    pub lands: Vec<Land>,
+    pub isle: usize,
+    built: Option<Entity>,
+    fresh: Option<Place>,
+}
+
+impl Here {
+    pub fn begin(w: &mut World, lands: &[Land]) {
+        let built = w.query::<hearth_world::Name>().into_iter().find(|(_, n)| n.0 == "Built").map(|(e, _)| e);
+        w.insert_resource(Here { lands: lands.to_vec(), isle: 0, built, fresh: None });
+    }
+}
+
+/// When you've come to another isle: its walls and floors at once, and what's drawn of it as soon as the card can be used.
+pub fn arrive(w: &mut World) {
+    let Some(n) = w.resource::<crate::play::Play>().map(|p| p.isle) else { return };
+    if w.resource::<Here>().is_none_or(|h| h.isle == n) {
+        return;
+    }
+    let Some(mut h) = w.remove_resource::<Here>() else { return };
+    if let Some(e) = h.built.take() {
+        w.despawn(e);
+    }
+    let p = Place::new(&h.lands[n]);
+    h.built = Some(p.built(w, &h.lands[n]));
+    (h.isle, h.fresh) = (n, Some(p));
+    w.insert_resource(h);
+    let mut jobs = w.remove_resource::<hearth_game::RendererJobs>().unwrap_or_default();
+    jobs.0.push(Box::new(|w, r| {
+        if let Err(e) = bring(w, r) {
+            eprintln!("the isle can't be drawn: {e}");
+        }
+    }));
+    w.insert_resource(jobs);
+}
+
+/// Takes the last isle off the card and puts on the one you've come to.
+pub fn bring(w: &mut World, r: &mut Renderer) -> Result<(), String> {
+    let Some((n, p)) = w.resource_mut::<Here>().and_then(|h| Some((h.isle, h.fresh.take()?))) else { return Ok(()) };
+    let (Some(mut kit), Some(mut sights), Some(h)) = (w.remove_resource::<Kit>(), w.remove_resource::<Sights>(), w.remove_resource::<Here>()) else { return Err("nothing's been drawn yet".into()) };
+    w.insert_resource(MoreInstanced(Vec::new()));
+    for s in sights.0.iter_mut().filter(|s| s.loaded) {
+        for e in s.near.drain(..) {
+            w.despawn(e);
+        }
+        s.held.0.drain(..).for_each(|m| r.remove_mesh(m));
+        s.held.1.drain(..).for_each(|t| r.remove_texture(t));
+        s.held.2.drain(..).for_each(|i| r.remove_instances(i));
+        s.copies.clear();
+        (s.loaded, s.close) = (false, None);
+    }
+    let made = kit.isle(w, r, n, &p, &h.lands[n], (true, false), &mut Vec::new(), &mut Vec::new());
+    if let Ok(mut s) = made {
+        s.far = std::mem::take(&mut sights.0[n].far);
+        sights.0[n] = s;
+    }
+    w.insert_resource(kit);
+    w.insert_resource(sights);
+    w.insert_resource(h);
+    self::sights(w);
+    Ok(())
+}
+
+/// Puts every isle on the graphics card and into the world.
+pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land]) -> Result<(), String> {
+    let low = crate::low();
+    let mut kit = Kit::new(r)?;
+    let (mut boats, mut shores) = (Vec::new(), Vec::new());
+    let mut sights = Vec::new();
+    for (n, (p, land)) in places.into_iter().zip(lands).enumerate() {
+        sights.push(kit.isle(w, r, n, &p, land, (!p.slim, true), &mut boats, &mut shores)?);
     }
 
     // the Great Wall, both ways from the citadel
     let (cliffs, top) = crate::land::great_wall();
     let heath = Material { color: [0.20, 0.23, 0.14, 1.0], roughness: 1.0, ..Material::default() };
-    for (m, material) in [(cliffs, cliff), (top, heath)] {
+    for (m, material) in [(cliffs, kit.cliff), (top, heath)] {
         for m in pieces(&m, 1600.0) {
             let mesh = r.add_mesh(&m)?;
             let e = w.spawn_named("The Great Wall", Transform::default());
             w.insert(e, Model { mesh, material });
         }
     }
+    w.insert_resource(kit);
     w.insert_resource(Sights(sights));
     self::sights(w);
     w.insert_resource(MoreWater(vec![sea()]));

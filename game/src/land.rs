@@ -42,6 +42,7 @@ pub fn fbm(p: Vec2, k: u32) -> f32 {
 }
 
 /// An isle's ground, measured from the isle's own middle.
+#[derive(Clone)]
 pub struct Land {
     pub isle: &'static Isle,
     pub heights: Vec<f32>,

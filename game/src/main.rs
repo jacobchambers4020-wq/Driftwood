@@ -32,15 +32,28 @@ pub fn low() -> bool {
 /// The whole game, except what's drawn (that needs a graphics card: `dress`).
 pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     let mut g = Game::new("Driftwood Isle");
-    // (the isles are made side by side)
-    let (lands, places): (Vec<Land>, Vec<Place>) = std::thread::scope(|s| {
-        let all: Vec<_> = (0..isles::ISLES.len()).map(|n| s.spawn(move || { let l = Land::new(n); let p = Place::new(&l); (l, p) })).collect();
-        all.into_iter().filter_map(|t| t.join().ok()).unzip()
-    });
+    // (the isles are made side by side; a small laptop makes a few at a time, and keeps only the first whole)
+    let mut made: Vec<(Land, Place)> = Vec::new();
+    let every: Vec<usize> = (0..isles::ISLES.len()).collect();
+    for some in every.chunks(if low() { 3 } else { every.len() }) {
+        std::thread::scope(|s| {
+            let all: Vec<_> = some.iter().map(|&n| s.spawn(move || {
+                let l = Land::new(n);
+                let p = Place::new(&l);
+                (l, if low() && n > 0 { p.slimmed() } else { p })
+            })).collect();
+            made.extend(all.into_iter().filter_map(|t| t.join().ok()));
+        });
+    }
+    let (lands, places): (Vec<Land>, Vec<Place>) = made.into_iter().unzip();
     for (p, l) in places.iter().zip(&lands) {
         p.solid(&mut g.world, l);
     }
     play::begin(&mut g, &lands, &places);
+    if low() {
+        place::Here::begin(&mut g.world, &lands);
+        g.update.add("arrive", place::arrive);
+    }
     g.update.add("sights", place::sights);
     g.update.add("sea", sea::system);
     g.world.insert_resource(Environment {
@@ -201,6 +214,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             hold(&mut g, false, "w");
             g.tick(0.001);
         }
+        place::bring(&mut g.world, &mut r)?;
         let rgba = shooter.shoot(&mut g, &mut r, 7)?;
         hold(&mut g, false, "wsjem");
         hearth_render::save_png(&folder.join(format!("{name}.png")), &rgba, wide, wide * 9 / 16)?;
@@ -303,6 +317,9 @@ fn bench(size: &str) -> Result<(), String> {
         }
     }
     for _ in 0..40 { g.tick(1.0 / 60.0) }
+    place::bring(&mut g.world, &mut r)?;
+    g.tick(1.0 / 60.0);
+    println!("memory there (most, now) MB: {:?}", memory());
     let env = g.world.resource::<Environment>().copied().unwrap_or_default();
     let copies = g.world.resource::<hearth_game::MoreInstanced>().cloned().unwrap_or_default();
     let water = g.world.resource::<hearth_game::MoreWater>().cloned().unwrap_or_default();
