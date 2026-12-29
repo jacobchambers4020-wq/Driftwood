@@ -4,6 +4,7 @@
 //! `DRIFTWOOD_LOW=1` draws less finely, for weak graphics cards.
 
 mod body;
+mod craft;
 mod far;
 mod hud;
 mod isles;
@@ -184,7 +185,8 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("yard1", 6, [0.0, -262.0], 0.0, 0.0, 8.0, 0.0, "Y1"),
         ("yard2", 6, [0.0, -262.0], 0.0, 0.0, 8.0, 0.0, "Y2"),
         ("berth", 0, [0.0, pier.0 - 12.0], 180.0, 160.0, 3.0, 7.0, "B1"),
-        ("berth2", 3, [0.0, -196.0], 180.0, 168.0, 2.0, 8.0, "B2"),
+        ("berth2", 3, [0.6, -196.0], 180.0, 154.0, 1.0, 5.0, "B2"),
+        ("smacks", 6, [-0.8, -250.0], 60.0, 52.0, 6.0, 4.0, ""),
         ("aboard", 0, [-6.2, pier.0 - 40.5], 0.0, 168.0, 10.0, 6.0, "B1"),
         ("quests", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "J"),
         ("letter", 0, [69.0, -109.8], -30.0, 10.0, 34.0, 2.4, ""),
@@ -227,7 +229,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
         let n = isles::nearest(at.into());
         let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at);
-        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2"].contains(&name);
+        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
             t.translation = Vec3::new(at[0], at[1], if name == "aboard" { 3.2 } else { ground.max(-1.0) + 1.0 });

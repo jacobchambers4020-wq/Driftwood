@@ -2,10 +2,11 @@
 //! settle.rs), and putting every isle on the graphics card. The buildings, ships and rocks are made by Hearth's own builders.
 
 use crate::isles::Kind;
+use crate::craft::Craft;
 use crate::land::{fbm, hash, Land, FORT, PASS, VILLAGE};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use hearth_game::town::{Builder, Building, Pictures, Surface};
-use hearth_game::{crag, grand::harbor, landmarks, Hidden, Model, MoreInstanced, MoreWater};
+use hearth_game::{crag, landmarks, Hidden, Model, MoreInstanced, MoreWater};
 use hearth_physics::{Body, Shape, ShapeKind};
 use hearth_render::water::{Ocean, Water};
 use hearth_render::{Instanced, Material, MeshData, Renderer, Vertex};
@@ -25,7 +26,7 @@ pub struct Place {
     pub palms: [Vec<Mat4>; 3],
     pub bushes: Vec<Mat4>,
     /// Boats and ships that ride the waves (on a strong card): each, where it lies, and how long it is.
-    pub afloat: Vec<(Building, Mat4, f32)>,
+    pub afloat: Vec<(crate::craft::Craft, Mat4, f32)>,
     /// Broad-leaved trees, and pines.
     pub trees: Vec<Mat4>,
     pub pines: Vec<Mat4>,
@@ -44,15 +45,14 @@ impl Place {
         self.skyline = self.parts.iter().filter(|(s, _)| !matches!(s, Surface::Iron | Surface::LitGlass | Surface::Door | Surface::Glass | Surface::Frame | Surface::Shutter)).cloned().collect();
     }
 
-    /// A boat or a ship at the waterline.
-    pub fn float(&mut self, b: Building, at: Mat4, long: f32) {
-        let was = if crate::low() { None } else { Some(self.parts.clone()) };
-        self.afloat.push((Building { parts: b.parts.clone() }, at, long));
-        self.add(b, at, true);
-        // (solid where it lies, but drawn on its own, so it can move)
-        if let Some(parts) = was {
-            self.parts = parts;
-        }
+    /// A boat or a ship at the waterline, `long` metres from end to end, its bow along +x. (Solid where it lies, but drawn on
+    /// its own, so it can move.)
+    pub fn float(&mut self, craft: crate::craft::Craft, at: Mat4, long: f32) {
+        self.afloat.push((craft, at, long));
+        let (points, faces) = craft.solid(long);
+        let base = self.solid.0.len() as u32;
+        self.solid.0.extend(points.into_iter().map(|v| at.transform_point3(v)));
+        self.solid.1.extend(faces.into_iter().map(|t| t.map(|k| base + k)));
     }
 
     pub fn add(&mut self, b: Building, at: Mat4, solid: bool) {
@@ -161,9 +161,9 @@ impl Place {
         p.add(pier.finish(), Mat4::IDENTITY, true);
         // (the pier's west side is kept clear for the captain's own ship)
         // ships: the Rose of Brine alongside the landing, fishing boats, a wreck on the east beach
-        p.float(harbor::tall_ship(7, 36.0, false), Mat4::from_translation(Vec3::new(0.0, end - 6.6, 0.0)), 36.0);
+        p.float(Craft::Galleon(1), Mat4::from_translation(Vec3::new(0.0, end - 6.6, 0.0)), 36.0);
         for (k, (x, y, yaw)) in [(6.0f32, 30.0f32, 1.75f32), (17.5, 11.0, 0.5)].into_iter().enumerate() {
-            p.float(landmarks::boat(3 + k as u64 * 5, 7.0), Mat4::from_rotation_translation(Quat::from_rotation_z(yaw), Vec3::new(x, end + y, 0.0)), 7.0);
+            p.float(Craft::Smack(k), Mat4::from_rotation_translation(Quat::from_rotation_z(yaw), Vec3::new(x, end + y, 0.0)), 7.0);
         }
         let mut shore = Vec2::new(0.94, -0.34).normalize() * 100.0;
         while land.at(shore) > 0.0 {
@@ -330,6 +330,7 @@ pub struct Kit {
     little: Vec<(hearth_render::MeshId, Material, f32)>,
     bush: hearth_render::MeshId,
     tuft: hearth_render::MeshId,
+    fleet: crate::craft::Fleet,
 }
 
 /// The isles whose buildings have colours of their own.
@@ -422,7 +423,7 @@ impl Kit {
     let little = if low { Vec::new() } else { little(r)? };
     let (bush, tuft) = (r.add_mesh(&bush())?, r.add_mesh(&tuft())?);
 
-        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, grown, near_trees, little, bush, tuft })
+        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, grown, near_trees, little, bush, tuft, fleet: Default::default() })
     }
 
     /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
@@ -589,22 +590,17 @@ impl Kit {
                 s.copies.push(Instanced { mesh: *mesh, material: *material, set, max_distance: *far, min_distance: 0.0, crowd: None });
             }
         }
-        if !low {
-            for (b, m, long) in &p.afloat {
-                let (_, turn, spot) = m.to_scale_rotation_translation();
-                let root = w.spawn_named("Boat", Transform { translation: spot + at, rotation: turn, ..Transform::default() });
-                for (kind, m) in &b.parts {
-                    let mesh = r.add_mesh(m)?;
-                    s.held.0.push(mesh);
-                    let model = Model { mesh, material: self.surface(r, *kind, tint(isle.kind))? };
-                    let e = w.spawn();
-                    w.insert(e, Transform::default());
-                    w.set_parent(e, Some(root))?;
-                    w.insert(e, model);
-                    s.near.push(e);
-                }
-                boats.push((root, spot + at, turn, *long, n));
+        for &(craft, m, long) in p.afloat.iter().filter(|_| near) {
+            let (_, turn, spot) = m.to_scale_rotation_translation();
+            let root = w.spawn_named("Boat", Transform { translation: spot + at, rotation: turn, ..Transform::default() });
+            s.near.extend(self.fleet.draw(w, r, root, craft, long)?);
+            if low {
+                s.near.push(root);
+            } else {
+                boats.push((root, spot + at, turn, long, n));
             }
+        }
+        if !low {
             let mut shore = crate::sea::Shore::new(land, n);
             shore.upload(r)?;
             shores.push(shore);
@@ -673,6 +669,7 @@ pub fn bring(w: &mut World, r: &mut Renderer) -> Result<(), String> {
         }
         old.shores.iter().filter_map(|s| s.map).for_each(|t| r.remove_texture(t));
     }
+    kit.fleet.keep(r, &p.afloat.iter().map(|a| a.0).collect::<Vec<_>>());
     let made = kit.isle(w, r, n, &p, &h.lands[n], (true, false), &mut boats, &mut shores);
     if let Ok(mut s) = made {
         s.far = std::mem::take(&mut sights.0[n].far);

@@ -2,6 +2,7 @@
 //! lagoon, Mossport and its temple (the outer isles are in far.rs), and High Concord, the World Government's citadel on the Great Wall.
 
 use crate::isles::{Kind, FOOT, LIP, QUAY, STAIR, TERRACE, TOP};
+use crate::craft::Craft;
 use crate::land::{fbm, hash, Land};
 use crate::place::{Place, DECK};
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -112,7 +113,7 @@ pub fn boats(p: &mut Place, land: &Land, list: &[(f32, f32, f32, f32)]) {
     let foot = from + way * p.pier.0;
     // (that side of the pier's kept clear for the captain's own ship)
     for (k, &(out, off, turn, long)) in list.iter().enumerate().filter(|b| b.1 .1 > 0.0) {
-        p.float(landmarks::boat(3 + k as u64 * 5, long), set((foot + way * out + side * off).extend(0.0), way.y.atan2(way.x) + turn), long);
+        p.float(if long < 6.9 { Craft::Dory(k + land.isle.size as usize / 20) } else { Craft::Smack(k + land.isle.size as usize / 20) }, set((foot + way * out + side * off).extend(0.0), way.y.atan2(way.x) + turn), long);
     }
 }
 
@@ -359,7 +360,7 @@ fn lantern(p: &mut Place, land: &Land) {
     }
     p.seen();
     for (k, (x, y, turn)) in [(-6.0f32, -40.0f32, 0.4f32), (7.0, -30.0, 2.0), (-22.0, 10.0, 1.0), (24.0, 14.0, 2.6), (60.0, -40.0, 0.2), (-52.0, 40.0, 1.8)].into_iter().enumerate() {
-        p.float(landmarks::boat(20 + k as u64 * 3, 5.5), set(Vec3::new(x, y, 0.0), turn), 5.5);
+        p.float(Craft::Dory(k), set(Vec3::new(x, y, 0.0), turn), 5.5);
     }
     boats(p, land, &[(14.0, 5.0, 0.1, 6.5), (28.0, -5.2, 3.0, 7.0)]);
     // two carved posts either side of the tide gate
@@ -489,12 +490,12 @@ fn halcyon(p: &mut Place, land: &Land) {
         let y = (0..200).map(|k| -215.0 - k as f32 * 0.5).find(|&y| land.at(Vec2::new(s * 44.0, y)) < 1.0).unwrap_or(-250.0) - 6.0;
         p.add(harbor::sea_wall(Vec3::new(s * 4.0, y, DECK), Vec3::new(s * 84.0, y, DECK), 9.0, 14.0, false), Mat4::IDENTITY, true);
         p.add(harbor::crane(3 + (s > 0.0) as u64), set(Vec3::new(s * 38.0, y, DECK), 0.0), true);
-        p.float(harbor::tall_ship(21 + (s > 0.0) as u64, 34.0, false), set(Vec3::new(s * 58.0, y - 12.0, 0.0), if s > 0.0 { 0.0 } else { PI }), 34.0);
+        p.float(if s > 0.0 { Craft::Galleon(2) } else { Craft::Brig(3) }, set(Vec3::new(s * 58.0, y - 12.0, 0.0), if s > 0.0 { 0.0 } else { PI }), 34.0);
         for k in 0..4 {
-            p.float(landmarks::boat(40 + k * 3 + (s > 0.0) as u64, 6.5), set(Vec3::new(s * (14.0 + k as f32 * 5.0), y - 8.0 - (k % 2) as f32 * 3.0, 0.0), 1.4 + k as f32 * 0.1), 6.5);
+            p.float(if k % 2 == 0 { Craft::Smack((k as usize + (s > 0.0) as usize) * 3 / 2) } else { Craft::Dory(k as usize) }, set(Vec3::new(s * (14.0 + k as f32 * 5.0), y - 8.0 - (k % 2) as f32 * 3.0, 0.0), 1.4 + k as f32 * 0.1), 6.5);
         }
     }
-    p.float(harbor::tall_ship(33, 42.0, true), set(Vec3::new(-150.0, -330.0, 0.0), 0.7), 42.0);
+    p.float(Craft::Galleon(0), set(Vec3::new(-150.0, -330.0, 0.0), 0.7), 42.0);
     rocks(p, land, Surface::Rock, 700, 1.1);
     grow(p, land, 3600, 0.20, 0.34, 70.0);
 }
@@ -670,7 +671,7 @@ fn tangle(p: &mut Place, land: &Land) {
     p.seen();
     village(p, land, Vec2::new(0.0, -168.0), 10.0);
     for (k, (x, y, turn)) in [(7.0f32, -74.0f32, 0.4f32), (-20.0, -78.0, 2.0), (14.0, 20.0, 1.0), (-18.0, 26.0, 2.6)].into_iter().enumerate() {
-        p.float(landmarks::boat(60 + k as u64 * 3, 4.8), set(Vec3::new(x, y, 0.0), turn), 4.8);
+        p.float(Craft::Dory(k + 2), set(Vec3::new(x, y, 0.0), turn), 4.8);
     }
     boats(p, land, &[(13.0, 5.0, 0.1, 6.0), (27.0, -5.2, 3.0, 6.5)]);
     // the mangroves: a broad crown on a knot of arching roots
@@ -967,7 +968,7 @@ fn concord(p: &mut Place, _: &Land) {
     }
     // the fleet, alongside the mole and lying off
     for (k, (x, y, turn, long)) in [(-692.0f32, 42.0f32, 3.2f32, 40.0f32), (-700.0, -14.0, 0.1, 44.0), (-745.0, 85.0, 2.5, 46.0), (-760.0, -96.0, 0.5, 42.0)].into_iter().enumerate() {
-        p.float(harbor::tall_ship(11 + k as u64 * 3, long, k % 2 == 0), set(Vec3::new(x, y, 0.0), turn), long);
+        p.float(if k % 2 == 0 { Craft::Galleon(0) } else { Craft::Brig(0) }, set(Vec3::new(x, y, 0.0), turn), long);
     }
     // heath and pines outside the walls
     for i in 0..900 {

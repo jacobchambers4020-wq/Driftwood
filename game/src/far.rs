@@ -339,7 +339,7 @@ pub fn hollow(p: &mut Place, land: &Land) {
     }
     p.add(b.finish(), Mat4::IDENTITY, true);
     for (k, (x, y, turn)) in [(8.0f32, -34.0f32, 0.4f32), (-12.0, 0.0, 2.0), (14.0, 4.0, 1.0)].into_iter().enumerate() {
-        p.float(landmarks::boat(90 + k as u64 * 3, 5.0), set(Vec3::new(x, y, 0.0), turn), 5.0);
+        p.float(crate::craft::Craft::Dory(k), set(Vec3::new(x, y, 0.0), turn), 5.0);
     }
     boats(p, land, &[(13.0, 5.0, 0.1, 6.5), (27.0, -5.2, 3.0, 7.0)]);
     rocks(p, land, Surface::Rock, 900, 1.2);

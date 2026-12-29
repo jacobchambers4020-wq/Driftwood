@@ -34,6 +34,81 @@ def box(c, size, turn=None):
     return v + c, np.array(t)
 
 
+from scipy.spatial import ConvexHull
+FINE = True                                                        # (the laptop's copies go without the small things)
+_corner = np.array([(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)], float)
+_worn = np.concatenate([_corner - 0.2 * _corner * (1 - np.eye(3)[i]) for i in range(3)])
+_faces = None
+
+
+def worn(c, size, turn=None):
+    """A box with its edges taken off, as anything on a ship has."""
+    global _faces
+    if _faces is None:
+        h = ConvexHull(_worn)
+        n = np.cross(_worn[h.simplices[:, 1]] - _worn[h.simplices[:, 0]], _worn[h.simplices[:, 2]] - _worn[h.simplices[:, 0]])
+        _faces = np.where(((n * h.equations[:, :3]).sum(1) > 0)[:, None], h.simplices, h.simplices[:, ::-1])
+    half = A(size, float) / 2
+    e = min(0.014, half.min() * 0.45)
+    v = np.concatenate([_corner * (half - e * (1 - np.eye(3)[i])) for i in range(3)])
+    if turn is not None:
+        v = v @ A(turn, float).T
+    return v + A(c, float), _faces
+
+
+def prism(line, thick, at=(0, 0, 0), turn=None):
+    """A flat shape (a convex line of x, z) given thickness along y."""
+    line = np.array(line, float)
+    n = len(line)
+    if np.sum(line[:, 0] * np.roll(line[:, 1], -1) - np.roll(line[:, 0], -1) * line[:, 1]) < 0:
+        line = line[::-1]
+    v = np.concatenate([np.c_[line[:, 0], np.full(n, -thick / 2), line[:, 1]], np.c_[line[:, 0], np.full(n, thick / 2), line[:, 1]]])
+    t = [(0, i, i + 1) for i in range(1, n - 1)] + [(n, n + i + 1, n + i) for i in range(1, n - 1)]
+    for i in range(n):
+        j = (i + 1) % n
+        t += [(i, n + j, j), (i, n + i, n + j)]
+    if turn is not None:
+        v = v @ A(turn, float).T
+    return v + A(at, float), np.array(t)
+
+
+def arched(w, h, rise, n=9):
+    """The outline of a window with a round top: `h` from sill to crown."""
+    a = np.linspace(0, math.pi, n)
+    return [(-w / 2, -h / 2), (w / 2, -h / 2)] + [(w / 2 * math.cos(q), h / 2 - rise + rise * math.sin(q)) for q in a]
+
+
+def blade(lo, hi, thick):
+    """A board between a lower line and an upper one, `thick` across x (one number for each step along)."""
+    lo, hi, t = np.array(lo, float), np.array(hi, float), np.array(thick, float) / 2
+    side = lambda s: np.stack([lo + np.c_[t * s, t * 0, t * 0], hi + np.c_[t * s * 0.8, t * 0, t * 0]], 1)
+    a, b = side(1), side(-1)
+    ring = np.stack([a[:, 0], a[:, 1], b[:, 1], b[:, 0], a[:, 0]], 1)
+    v, f = sheet(ring)
+    # outward, whichever way the lines ran
+    n = np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]])
+    return v, f if n[0] > 0 else f[:, ::-1]
+
+
+def bead(c, r):
+    """A small carved boss: `r` its size each way."""
+    c, r = A(c, float), A(r, float)
+    a, b = np.meshgrid(np.linspace(0, 2 * math.pi, 9), np.linspace(-math.pi / 2, math.pi / 2, 6), indexing="ij")
+    return sheet(np.stack([np.cos(a) * np.cos(b), np.sin(a) * np.cos(b), np.sin(b)], 2) * r + c)
+
+
+def slack(a, b, drop, r=0.012, n=9):
+    """A rope hanging between two places."""
+    a, b, t = A(a, float), A(b, float), np.linspace(0, 1, n)
+    return tube(a + (b - a) * t[:, None] - np.c_[t * 0, t * 0, 4 * drop * t * (1 - t)], [r] * n, 4)
+
+
+def coil(c, r=0.17, turns=4, thick=0.022):
+    a = np.linspace(0, turns * 2 * math.pi, turns * 12)
+    k = a / a[-1]
+    return tube(np.c_[c[0] + np.cos(a) * r * (1 - 0.25 * k), c[1] + np.sin(a) * r * (1 - 0.25 * k), c[2] + 0.02 + k * thick * 1.8 * turns * 0.6], [thick] * len(a), 5)
+
+
 def about(axis, a):
     c, s = math.cos(a), math.sin(a)
     return {"x": [[1, 0, 0], [0, c, -s], [0, s, c]], "y": [[c, 0, s], [0, 1, 0], [-s, 0, c]], "z": [[c, -s, 0], [s, c, 0], [0, 0, 1]]}[axis]
@@ -66,6 +141,9 @@ def slab(g, thick):
         nn = np.cross(v[b] - v[a], v[b + k] - v[a])
         t.append(q if nn @ (v[a] - mid) > 0 else q[:, ::-1])
     return v, np.concatenate(t)
+
+
+OPEN = 0.52                                                         # how tall the open rail round the raised ends is
 
 
 class Hull:
@@ -107,6 +185,11 @@ class Hull:
             z = np.where(np.abs(t - self.tg) < self.gate, self.main(t) + 0.03, z)
         return z
 
+    def wall(self, t, gate=True):
+        """How high her planked side goes: lower than what you'd fall over, round the raised ends, where an open rail stands on it."""
+        up = smooth(self.tq + 0.030, self.tq - 0.004, t) + (smooth(self.tf - 0.030, self.tf + 0.004, t) if self.fore else 0)
+        return self.rim(t, gate) - OPEN * up
+
     def keel(self, t):
         t = np.asarray(t, float)
         return -self.draft * (1 - 0.18 * np.clip((0.10 - t) / 0.10, 0, 1) ** 2) + (self.draft + self.deck * 0.9) * np.clip((t - 0.80) / 0.20, 0, 1) ** 2.4
@@ -124,7 +207,7 @@ class Hull:
     def up(self, t, s):
         """How high `s` of the way up her side is: her planks sweep in one line from end to end up to the main deck (0.8), and
         the raised ends are built on top of that."""
-        k, base, r = self.keel(t), self.main(t) + 0.12, self.rim(t, False)
+        k, base, r = self.keel(t), self.main(t) + 0.12, self.wall(t, False)
         return np.where(np.asarray(s) < 0.8, k + (base - k) * np.minimum(s, 0.8) / 0.8, base + (r - base) * np.clip((np.asarray(s) - 0.8) / 0.2, 0, 1))
 
     def rake(self, t, z):
@@ -136,6 +219,8 @@ class Hull:
 
 
 def build(kind, low):
+    global FINE
+    FINE = not low
     k = Hull(KINDS[kind], low)
     L, B = k.L, k.B
     parts = {}
@@ -152,7 +237,7 @@ def build(kind, low):
     bands = [(0.0, 0.625, "hull", 9 if low else 22), (0.625, 0.76, "stripe", 2 if low else 4), (0.76, 1.0, "hull", 4 if low else 9)]
     def shell(ss, inset, side):
         T, S = np.meshgrid(ts, ss, indexing="ij")
-        z = np.minimum(k.up(T, S), k.rim(T))
+        z = np.minimum(k.up(T, S), k.wall(T))
         x = k.at(T, z)
         x = np.maximum(x - inset, 0.012)
         return np.stack([side * x, k.y(T) + k.rake(T, z) - inset * 0.6 * (T > 0.93) + inset * (T < 0.02), z], 2)
@@ -166,7 +251,31 @@ def build(kind, low):
         # the cap rail, and wales along her side
         for lo, hi in ((0, g0 - 2e-4), (g1 + 2e-4, 0.985)):
             tt = np.linspace(lo, hi, 16 if low else 46)
-            put("trim", tube([k.point(t, float(k.rim(t)) + 0.02, -0.06, side) for t in tt], [0.095] * len(tt), seg, 0.55, (side, 0, 0)))
+            put("trim", tube([k.point(t, float(k.wall(t)) + 0.02, -0.06, side) for t in tt], [0.095] * len(tt), seg, 0.55, (side, 0, 0)))
+        # the open rail round the raised ends, and carving under it
+        for lo, hi in ((0.010, k.tq - 0.008), (k.tf + 0.008, 0.955)):
+            if hi <= lo:
+                continue
+            n = max(4, int((hi - lo) * L / (0.8 if low else 0.36)))
+            tt = np.linspace(lo, hi, n)
+            top = [k.point(t, float(k.wall(t)) + OPEN, -0.07, side) for t in tt]
+            put("trim", tube(top, [0.068] * n, seg, 0.62, (side, 0, 0)))
+            for t, b in zip(tt, top):
+                a = k.point(t, float(k.wall(t)) + 0.03, -0.06, side)
+                put("trim", tube([a + (b - a) * q for q in (0, 0.12, 0.34, 0.52, 0.80, 1.0)], [0.040, 0.030, 0.050, 0.028, 0.034, 0.030], 5 if low else 8))
+            if FINE:
+                for t in np.arange(lo + 0.35 / L, hi, 0.46 / L):
+                    c = k.point(t, float(k.wall(t)) - 0.20, 0.012, side)
+                    put("gilt", bead(c, (0.022, 0.085, 0.045)), bead(c + (0, 0.23, 0), (0.020, 0.028, 0.028)))
+        if FINE:
+            # a gilt line along her, under the rail and over the stripe
+            for s, w in ((0.79, 0.020), (0.605, 0.018)):
+                tt = np.linspace(0.006, 0.965, 60)
+                put("gilt", tube([k.point(t, float(k.up(t, s)), 0.055 if s < 0.7 else 0.02, side) for t in tt], [w] * 60, 5))
+            # steps up her side to the gate
+            for i in range(int((k.main(k.tg) + 0.1) / 0.32)):
+                z = float(k.main(k.tg)) - 0.14 - i * 0.32
+                put("trim", worn(k.point(k.tg, z, 0.05, side), (0.14, 0.46, 0.055)))
         for s, w in ((0.62, 0.08), (0.765, 0.08), (0.49, 0.09)):
             tt = np.linspace(0.004, 0.975, 18 if low else 60)
             pts = [k.point(t, float(k.up(t, s)), 0.015, side) for t in tt]
@@ -181,11 +290,33 @@ def build(kind, low):
         p, q = shell(ss, inset, -1)[0], shell(ss, inset, 1)[0]
         across = np.linspace(0, 1, 5 if low else 13)
         put("hull" if inset == 0 else "panel", sheet(np.array([p + (q - p) * u for u in across]), flip))
-    p, q = k.point(0, float(k.rim(0)), 0, -1), k.point(0, float(k.rim(0)), 0, 1)
+    p, q = k.point(0, float(k.wall(0)), 0, -1), k.point(0, float(k.wall(0)), 0, 1)
     put("trim", box((p + q) / 2 + (0, 0.05, 0.03), (abs(q[0] - p[0]) + 0.2, 0.26, 0.12)))
+    hw, crown = abs(q[0]), OPEN + 0.10 + 0.035 * L ** 0.8
+    xs = np.linspace(-1, 1, 11 if low else 33)
+    arch = OPEN + (crown - OPEN) * np.maximum(np.cos(xs * math.pi * 0.62), 0) ** 0.8 + 0.05 * np.cos(xs * math.pi * 4) * (1 - np.abs(xs))
+    back = lambda z: p[1] + 0.02 - z * 0.16
+    face = np.array([[(x * hw, back(0), p[2]), (x * hw, back(z), p[2] + z)] for x, z in zip(xs, arch)])
+    v, f = sheet(face)
+    fr = np.concatenate([f + 0]); n0 = np.cross(v[f[0][1]] - v[f[0][0]], v[f[0][2]] - v[f[0][0]])
+    fr = fr if n0[1] < 0 else fr[:, ::-1]
+    put("hull", (v, fr)); put("panel", (v + (0, 0.12, 0), fr[:, ::-1]))
+    put("trim", tube(face[:, 1] + (0, 0.06, 0), [0.085] * len(xs), seg, 0.7, (0, 1, 0)))
+    put("gilt", tube(face[:, 1] + (0, -0.05, -0.12), [0.026] * len(xs), 6))
+    # a scallop shell in the middle of it, and scrolls to each side
+    c, big = A((0, back(crown * 0.40) - 0.03, p[2] + 0.10)), crown * 0.62
+    for a in np.linspace(-1.25, 1.25, 5 if low else 11):
+        d = A((math.sin(a), -0.12, math.cos(a))) * big * (1 - 0.13 * abs(a))
+        put("gilt", tube([c, c + d * 0.35, c + d * 0.8, c + d], [0.018, big * 0.055, big * 0.085, big * 0.03], 6))
+    put("gilt", bead(c, (big * 0.22, 0.07, big * 0.13)))
+    for sd in (-1, 1):
+        a = np.linspace(0, 5.2, 9 if low else 22)
+        rr = hw * 0.17 * (1 - a / 7.5)
+        cx = sd * hw * 0.56
+        put("gilt", tube(np.c_[cx + sd * np.cos(a + 0.6) * rr, np.full(len(a), back(OPEN * 0.45) - 0.03), p[2] + OPEN * 0.52 + np.sin(a + 0.6) * rr * 0.85], 0.040 * (1 - a / 8), 6))
     walk.append(box((p + q) / 2 - (0, 0, k.rail / 2), (abs(q[0] - p[0]), 0.3, k.rail + 0.1)))
     # the stem and keel, and the cutwater the figure sits on
-    zz = np.linspace(-k.draft * 0.9, float(k.rim(1.0, False)) - 0.15, 14)
+    zz = np.linspace(-k.draft * 0.9, float(k.wall(1.0, False)) - 0.02, 14)
     stem = [A((0, k.y(1.0) + k.rake(1.0, z) - (0.20 * L * max(0.0, 1 - (z + k.draft) / (k.draft + k.deck * 0.9)) ** 0.42 if z < k.deck * 0.9 else 0) + 0.05, z)) for z in zz]
     put("trim", tube(stem, [0.16 + 0.004 * L] * len(stem), seg, 0.62, (1, 0, 0)))
     put("trim", box((0, -0.05 * L, -k.draft - 0.06), (0.24, L * 0.80, 0.30)))
@@ -195,7 +326,34 @@ def build(kind, low):
     for s in (-1, 1):
         put("trim", tube([k.point(0.955, float(k.main(0.955)) + 0.25, 0, s), (s * 0.28, head[1], head[2] + 0.12), beak - (0, 0.15, 0.06)], [0.10, 0.09, 0.07], seg))
         put("gilt", tube([k.point(0.945, float(k.main(0.945)) - 0.12, 0.02, s), (s * 0.24, head[1] - 0.05, head[2] - 0.22), beak - (0, 0.18, 0.26)], [0.05, 0.05, 0.03], 6))
-    put("trim", tube([head - (0, 0.8, 0.45), head - (0, 0.1, 0.25), beak - (0, 0.12, 0.17)], [0.20, 0.17, 0.10], seg, 1.5, (1, 0, 0)))
+    # (the cutwater: a deep knee out from the stem, narrowing to the beak)
+    n = 7 if low else 16
+    u = np.linspace(0, 1, n)
+    foot = A((0, float(np.interp(0.05, [q[2] for q in stem], [q[1] for q in stem])), 0.05))
+    low_ = [foot + (beak - (0, 0.05, 0.34) - foot) * A((0, q ** 1.0, q ** 1.9)) for q in u]
+    high = [head - (0, 0.45, 0.30) + (beak - (0, 0.0, 0.10) - head + (0, 0.45, 0.30)) * A((0, q, q ** 0.8)) for q in u]
+    put("trim", blade(low_, high, 0.30 - 0.14 * u))
+    for s in (-1, 1):
+        for drop, grow in ((0.02, 1.0), (0.42, 0.8)):
+            a, b = k.point(0.93, float(k.main(0.93)) + 0.05 - drop, 0.03, s), beak - (0, 0.30 + drop * 0.5, 0.14 + drop * 0.35)
+            t_ = np.linspace(0, 1, 5 if low else 12)
+            line = a + (b - a) * t_[:, None] + np.c_[s * 0.20 * np.sin(t_ * math.pi) * (1 - t_ * 0.4), 0 * t_, -0.30 * grow * np.sin(t_ * math.pi)]
+            put("trim", tube(line, 0.075 - 0.030 * t_, seg, 0.8, (s, 0, 0)))
+            if FINE:
+                put("gilt", tube(line + (s * 0.050, 0, 0.0), [0.016] * len(t_), 5))
+            if drop < 0.1:
+                up_ = line
+            elif FINE:
+                for i in (3, 5, 7, 9):
+                    put("trim", tube([up_[i], line[i]], [0.040, 0.032], 6, 0.6, (0, 1, 0)))
+        # the timber that sticks out to hang the anchor from
+        a = k.point(0.885, float(k.wall(0.885)) + 0.02, -0.45, s)
+        put("trim", worn(a + (s * 0.62, 0.0, 0.10), (1.5, 0.20, 0.22), about("y", -s * 0.10)))
+        put("gilt", bead(a + (s * 1.38, 0, 0.18), (0.03, 0.09, 0.09)))
+        if FINE:
+            for dy in (-0.0, 0.34):         # where the cables run out
+                c = k.point(0.935 + dy / L, float(k.main(0.93)) - 0.75, 0.0, s)
+                put("iron", tube([c - (s * 0.05, 0, 0), c + (s * 0.05, 0, 0)], [0.13, 0.13], 12))
 
     # ---- decks
     def deck(a, b, z, name="deck", wide=-0.10):
@@ -220,7 +378,13 @@ def build(kind, low):
         if up > 1.2:
             h = min(up - 0.12, 1.95)
             put("trim", box((0, y0 + face * 0.03, z0 + h / 2 + 0.03), (0.98, 0.07, h + 0.08)))
-            put("deck", box((0, y0 + face * 0.06, z0 + h / 2), (0.80, 0.07, h)))
+            put("deck", *[worn((x, y0 + face * 0.06, z0 + h / 2), (0.195, 0.07, h)) for x in (-0.30, -0.10, 0.10, 0.30)])
+            put("iron", *[worn((-0.12, y0 + face * 0.105, z0 + h * q), (0.54, 0.025, 0.06)) for q in (0.2, 0.8)])
+            if FINE:
+                for sx in (-0.72, 0.72):       # a lamp each side of it
+                    c = A((sx, y0 + face * 0.20, z0 + min(h, up * 0.80)))
+                    put("iron", tube([c + (0, -face * 0.18, 0.16), c + (0, 0, 0.20), c + (0, 0, 0.13)], [0.014, 0.014, 0.014], 5))
+                    put("lamp", tube([c - (0, 0, 0.09), c + (0, 0, 0.09)], [0.055, 0.065], 8)); put("gilt", tube([c + (0, 0, 0.09), c + (0, 0, 0.11), c + (0, 0, 0.17)], [0.085, 0.08, 0.01], 8), tube([c - (0, 0, 0.12), c - (0, 0, 0.09)], [0.03, 0.07], 8))
             put("gilt", box((0.30, y0 + face * 0.12, z0 + h * 0.5), (0.06, 0.08, 0.12)))
             for s in (-1, 1):
                 c = (s * (0.5 + (k.stair(t, up) - stair_w / 2 - 0.5) * 0.52), y0 + face * 0.04, z0 + up * 0.58)
@@ -232,10 +396,15 @@ def build(kind, low):
         for s in (-1, 1):
             x = s * (k.stair(t, up) - (0.30 if t == k.tf else 0))
             for i in range(n):
-                put("deck", box((x, y0 + face * (run - (i + 0.5) * 0.25), z0 + (i + 1) * up / n - 0.03), (stair_w, 0.29, 0.06)))
+                put("deck", worn((x, y0 + face * (run - (i + 0.5) * 0.25), z0 + (i + 1) * up / n - 0.03), (stair_w, 0.29, 0.06)))
             for e in (-1, 1):
                 a, b = A((x + e * stair_w / 2, y0 + face * run, z0 + 0.05)), A((x + e * stair_w / 2, y0 + face * 0.02, z0 + up - 0.02))
                 put("trim", tube([a, b], [0.10, 0.10], 6, 0.35, (1, 0, 0)))
+                if FINE and e * s < 0:
+                    # a hand rope up the inner side, from a post at the foot
+                    post = a + (0, face * 0.02, 0)
+                    put("trim", tube([post, post + (0, 0, 0.5), post + (0, 0, 0.92)], [0.045, 0.055, 0.045], 8)); put("gilt", bead(post + (0, 0, 0.96), (0.055, 0.055, 0.055)))
+                    put("rope", slack(post + (0, 0, 0.86), b + (0, -face * 0.03, 0.84), 0.10, 0.020))
             q = A([(x - stair_w / 2, y0 + face * (run + 0.05), z0), (x + stair_w / 2, y0 + face * (run + 0.05), z0), (x + stair_w / 2, y0 - face * 0.05, z0 + up + 0.03), (x - stair_w / 2, y0 - face * 0.05, z0 + up + 0.03)])
             walk.append((q, A([(0, 1, 2), (0, 2, 3)])))
         # turned balusters between the stairs
@@ -256,11 +425,21 @@ def build(kind, low):
     def gun(t, z, s, lidded):
         p = k.point(t, z, 0, s)
         put("iron", tube([p + (-s * 0.7, 0, 0.02), p + (s * 0.10, 0, 0.02), p + (s * 0.38, 0, 0.03), p + (s * 0.42, 0, 0.03), p + (s * 0.50, 0, 0.03), p + (s * 0.51, 0, 0.03)], [0.16, 0.135, 0.105, 0.135, 0.135, 0.07], 7 if low else 14))
-        for dy, dz, a, b in ((0, 0.27, 0.62, 0.07), (0, -0.27, 0.62, 0.07), (0.28, 0, 0.07, 0.5), (-0.28, 0, 0.07, 0.5)):
-            put("stripe", box(p + (s * 0.015, dy, dz), (0.10, a, b)))
+        for dy, dz, a, b in ((0, 0.28, 0.66, 0.085), (0, -0.28, 0.66, 0.085), (0.29, 0, 0.085, 0.5), (-0.29, 0, 0.085, 0.5)):
+            put("stripe", worn(p + (s * 0.02, dy, dz), (0.13, a, b)))
         put("iron", box(p + (0, 0, 0), (0.05, 0.50, 0.48)))
+        if FINE:
+            for x, w in ((0.24, 0.128), (0.40, 0.118), (0.0, 0.158)):
+                put("iron", tube([p + (s * (x - 0.02), 0, 0.022), p + (s * (x + 0.02), 0, 0.022)], [w, w], 14))
         if lidded:
-            put("stripe", box(p + (s * 0.24, 0, 0.42), (0.50, 0.56, 0.05), about("y", -s * 0.42)))
+            tilt = about("y", -s * 0.42)
+            c = p + (s * 0.26, 0, 0.44)
+            put("stripe", worn(c, (0.54, 0.60, 0.055), tilt))
+            if FINE:
+                for dy in (-0.17, 0.17):
+                    put("iron", box(c + (0, dy, 0.034), (0.46, 0.05, 0.014), tilt))
+                    put("rope", tube([c + (s * 0.20, dy, 0.12), k.point(t, z + 0.80, 0.02, s) + (0, dy, 0)], [0.010, 0.010], 4))
+
     # (none in the way of the stairs)
     rows = [(k.guns, k.tq + (max(3, int(round(k.quarter / 0.20))) * 0.25 + 1.6) / L, min(k.tf, 0.84) - 0.02, 0.40)]
     if kind == "galleon":
@@ -269,11 +448,24 @@ def build(kind, low):
         for t in np.linspace(a, b, n):
             if dz > 0 and abs(t - k.tg) < k.gate + 0.5 / L:
                 continue
+            if dz < 0 and abs(t - k.tg) < k.gate + 0.2 / L:       # (the steps up her side are there)
+                continue
             for s in (-1, 1):
                 gun(t, float(k.main(t)) + dz, s, dz < 0)
                 if dz > 0:      # its carriage, on deck
                     p = k.point(t, float(k.main(t)), -0.75, s)
-                    put("trim", box(p + (0, 0, 0.20), (0.85, 0.42, 0.18)))
+                    put("trim", box(p + (0, 0, 0.17), (0.85, 0.30, 0.10)))
+                    for dy in (-0.17, 0.17):
+                        for i, (x0, h) in enumerate(((0.30, 0.40), (0.05, 0.33), (-0.20, 0.25))):
+                            put("trim", worn(p + (s * x0, dy, 0.14 + h / 2), (0.27, 0.075, h - 0.06)))
+                    if FINE:
+                        side_ = k.point(t, float(k.main(t)) + 0.42, -0.15, s)
+                        for dy in (-0.55, 0.55):
+                            put("rope", slack(p + (-s * 0.36, 0.1 * np.sign(dy), 0.36), side_ + (0, dy, 0), 0.10, 0.018))
+                        # shot, in its rack by the side
+                        for j in range(3):
+                            put("iron", bead(k.point(t + (0.62 + j * 0.13) / L, float(k.main(t)) + 0.14, -0.24, s), (0.062, 0.062, 0.062)))
+                        put("trim", worn(k.point(t + 0.75 / L, float(k.main(t)) + 0.08, -0.24, s), (0.16, 0.46, 0.09)))
                     for wx in (-0.28, 0.28):
                         for wy in (-0.24, 0.24):
                             put("trim", tube([p + (wx, wy - 0.04, 0.10), p + (wx, wy + 0.04, 0.10)], [0.10, 0.10], 8))
@@ -287,20 +479,72 @@ def build(kind, low):
         hgt = min(k.quarter * 0.62, 1.05) if z > k.main(0) else 1.0
         lean = 0.16
         yy = lambda zz: k.y(0) + float(k.rake(0, zz)) - 0.03
+        tilt = about("x", math.atan(lean))
+        gap = w * 2 / n
         for i, x in enumerate(np.linspace(-w, w, n)):
-            ww = w * 2 / n * 0.72
-            tilt = about("x", math.atan(lean))
-            put("gilt", box((x, yy(z), z), (ww + 0.14, 0.07, hgt + 0.14), tilt))
-            put("pane", box((x, yy(z) - 0.03, z), (ww, 0.06, hgt), tilt))
-            put("trim", box((x, yy(z) - 0.055, z), (0.045, 0.05, hgt), tilt), *[box((x, yy(z + d) - 0.055, z + d), (ww, 0.05, 0.045), tilt) for d in (-hgt / 6, hgt / 6)])
+            ww = gap * 0.72
+            rise = min(ww * 0.42, hgt * 0.34)
+            put("trim", prism(arched(ww + 0.17, hgt + 0.15, rise + 0.06), 0.10, (x, yy(z), z), tilt))
+            put("pane", prism(arched(ww, hgt, rise), 0.06, (x, yy(z) - 0.035, z), tilt))
+            edge = np.array([(q[0], 0, q[1]) for q in arched(ww + 0.06, hgt + 0.05, rise + 0.02, 7 if low else 13)] + [(-(ww + 0.06) / 2, 0, -(hgt + 0.05) / 2)]) @ A(tilt).T + (x, yy(z) - 0.065, z)
+            put("gilt", tube(edge, [0.022] * len(edge), 5))
+            for dx in ([0] if low else [-ww / 6, ww / 6]):
+                put("trim", box((x + dx, yy(z) - 0.068, z - rise * 0.10), (0.024, 0.03, hgt * 0.93), tilt))
+            for d in ((0,) if low else (-hgt * 0.30, -hgt * 0.10, hgt * 0.10)):
+                put("trim", box((x, yy(z + d) - 0.068, z + d), (ww, 0.03, 0.022), tilt))
+        # pilasters between them, with gilt heads and feet
+        for x in np.linspace(-w - gap / 2, w + gap / 2, n + 1):
+            put("trim", worn((x, yy(z) - 0.03, z), (0.13, 0.12, hgt + 0.30), tilt))
+            if FINE:
+                put("gilt", worn((x, yy(z + hgt / 2) - 0.055, z + hgt / 2), (0.17, 0.14, 0.09), tilt), worn((x, yy(z - hgt / 2) - 0.055, z - hgt / 2), (0.17, 0.14, 0.07), tilt), bead((x, yy(z + 0.1) - 0.10, z + 0.08), (0.032, 0.022, 0.12)))
+        if FINE:
+            # carved panels under the sill
+            for x in np.linspace(-w, w, n * 2 + 1):
+                zz_ = z - hgt / 2 - 0.36
+                put("gilt", bead((x, yy(zz_) - 0.02, zz_), (0.11, 0.03, 0.055)), bead((x + gap / 4, yy(zz_) - 0.02, zz_), (0.035, 0.03, 0.035)) if x < w - 0.01 else bead((x, yy(zz_) - 0.02, zz_), (0.11, 0.03, 0.055)))
         for d in (hgt / 2 + 0.17, -hgt / 2 - 0.17):
-            put("gilt", box((0, yy(z + d) - 0.02, z + d), (w * 2 + w * 2 / n, 0.16, 0.10)))
-    zt = float(k.rim(0)) + 0.05
-    for x in ([0] if kind != "galleon" else [-B * 0.42, 0, B * 0.42]):
-        c, big = A((x, k.y(0) + float(k.rake(0, zt)) - 0.12, zt)), 1.0 + (0.35 if kind == "galleon" and x == 0 else 0)
+            put("trim", worn((0, yy(z + d) - 0.04, z + d), (w * 2 + w * 2 / n + 0.16, 0.24, 0.13)))
+            put("gilt", tube([(-w - gap / 2 - 0.08, yy(z + d) - 0.16, z + d), (w + gap / 2 + 0.08, yy(z + d) - 0.16, z + d)], [0.032, 0.032], 6))
+    # galleries at her quarters: a turret of windows each side, under a little dome
+    if kind != "sloop":
+        zc, tall_, t0 = float(k.main(0)) + k.quarter * 0.36, k.quarter * (0.78 if kind == "brig" else 0.92), 0.062
+        out_, along_ = 0.115 * B + 0.16, 0.060 * L ** 0.8
+        prof = [(-1.25, 0.04), (-0.95, 0.34), (-0.62, 0.80), (-0.52, 1.02), (-0.44, 0.94), (0.42, 0.94), (0.50, 1.06), (0.60, 0.98), (0.78, 0.72), (0.96, 0.36), (1.06, 0.05)]
+        for s in (-1, 1):
+            ph = np.linspace(0, math.pi, 7 if low else 15)
+            g = []
+            for h, w_ in prof:
+                z = zc + h * tall_
+                x0 = float(k.at(t0, z)) - 0.03
+                g.append([(s * (x0 + out_ * w_ * math.sin(q) ** 0.8), k.y(t0) + float(k.rake(t0, z)) - along_ * w_ * math.cos(q), z) for q in ph])
+            g = np.array(g)
+            put("trim", sheet(g, s < 0))
+            for i in (3, 6):
+                put("gilt", tube(g[i] + A((s * 0.02, 0, 0)), [0.040] * len(ph), 6))
+            put("gilt", tube([g[-1][len(ph) // 2], g[-1][len(ph) // 2] + (0, 0, 0.10), g[-1][len(ph) // 2] + (0, 0, 0.26)], [0.05, 0.065, 0.008], 8))
+            put("gilt", tube([g[0][len(ph) // 2] + (0, 0, 0.06), g[0][len(ph) // 2] - (0, 0, 0.10), g[0][len(ph) // 2] - (0, 0, 0.22)], [0.09, 0.075, 0.01], 8))
+            for q in (0.22 * math.pi, 0.5 * math.pi, 0.78 * math.pi):
+                x0 = float(k.at(t0, zc)) - 0.03
+                c = A((s * (x0 + out_ * 0.95 * math.sin(q) ** 0.8), k.y(t0) + float(k.rake(t0, zc)) - along_ * 0.95 * math.cos(q), zc))
+                nn = A((s * math.sin(q) / out_, -math.cos(q) / along_)); nn /= np.linalg.norm(nn)
+                turn = about("z", math.atan2(nn[1], nn[0]) + math.pi / 2)
+                ww = along_ * (0.62 if abs(q - math.pi / 2) < 0.1 else 0.42)
+                hh = tall_ * 0.70
+                put("trim", prism(arched(ww + 0.13, hh + 0.12, ww * 0.4 + 0.05), 0.07, c, turn))
+                put("pane", prism(arched(ww, hh, ww * 0.4), 0.05, c + (nn[0] * 0.03, nn[1] * 0.03, 0), turn))
+                if FINE:
+                    f_ = c + (nn[0] * 0.058, nn[1] * 0.058, 0)
+                    put("trim", box(f_, (0.022, 0.02, hh * 0.94), turn), box(f_ + (0, 0, 0.1), (ww, 0.02, 0.020), turn), box(f_ - (0, 0, 0.14), (ww, 0.02, 0.020), turn))
+    zt = float(k.wall(0)) + (crown if kind != "galleon" else OPEN) - 0.04
+    for x in ([0] if kind != "galleon" else [-B * 0.50, 0, B * 0.50]):
+        c, big = A((x, k.y(0) + float(k.rake(0, zt)) - 0.12, zt + (crown - OPEN if kind == "galleon" and x == 0 else 0))), 1.0 + (0.35 if kind == "galleon" and x == 0 else 0)
         put("iron", tube([c, c + (0, -0.10, 0.35), c + (0, -0.12, 0.62 * big)], [0.045, 0.04, 0.05], 6))
         c = c + (0, -0.12, 0.62 * big)
         put("lamp", tube([c, c + (0, 0, 0.04), c + (0, 0, 0.42 * big), c + (0, 0, 0.44 * big)], [0.05, 0.13 * big, 0.17 * big, 0.10], 8))
+        if FINE:
+            for a in np.arange(8) * math.pi / 4:
+                d = A((math.cos(a), math.sin(a), 0))
+                put("gilt", tube([c + d * 0.135 * big + (0, 0, 0.03), c + d * 0.178 * big + (0, 0, 0.43 * big)], [0.012, 0.012], 4))
         put("gilt", tube([c + (0, 0, z * big) for z in (0.42, 0.45, 0.58, 0.66, 0.74)], [0.19 * big, 0.21 * big, 0.10 * big, 0.04, 0.01], 8), tube([c - (0, 0, 0.05), c + (0, 0, 0.03)], [0.06, 0.15 * big], 8))
 
     # ---- on deck: the wheel, hatch, capstan, barrels, anchors
@@ -341,32 +585,80 @@ def build(kind, low):
     for s in (-1, 1):
         t = 0.90
         p = k.point(t, float(k.main(t)) - 0.25, 0.16, s)
+        hang = k.point(0.885, float(k.wall(0.885)) + 0.02, -0.45, s) + (s * 1.28, 0, 0.12)
+        p = A((hang[0], hang[1], hang[2] - 1.75))
+        put("rope", *[tube([hang + (0, dy, 0), p + (0, dy * 0.5, 0.88)], [0.020, 0.020], 5) for dy in (-0.05, 0.05)])
+        put("iron", tube([p + (0, 0.10 * math.cos(q), 0.82 + 0.10 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 11)], [0.022] * 11, 5, ends=False))
+        put("iron", *[worn(p + (0, 0.62 * math.sin(e * 1.22), -0.05 - 0.72 * math.cos(1.22) + 0.03), (0.20, 0.05, 0.24), about("x", e * 0.6)) for e in (-1, 1)])
         put("iron", tube([p + (0, 0, 0.75), p - (0, 0, 0.75)], [0.05, 0.06], 8), tube([p + (0, -0.42, 0.62), p + (0, 0.42, 0.62)], [0.05, 0.05], 6))
         put("iron", tube([p + (0, 0.62 * math.sin(a), -0.05 - 0.72 * math.cos(a)) for a in np.linspace(-1.25, 1.25, 9)], [0.02, 0.05, 0.06, 0.07, 0.075, 0.07, 0.06, 0.05, 0.02], 7))
 
+    if FINE:
+        for t, x, s in ((k.tq + 0.02, 0.95, 1), (k.tq + 0.03, 0.90, -1), (min(k.tf, 0.86) - 0.03, 0.75, 1)):
+            c = A((s * float(k.at(t, float(k.main(t)))) * x * 0.55, k.y(t), float(k.main(t)) + 0.05))
+            put("rope", coil(c, 0.20, 5))
+        for s in (-1, 1):       # fire buckets on the rail over the main deck
+            for i in range(2):
+                c = A((s * (0.22 + 0.30 * i), k.y(k.tq) + 0.12, float(k.main(k.tq)) + k.quarter + 0.52))
+                put("panel", tube([c, c + (0, 0, 0.01), c + (0, 0, 0.25)], [0.02, 0.085, 0.115], 10, ends=False)); put("iron", tube([c + (0, 0, 0.20), c + (0, 0, 0.225)], [0.117, 0.119], 10, ends=False))
+        # the ship's bell, on its little gallows
+        c = A((0, k.y(min(k.tf, 0.86)) - (0.12 if k.fore else 0), float(k.floor(min(k.tf, 0.86) + 0.01)) + 0.95))
+        put("trim", *[worn(c + (s * 0.30, 0, -0.22), (0.09, 0.09, 1.35 if k.fore else 1.5)) for s in (-1, 1)], worn(c + (0, 0, 0.42), (0.80, 0.13, 0.09)))
+        put("gilt", tube([c + (0, 0, z) for z in (0.34, 0.30, 0.24, 0.10, 0.02, 0.0)], [0.02, 0.07, 0.095, 0.115, 0.155, 0.12], 14))
+
     # ---- masts, yards, sails and rigging
     def sail(top, bot, w1, w2, y, belly, name):
-        nu, nv = (9, 7) if low else (25, 19)
+        nu, nv = (9, 7) if low else (41, 29)
         u, v = np.meshgrid(np.linspace(-1, 1, nu), np.linspace(0, 1, nv), indexing="ij")
         z = top + (bot - top) * v + 0.09 * (top - bot) * (1 - u * u) * v ** 3
-        g = np.stack([u * (w1 + (w2 - w1) * v), y + belly * (1 - np.abs(u) ** 2.4) * np.sin(math.pi * (0.10 + 0.74 * v)) + 0.10 * belly * np.sin(u * 9) * v * (1 - u * u), z], 2)
+        g = np.stack([u * (w1 + (w2 - w1) * v), y + belly * (1 - np.abs(u) ** 2.4) * np.sin(math.pi * (0.10 + 0.74 * v)) + 0.045 * belly * np.sin(u * 14 + 2 * v) * (0.25 + v) * (1 - u * u) + 0.10 * belly * np.sin(np.abs(u) * 11 + v * 9) * np.abs(u) ** 3 * v ** 2 * (1 - np.abs(u) * 0.8), z], 2)
         cloth.append((name, g, np.stack([(u + 1) / 2, 1 - v], 2)))
+        hem(g)
+        if FINE:
+            for j in (6, 11):                                          # reef points, hanging fore and aft
+                for i in range(2, nu - 2, 3):
+                    q = g[i, j]
+                    for f_ in (-1, 1):
+                        put("rope", tube([q + (0, f_ * 0.02, 0), q + (0.01, f_ * 0.05, -0.16), q + (0.02, f_ * 0.045, -0.34)], [0.011, 0.010, 0.012], 4))
+            for i in (nu // 4, nu // 2, 3 * nu // 4):                    # and the lines that haul it up
+                put("rope", tube(g[i, ::4] + (0, 0.03, 0), [0.009] * len(g[i, ::4]), 4))
+    def hem(g):
+        """The rope sewn round a sail's edge."""
+        if FINE:
+            step = 3
+            edge = np.concatenate([g[::step, 0], g[-1, ::step], g[::-step, -1], g[0, ::-step]])
+            put("rope", tube(edge[np.r_[True, np.linalg.norm(np.diff(edge, axis=0), axis=1) > 1e-3]], [0.021] * int(1 + (np.linalg.norm(np.diff(edge, axis=0), axis=1) > 1e-3).sum()), 5))
     def tri(a, b, c, belly, name, d=None):
         """A fore-and-aft sail: corners a (head), b (tack), c (clew), and d where it has four."""
-        nu, nv = (7, 7) if low else (19, 19)
+        nu, nv = (7, 7) if low else (31, 28)
         u, v = np.meshgrid(np.linspace(0, 1, nu), np.linspace(0, 1, nv), indexing="ij")
         a, b, c = A(a, float), A(b, float), A(c, float)
         d = a if d is None else A(d, float)
         g = (a[None, None] * (1 - u[..., None]) + d[None, None] * u[..., None]) * (1 - v[..., None]) + (b[None, None] * (1 - u[..., None]) + c[None, None] * u[..., None]) * v[..., None]
-        g[..., 0] += belly * np.sin(math.pi * u) * np.sin(math.pi * (0.08 + 0.80 * v))
+        g[..., 0] += belly * np.sin(math.pi * u) * np.sin(math.pi * (0.08 + 0.80 * v)) + 0.05 * belly * np.sin(v * 16 + u * 5) * u * (1 - u) * 4 * v
         cloth.append((name, g, np.stack([u, 1 - v], 2)))
+        hem(g)
     cloth, tops = [], []
     big = max(range(len(k.masts)), key=lambda i: k.masts[i][1])
     for i, (t, tall, square) in enumerate(k.masts):
         y, z0, r = k.y(t), float(k.floor(t)), 0.011 * tall + 0.02
-        put("mast", tube([(0, y, z0 - 0.4), (0, y, z0 + tall * 0.42), (0, y - 0.02 * tall, z0 + tall * 0.80), (0, y - 0.03 * tall, z0 + tall)], [r, r * 0.86, r * 0.55, r * 0.26], 9 if low else 16))
+        bend = lambda h: y - 0.03 * tall * (h / tall) ** 1.6
+        for lo_, hi_, ra, rb, fwd in ((-0.4 / tall, 0.52, r, r * 0.82, 0), (0.43, 0.80, r * 0.66, r * 0.50, r * 1.35), (0.74, 1.0, r * 0.42, r * 0.22, r * 1.05)):
+            hs = np.linspace(lo_, hi_, 5) * tall
+            put("mast", tube([(0, bend(max(h, 0)) + fwd * max(0, 1 - (h / tall - lo_) / 0.5), z0 + h) for h in hs], np.linspace(ra, rb, 5), 9 if low else 16))
+        for h, w_ in ((0.52, r * 2.3), (0.80, r * 1.5)):
+            put("mast", worn((0, bend(h * tall) + r * 0.5, z0 + h * tall), (w_ * 1.1, w_ * 1.9, r * 0.8)))
+        if FINE:
+            for h in (0.455, 0.50, 0.755, 0.785):
+                put("rope", tube([(0, bend(h * tall) + r * 0.55, z0 + h * tall - r * 0.5), (0, bend(h * tall) + r * 0.55, z0 + h * tall + r * 0.5)], [r * 1.75 * (1 if h < 0.6 else 0.62)] * 2, 12, 1.0))
+            # belaying pins round the foot, and rope coiled on them
+            for a in np.arange(8) * math.pi / 4 + 0.2:
+                d = A((math.cos(a), math.sin(a), 0)) * (r + 0.24)
+                put("trim", tube([A((0, y, z0 + 0.72)) + d, A((0, y, z0 + 1.12)) + d], [0.018, 0.026], 6))
+                put("rope", *[tube([A((0, y, z0 + 0.50)) + d * 1.08 + (0.07 * math.cos(q), 0, 0.17 * math.sin(q)) for q in np.linspace(0, 2 * math.pi, 9)], [0.022] * 9, 4, ends=False)])
+            put("trim", tube([(0, y, z0 + 0.86), (0, y, z0 + 0.95)], [r + 0.32, r + 0.32], 8))
         put("iron", *[tube([(0, y, z0 + h - 0.05), (0, y, z0 + h + 0.05)], [r * 1.04 + 0.01] * 2, 10, ends=False) for h in np.arange(1.0, tall * 0.4, 1.3)])
-        walk.append(box((0, y, z0 + 1.5), (r * 2, r * 2, 3.4)))
+        walk.append(box((0, y, z0 + 1.5), (r * 2 + 0.3, r * 2 + 0.3, 3.4)))
         lean = lambda h: y - 0.03 * tall * (h / tall) ** 1.6
         h1, h2, h3 = (tall * 0.44, tall * 0.72, tall * 0.92)
         # the top: a round platform to look out from
@@ -382,6 +674,16 @@ def build(kind, low):
         def yard(h, half):
             yy = lean(h) + r + 0.10
             put("mast", tube([(-half, yy, z0 + h), (-half * 0.5, yy, z0 + h), (0, yy, z0 + h), (half * 0.5, yy, z0 + h), (half, yy, z0 + h)], [0.05, 0.075 + 0.002 * L, 0.09 + 0.003 * L, 0.075 + 0.002 * L, 0.05], 6 if low else 10))
+            ends_ = [A((q * half, yy, z0 + h)) for q in (-1, 1)]
+            if FINE:
+                put("iron", tube([(-0.07, yy, z0 + h), (0.07, yy, z0 + h)], [0.11 + 0.003 * L] * 2, 10), *[tube([(q * half * 0.62 - 0.03, yy, z0 + h), (q * half * 0.62 + 0.03, yy, z0 + h)], [0.082 + 0.002 * L] * 2, 9) for q in (-1, 1)])
+                for e, q in zip(ends_, (-1, 1)):
+                    # what the hands stand on, what holds the yard up, and what swings it
+                    put("rope", slack(e - (q * 0.2, 0.05, 0.04), (q * 0.35, yy - 0.12, z0 + h - 0.05), 0.55, 0.013))
+                    put("rope", tube([e, (0, lean(min(h + 0.13 * tall, tall)), z0 + min(h + 0.13 * tall, tall))], [0.012, 0.012], 4))
+                    put("trim", bead(e - (q * 0.12, 0.10, 0.10), (0.045, 0.06, 0.08)))
+                    away = A((q * float(k.at(max(t - 0.26, 0.01), 3.0)) * 0.92, k.y(max(t - 0.26, 0.012)), float(k.wall(max(t - 0.26, 0.012), False)) + 0.1))
+                    put("rope", slack(e - (q * 0.12, 0.10, 0.12), away, 0.35, 0.012))
             return yy + 0.12
         if kind == "sloop":
             # one big sail on a gaff, a square topsail over it
@@ -412,15 +714,23 @@ def build(kind, low):
         n = 3 if low else (4 if kind == "sloop" else 6)
         for s in (-1, 1):
             hi = A((s * r, lean(h1), z0 + h1 + 0.1))
-            feet = [k.point(t + (j - n * 0.30) * 0.62 / L - 0.012, float(k.rim(t - 0.02, False)) - 0.10, 0.16, s) for j in np.linspace(0, n, n)]
+            feet = [k.point(t + (j - n * 0.30) * 0.62 / L - 0.012, float(k.wall(t - 0.02, False)) - 0.10, 0.20, s) for j in np.linspace(0, n, n)]
             put("trim", tube([feet[0] - (0, 0.2, 0.05), feet[-1] + (0, 0.2, 0.05)], [0.13, 0.13], 6, 0.4, (0, 0, 1)))
             for f in feet:
                 put("rope", tube([f, hi], [0.026, 0.020], 4 if low else 5))
-                put("trim", tube([f + (hi - f) * 0.02, f + (hi - f) * 0.045], [0.065, 0.065], 7))
+                d = (hi - f) / np.linalg.norm(hi - f)
+                if low:
+                    put("trim", tube([f + d * 0.2, f + d * 0.5], [0.065, 0.065], 6))
+                else:
+                    for q in (0.12, 0.62):
+                        put("trim", tube([f + d * q - (0.035 * s, 0, 0), f + d * q - (0.02 * s, 0, 0), f + d * q + (0.02 * s, 0, 0), f + d * q + (0.035 * s, 0, 0)], [0.055, 0.082, 0.082, 0.055], 10))
+                    for dy in (-0.045, 0, 0.045):
+                        put("rope", tube([f + d * 0.14 + (0, dy, 0), f + d * 0.60 + (0, dy, 0)], [0.011, 0.011], 4))
+                    put("iron", tube([f + d * 0.05, k.point((f[1] / L) + 0.5, f[2] - 0.75, 0.02, s)], [0.020, 0.020], 5))
             if not low:
                 for q in np.arange(0.06, 0.93, 0.42 / h1):
                     put("rope", tube([feet[0] + (hi - feet[0]) * q, feet[-1] + (hi - feet[-1]) * q], [0.011, 0.011], 4))
-            put("rope", tube([A((s * pr * 0.9, lean(h1), z0 + h1 + 0.25)), A((0, lean(h3), z0 + h3))], [0.02, 0.016], 4), tube([k.point(max(t - 0.075, 0.01), float(k.rim(max(t - 0.075, 0.01), False)), 0.05, s), A((0, lean(h2), z0 + h2 + 0.3))], [0.02, 0.016], 4))
+            put("rope", tube([A((s * pr * 0.9, lean(h1), z0 + h1 + 0.25)), A((0, lean(h3), z0 + h3))], [0.02, 0.016], 4), tube([k.point(max(t - 0.075, 0.01), float(k.wall(max(t - 0.075, 0.01), False)), 0.05, s), A((0, lean(h2), z0 + h2 + 0.3))], [0.02, 0.016], 4))
     # the bowsprit, jibs, and stays between the masts
     b0, b1 = A((0, k.y(0.93), float(k.floor(0.93)) + 0.35)), A((0, k.y(1.0) + 0.235 * L, float(k.floor(0.95)) + 0.115 * L + 0.4))
     put("mast", tube([b0, (b0 + b1) / 2, b1], [0.012 * L + 0.02, 0.010 * L + 0.02, 0.05], seg + 2))
@@ -434,7 +744,7 @@ def build(kind, low):
     put("rope", tube([b1, head + (0, 0, -0.35)], [0.022, 0.022], 4))
     for a, b in zip(range(len(tops)), range(1, len(tops))):
         put("rope", tube([tops[a] - (0, 0, 0.6), tops[b] - (0, 0, 0.09 * k.masts[b][1])], [0.018, 0.018], 4), tube([(0, k.y(k.masts[a][0]), float(k.floor(k.masts[a][0])) + 0.8), (0, k.y(k.masts[b][0]), float(k.floor(k.masts[b][0])) + k.masts[b][1] * 0.45)], [0.028, 0.028], 4))
-    put("rope", tube([tops[-1] - (0, 0, 0.5), k.point(0, float(k.rim(0)), 0, 1) * (0, 1, 1)], [0.018, 0.018], 4))
+    put("rope", tube([tops[-1] - (0, 0, 0.5), k.point(0, float(k.wall(0)) + crown, 0, 1) * (0, 1, 1)], [0.018, 0.018], 4))
     # the flag, at the top of the tallest
     f = tops[big]
     put("gilt", tube([f - (0, 0, 0.05), f + (0, 0, 0.06), f + (0, 0, 0.18), f + (0, 0, 0.24)], [0.05, 0.12, 0.10, 0.01], 8))
@@ -442,14 +752,24 @@ def build(kind, low):
     u, v = np.meshgrid(np.linspace(0, 1, 9 if low else 25), np.linspace(0, 1, 5 if low else 13), indexing="ij")
     cloth.append(("flag", np.stack([0.16 * np.sin(u * 7.5 - v * 1.2) * u ** 0.6 * fw * 0.45, f[1] + 0.05 + u * fw * 0.95, f[2] - 0.12 - v * fh - 0.10 * u * fw * u], 2), np.stack([u, 1 - v], 2)))
 
+    for i, f in enumerate(tops):
+        if i != big:
+            put("gilt", bead(f + (0, 0, 0.08), (0.07, 0.07, 0.09)))
+            u, v = np.meshgrid(np.linspace(0, 1, 9 if low else 29), np.linspace(0, 1, 3), indexing="ij")
+            fl = 0.10 * L
+            cloth.append(("sail", np.stack([0.10 * fl * np.sin(u * 9 + i) * u, f[1] + 0.05 + u * fl, f[2] - 0.05 - (0.16 + (v - 0.5) * 0.30 * (1 - u)) - 0.05 * fl * u * u], 2), np.stack([0.2 + 0.05 * u, 0.4 + v * 0.05], 2)))
+
     # ---- into Blender
     obs = []
-    dark = lambda q: np.ones((q.shape[1], 3)) * (1 - 0.62 * smooth(0.22, 0.05, q[2]) * (np.abs(q[1]) < L))[:, None]
-    for group, mats, size in (("hull", ("hull", "stripe", "trim"), 2048), ("inside", ("deck", "panel"), 2048)):
-        made = [solid(m, *pile(parts[m]), 0, m, dark if m in ("hull", "trim") and group == "hull" else None, shade=False) for m in mats]
+    def dark(q):
+        """Wet and weedy at the waterline, dark below it."""
+        under, weed = smooth(0.24, 0.05, q[2])[:, None], (smooth(0.62, 0.20, q[2] + 0.10 * noise(q, 0.25, 5)))[:, None]
+        return (1 - 0.30 * weed) * (1 - 0.48 * under) * (1 - weed * A((0.30, 0.02, 0.22)))
+    for group, mats, size in (("hull", ("hull", "stripe", "trim"), 2048), ("inside", ("deck", "panel", "mast"), 2048)):
+        made = [solid(m, *pile(parts[m]), 0, m, dark if m in ("hull", "trim") and group == "hull" else None, shade=m == "mast") for m in mats]
         o = merge(group, made)
-        obs.append((o, size // (4 if low else 1)))
-    plain = [solid(m, *pile(parts[m]), 0, m, shade=m in ("mast", "rope", "iron", "gilt", "lamp")) for m in ("mast", "rope", "iron", "gilt", "pane", "lamp") if m in parts]
+        obs.append((o, 512 if low else {"sloop": 2048, "brig": 3072, "galleon": 4096}[kind]))
+    plain = [solid(m, *pile(parts[m]), 0, m, shade=m in ("mast", "rope", "iron", "gilt", "lamp")) for m in ("rope", "iron", "gilt", "pane", "lamp") if m in parts]
     fittings = merge("fittings", plain)
     names = {}
     for name, g, uv in cloth:
@@ -481,7 +801,8 @@ def paint_planks(ob, size):
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.0015, scale_to_bounds=False)
     bpy.ops.object.mode_set(mode="OBJECT")
-    pics = {q: bpy.data.images.new(f"{ob.name}_{q}", size, size, alpha=False, is_data=(q == "normal")) for q in ("colour", "normal")}
+    sizes = {"colour": size, "normal": size if size < 2048 else size * 2 // 3 // 4 * 4}
+    pics = {q: bpy.data.images.new(f"{ob.name}_{q}", sizes[q], sizes[q], alpha=False, is_data=(q == "normal")) for q in ("colour", "normal")}
     real = [s.material for s in ob.material_slots]
     for kind in ("colour", "normal"):
         for slot, m in zip(ob.material_slots, real):
@@ -509,9 +830,11 @@ def paint_planks(ob, size):
             butt = math_("ABSOLUTE", math_("SUBTRACT", math_("FRACT", along), 0.5))
             gap = math_("MULTIPLY", math_("SMOOTHSTEP" if False else "LESS_THAN", seam, 0.462), math_("LESS_THAN", butt, 0.4965))
             grain = N.new("ShaderNodeTexNoise"); grain.inputs["Scale"].default_value = 9; grain.inputs["Detail"].default_value = 6
-            mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (2.2, 0.16, 2.2); K.new(co.outputs["Object"], mp.inputs[0]); K.new(mp.outputs[0], grain.inputs["Vector"])
+            mp = N.new("ShaderNodeMapping"); mp.inputs["Scale"].default_value = (2.2, 2.2, 0.16) if m.name.startswith("mast") else (2.2, 0.16, 2.2); K.new(co.outputs["Object"], mp.inputs[0]); K.new(mp.outputs[0], grain.inputs["Vector"])
             wear = N.new("ShaderNodeTexNoise"); wear.inputs["Scale"].default_value = 0.8; wear.inputs["Detail"].default_value = 4; K.new(co.outputs["Object"], wear.inputs["Vector"])
-            trim = m.name.startswith("trim")
+            nail = math_("ADD", math_("POWER", math_("MULTIPLY", math_("SUBTRACT", butt, 0.486), 4.2), 2), math_("POWER", math_("MULTIPLY", math_("SUBTRACT", seam, 0.25), wide), 2))
+            nail = math_("LESS_THAN", nail, 0.011 ** 2)
+            trim = m.name.startswith(("trim", "mast"))
             if kind == "colour":
                 ao = N.new("ShaderNodeAmbientOcclusion"); ao.inputs["Distance"].default_value = 0.9; ao.samples = 10
                 paint = N.new("ShaderNodeVertexColor"); paint.layer_name = "paint"
@@ -521,18 +844,29 @@ def paint_planks(ob, size):
                 if not trim:
                     v = math_("MULTIPLY", v, math_("MULTIPLY_ADD", cell.outputs["Value"], 0.26, 0.85))
                     v = math_("MULTIPLY", v, math_("MULTIPLY_ADD", gap, 0.62, 0.38))
+                    v = math_("MULTIPLY", v, math_("MULTIPLY_ADD", nail, -0.45, 1.0))
+                if m.name.startswith(("hull", "stripe")):
+                    # rain and rust run down her
+                    run = N.new("ShaderNodeTexNoise"); run.inputs["Scale"].default_value = 3; run.inputs["Detail"].default_value = 5
+                    mr = N.new("ShaderNodeMapping"); mr.inputs["Scale"].default_value = (1.6, 1.6, 0.14); K.new(co.outputs["Object"], mr.inputs[0]); K.new(mr.outputs[0], run.inputs["Vector"])
+                    v = math_("MULTIPLY", v, math_("MINIMUM", math_("MULTIPLY_ADD", run.outputs[0], 1.1, 0.50), 1.06))
+                if FINE:
+                    # edges rubbed pale
+                    rub = N.new("ShaderNodeAmbientOcclusion"); rub.inside = True; rub.only_local = True; rub.inputs["Distance"].default_value = 0.035; rub.samples = 6
+                    v = math_("MULTIPLY", v, math_("MULTIPLY_ADD", math_("SUBTRACT", 1.0, rub.outputs["AO"]), 0.42, 1.0))
                 sc = N.new("ShaderNodeVectorMath"); sc.operation = "SCALE"; K.new(paint.outputs["Color"], sc.inputs[0]); K.new(math_("MULTIPLY", v, 0.86), sc.inputs["Scale"])
                 em = N.new("ShaderNodeEmission"); K.new(sc.outputs[0], em.inputs["Color"])
                 K.new(em.outputs[0], next(o for o in N if o.type == "OUTPUT_MATERIAL").inputs["Surface"])
             else:
                 bu = N.new("ShaderNodeBump"); bu.inputs["Strength"].default_value = 0.55; bu.inputs["Distance"].default_value = 0.012
-                K.new(math_("ADD", grain.outputs[0] if trim else math_("MULTIPLY", gap, 1.0), math_("MULTIPLY", grain.outputs[0], 0.35)), bu.inputs["Height"])
+                K.new(math_("ADD", grain.outputs[0] if trim else math_("MINIMUM", math_("MULTIPLY", math_("SUBTRACT", 0.5, seam), 13.0), 1.0), math_("MULTIPLY", grain.outputs[0], 0.35)), bu.inputs["Height"])
                 K.new(bu.outputs[0], N["Principled BSDF"].inputs["Normal"])
         bpy.context.scene.cycles.samples = 8 if kind == "colour" else 1
         bpy.ops.object.bake(type="EMIT" if kind == "colour" else "NORMAL", margin=4)
         for slot, m in zip(ob.material_slots, real):
             old = slot.material; slot.material = m; bpy.data.materials.remove(old)
-        px = np.empty(size * size * 4, np.float32); pics[kind].pixels.foreach_get(px); px = px.reshape(size, size, 4)
+        n_ = sizes[kind]
+        px = np.empty(n_ * n_ * 4, np.float32); pics[kind].pixels.foreach_get(px); px = px.reshape(n_, n_, 4)
         near = ndimage.distance_transform_edt(px[..., :3].max(2) < 0.004, return_distances=False, return_indices=True)
         pics[kind].pixels.foreach_set(px[near[0], near[1]].ravel()); pics[kind].update(); pics[kind].pack()
     for slot, m in zip(ob.material_slots, real):
@@ -572,7 +906,7 @@ def ship(kind, low):
     for o in rest:
         o.hide_render = True
     for o, size in obs:
-        paint_planks(o, size)
+        paint_planks(o, 1024 if "--quick" in sys.argv and not low else size)
     for o in rest:
         o.hide_render = False
     print(kind, "low" if low else "full", {o.name: len(o.data.polygons) for o in bpy.data.objects}, flush=True)
@@ -681,5 +1015,5 @@ if __name__ == "__main__":
             k, _, _, walk, _, beak = build(w, True)
             solid_file(w, k, walk, beak)
             continue
-        for low in (False, True):
+        for low in (False,) if "--quick" in sys.argv else (False, True):
             figures(low) if w == "figures" else ship(w, low)

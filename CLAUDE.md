@@ -90,3 +90,6 @@ The archived source packages and art (some still pending GitHub upload) are prio
   hull at every isle from the pier to the wheel. Next: sailing her.
 - **Quests** are in `story.rs`, what's said in `data/talk.txt`, things to find in `THINGS`. A new isle needs a letter from Captain Marrow
   (`BOTTLES`). `save.rs` keeps the game; a change to flags or quest names must still read old saves.
+- **Ships and boats are all from Blender** (the owner, Dec 29, 2026): `blender/ship.py` (the captain's hulls, also used for traders and the
+  Government's fleet), `blender/boats.py` (smacks and dories). `craft.rs` paints the ones that aren't the captain's. The galleon bakes for
+  about ten minutes; `--quick` is for looking. The wrecks are still the engine's.

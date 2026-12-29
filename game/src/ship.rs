@@ -299,7 +299,7 @@ impl Ship {
             "trim" => Material { color: ink(PAINT[d.0[1]].map(|v| (v as f32 * 0.72 + 14.0) as u8), 1.35), roughness: 0.55, ..base },
             "deck" => Material { color: ink([172, 138, 100], 1.45), roughness: 0.8, ..base },
             "panel" => Material { color: ink([128, 84, 56], 1.7), roughness: 0.65, ..base },
-            "mast" => Material { color: ink([150, 108, 72], 1.0), roughness: 0.65, ..base },
+            "mast" => Material { color: ink([150, 108, 72], 1.6), roughness: 0.65, ..base },
             "pane" => Material { color: [0.55, 0.36, 0.16, 1.0], emissive: [0.55, 0.32, 0.12], roughness: 0.15, ..base },
             "lamp" => Material { color: [0.9, 0.62, 0.3, 1.0], emissive: [2.2, 1.35, 0.55], ..base },
             "sail_main" => Material { color: [1.0; 4], texture: Some(main), roughness: 0.95, ..base },
