@@ -74,7 +74,7 @@ pub struct Wardrobe {
     up: Uploaded,
 }
 
-fn data(name: &str) -> std::path::PathBuf {
+pub fn data(name: &str) -> std::path::PathBuf {
     let beside = std::env::current_exe().ok().and_then(|e| e.parent().map(|p| p.join("data").join(name)));
     beside.filter(|p| p.exists()).unwrap_or_else(|| std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data").join(name))
 }

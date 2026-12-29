@@ -117,3 +117,104 @@ Edda: Swim out past the pier and mind your strength. When it goes, it goes all a
 == marine
 Marine: Lieutenant's by the gate. I'm by the wall. That's the whole of it.
 -> end
+
+// ---- The other isles ----
+
+== nan
+Nan Pell: Fifty-one years I've kept this light. Do you know how many ships have thanked me? Two. One of them was lost.
+* What can you see from up here? -> nan_see
+* Good evening, Nan. -> end
+
+== nan_see
+Nan Pell: Everything but tomorrow. East on a clear day, that's the Great Wall. It isn't cloud. People always say it's cloud.
+-> end
+
+== joss
+Joss: Nets are drying, boat's leaking, and my brother's gone to look at a volcano. For fun, he said.
+-> end
+
+== brannoch
+Brannoch: The mountain gives me heat for nothing. I give it respect, and I sleep in my boots.
+* Is it safe to climb? -> brannoch_climb
+* Mind yourself. -> end
+
+== brannoch_climb
+Brannoch: Up the zigzag, stop at the rim, don't lean. That's three rules. The last fellow remembered two.
+-> end
+
+== ila
+Ila: We light them every dusk. A lantern for each boat that's out. We don't put one out till it's home.
+* Some of these have been lit a while. -> ila_long
+* They're beautiful. -> end
+
+== ila_long
+Ila: Yes.
+-> end
+
+== quill
+Quill: Mind the columns! Seven hundred years they've waited to fall on somebody. This is the Drowned King's temple.
+* Why drowned? -> quill_why
+* I'll leave you to it. -> end
+
+== quill_why
+Quill: That's the puzzle. We're a hundred and seventy feet up. Either he was carried here, or the sea came to him.
+-> end
+
+== oake
+Mistress Oake: Welcome to Mossport. Everything here grows. Leave your hat on that post overnight and see.
+-> end
+
+== quay
+Marine: Concord Quay. Ships of the World Government only, and whatever you are. The Climb's behind me. Hold the rail.
+-> end
+
+== gate
+Marine: High Concord. Hands where I can see them, eyes where I can't. The square's open to all till the evening bell.
+-> end
+
+== reyes
+Commodore Reyes: Six hundred metres of rock, and four seas that would each like the other three gone. That's why we're up here.
+* Can anybody cross the Wall? -> reyes_cross
+* It's quite a view. -> end
+
+== reyes_cross
+Commodore Reyes: With our leave, by our road. Without it, there are four waterfalls, and I'd not wish them on a pirate.
+-> end
+
+== harbourmaster
+Harbourmaster: Port Halcyon. If it floats, it's been here. If it's been here, it owes me a docking fee.
+* What's worth seeing? -> harbour_see
+* I'm just passing through. -> end
+
+== harbour_see
+Harbourmaster: Clock Square for buying, the Exchange up the hill for losing what's left. And the Great Light. You can't miss it. Ships don't.
+-> end
+
+== pim
+Pim: Rope, lamps, hard biscuit, soft lies! Everything on the island comes past this clock sooner or later.
+-> end
+
+== barley
+Old Barley: Half the bread in the East Sea started in this dirt. The other half is worse bread.
+-> end
+
+== dot
+Dot Miller: Three mills up there. The Three Sisters. When all three stop at once, we bring the washing in. Weather's coming.
+-> end
+
+== keel
+Mother Keel: Every house in Keelhaul used to be a ship. We don't sink them, love. The Teeth do that. We just keep the rain off.
+* That's a lot of wrecks. -> keel_wrecks
+* I'll mind the rocks. -> end
+
+== keel_wrecks
+Mother Keel: Forty-one that you can see at low tide. Rook up top counts the ones still coming.
+-> end
+
+== rook
+Rook: I light the fire to warn them off. Some nights they think it's a harbour. I don't sleep much.
+-> end
+
+== sedge
+Sedge: Walk soft. The mud's been here longer than us, and it likes boots.
+-> end

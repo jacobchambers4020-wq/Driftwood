@@ -1,0 +1,329 @@
+//! The islands of this part of the East Sea, and the Great Wall that divides the world: where each one is, its shape, its
+//! level building plots and its roads. Everything in an `Isle` is measured from its own middle (metres; +x east, +y north).
+
+use crate::land::{fbm, noise, smooth};
+use glam::{Vec2, Vec3};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Driftwood,
+    /// Low dunes and one knoll with a lighthouse.
+    Gullrest,
+    /// A live volcano, black sand.
+    Cinder,
+    /// A ring of sand round a lagoon.
+    Lantern,
+    /// Steep green hills under trees, an old temple.
+    Greenmantle,
+    /// The Great Wall, with the World Government's citadel on it and its harbour at the foot.
+    Concord,
+    /// The biggest port in the East Sea: a town on a harbour, a hill over it.
+    Halcyon,
+    /// Rolling farmland: windmills, fields, hedges.
+    Downs,
+    /// Black teeth of rock where ships end up, and the people who live in them.
+    Sawtooth,
+    /// A mangrove swamp: mud, creeks, a village on legs.
+    Tangle,
+}
+
+pub struct Isle {
+    pub name: &'static str,
+    pub kind: Kind,
+    /// Its middle in the world.
+    pub at: Vec2,
+    /// How far across its square of ground is, and how many points it has each way.
+    pub size: f32,
+    pub points: usize,
+    /// Level ground to build on: middle, radius, height.
+    pub plots: &'static [(Vec2, f32, f32)],
+    /// Lines of points (x, y, height).
+    pub roads: &'static [&'static [Vec3]],
+    /// Where its pier begins (somewhere inland of it), which way it runs, and how long it is.
+    pub pier: (Vec2, Vec2, f32),
+    /// Names on its map.
+    pub places: &'static [(&'static str, Vec2)],
+}
+
+const fn v2(x: f32, y: f32) -> Vec2 {
+    Vec2::new(x, y)
+}
+const fn v3(x: f32, y: f32, z: f32) -> Vec3 {
+    Vec3::new(x, y, z)
+}
+
+/// How high the Great Wall's top is where the citadel stands, and how far from its middle its edge is there.
+pub const TOP: f32 = 620.0;
+pub const LIP: f32 = 420.0;
+/// How far out from its edge its foot is.
+pub const FOOT: f32 = 140.0;
+/// How high the terrace under the citadel is, and where its stair comes down to the square (from its middle, x).
+pub const TERRACE: f32 = 40.0;
+pub const STAIR: (f32, f32) = (-98.0, -178.0);
+/// The height of the quay at its foot.
+pub const QUAY: f32 = 3.2;
+
+/// Where the citadel's middle is in the world.
+pub const CONCORD: Vec2 = v2(3300.0, 100.0);
+
+const SOUTH: Vec2 = v2(0.0, -1.0);
+
+pub static ISLES: [Isle; 10] = [
+    Isle {
+        name: "Driftwood Isle", kind: Kind::Driftwood, at: v2(0.0, 0.0), size: 440.0, points: 294,
+        plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
+        roads: &[
+            &[v3(0.0, -140.0, 1.7), v3(0.0, -122.0, 2.6), v3(0.0, -92.0, 2.8), v3(3.0, -58.0, 3.2)],
+            &[v3(3.0, -58.0, 3.2), v3(-30.0, -54.0, 5.0), v3(-62.0, -50.0, 7.4), v3(-84.0, -44.0, 8.0)],
+            &[v3(3.0, -58.0, 3.2), v3(14.0, -24.0, 6.0), v3(4.0, 10.0, 9.5), v3(-6.0, 38.0, 14.0), v3(0.0, 62.0, 17.0), v3(4.0, 92.0, 12.0)],
+        ],
+        pier: (v2(0.0, -110.0), SOUTH, 62.0),
+        places: &[("Harbour", v2(0.0, -150.0)), ("Village", v2(0.0, -92.0)), ("Marine Fort", v2(-84.0, -8.0)), ("Red Pass", v2(0.0, 62.0)), ("The Wreck", v2(128.0, -46.0))],
+    },
+    Isle {
+        name: "Gullrest", kind: Kind::Gullrest, at: v2(700.0, -640.0), size: 320.0, points: 161,
+        plots: &[(v2(0.0, -48.0), 27.0, 2.8), (v2(10.0, 54.0), 11.0, 17.0)],
+        roads: &[&[v3(0.0, -96.0, 1.7), v3(0.0, -78.0, 2.5), v3(0.0, -48.0, 2.8), v3(-6.0, -8.0, 4.6), v3(14.0, 22.0, 10.0), v3(10.0, 46.0, 17.0)]],
+        pier: (v2(0.0, -70.0), SOUTH, 40.0),
+        places: &[("Gullrest", v2(0.0, -48.0)), ("The Old Light", v2(10.0, 54.0))],
+    },
+    Isle {
+        name: "Cinder Isle", kind: Kind::Cinder, at: v2(260.0, 1480.0), size: 760.0, points: 254,
+        plots: &[(v2(0.0, -238.0), 25.0, 3.4)],
+        // (once round the mountain and a little more, to the kettle's rim)
+        roads: &[&[v3(0.0, -300.0, 1.7), v3(0.0, -272.0, 2.6), v3(0.0, -238.0, 3.4), v3(44.3, -200.7, 13.0), v3(98.8, -187.0, 19.1), v3(142.7, -136.7, 25.1), v3(171.7, -81.1, 31.1), v3(183.7, -23.3, 37.2), v3(178.4, 31.9, 43.2), v3(157.6, 79.7, 49.3), v3(124.6, 116.0, 55.3), v3(84.0, 138.0, 61.4), v3(41.1, 144.5, 67.5), v3(1.2, 136.2, 73.5), v3(-31.1, 115.8, 79.6), v3(-52.5, 87.2, 85.6), v3(-61.5, 55.1, 91.7), v3(-58.2, 24.2, 97.7), v3(-44.7, -1.3, 103.8), v3(-24.2, -18.4, 109.8), v3(-0.9, -25.6, 115.8), v3(21.4, -23.5, 121.9), v3(38.4, -12.0, 127.9), v3(49.9, 1.2, 134.0)]],
+        pier: (v2(0.0, -268.0), SOUTH, 44.0),
+        places: &[("Ashmouth", v2(0.0, -238.0)), ("The Kettle", v2(20.0, 30.0)), ("Glass Mine", v2(-74.0, -214.0))],
+    },
+    Isle {
+        name: "Lantern Ring", kind: Kind::Lantern, at: v2(-880.0, -520.0), size: 480.0, points: 161,
+        plots: &[(v2(0.0, -150.0), 16.0, 2.5)],
+        roads: &[&[v3(0.0, -182.0, 1.7), v3(0.0, -150.0, 2.5), v3(0.0, -128.0, 1.9)]],
+        pier: (v2(0.0, -160.0), SOUTH, 40.0),
+        places: &[("Lantern Walk", v2(0.0, -40.0)), ("The Lagoon", v2(40.0, 60.0)), ("Tide Gate", v2(118.0, -118.0))],
+    },
+    Isle {
+        name: "Greenmantle", kind: Kind::Greenmantle, at: v2(1180.0, 420.0), size: 700.0, points: 234,
+        plots: &[(v2(0.0, -205.0), 31.0, 3.0), (v2(-30.0, 104.0), 36.0, 54.0), (v2(124.0, 22.0), 9.0, 74.0)],
+        roads: &[
+            &[v3(0.0, -268.0, 1.7), v3(0.0, -240.0, 2.6), v3(0.0, -205.0, 3.0), v3(22.0, -152.0, 9.0), v3(62.0, -92.0, 24.0), v3(26.0, -22.0, 38.0), v3(-30.0, 40.0, 50.0), v3(-30.0, 104.0, 54.0)],
+            &[v3(26.0, -22.0, 38.0), v3(76.0, -14.0, 54.0), v3(124.0, 22.0, 74.0)],
+        ],
+        pier: (v2(0.0, -236.0), SOUTH, 42.0),
+        places: &[("Mossport", v2(0.0, -205.0)), ("The Drowned King's Temple", v2(-30.0, 104.0)), ("Sailor's Lookout", v2(124.0, 22.0))],
+    },
+    Isle {
+        name: "High Concord", kind: Kind::Concord, at: CONCORD, size: 1400.0, points: 281,
+        plots: &[],
+        roads: &[&[v3(-650.0, 0.0, 1.9), v3(-590.0, 0.0, QUAY), v3(-566.0, 0.0, QUAY)], &[v3(-412.0, 0.0, TOP), v3(-60.0, 0.0, TOP)]],
+        pier: (v2(-600.0, 0.0), v2(-1.0, 0.0), 78.0),
+        places: &[("Concord Quay", v2(-610.0, 40.0)), ("The Climb", v2(-490.0, -40.0)), ("The Great Square", v2(-255.0, 0.0)), ("High Concord", v2(130.0, 0.0))],
+    },
+    Isle {
+        name: "Port Halcyon", kind: Kind::Halcyon, at: v2(-760.0, 860.0), size: 680.0, points: 227,
+        plots: &[(v2(0.0, -150.0), 80.0, 3.6), (v2(0.0, 62.0), 50.0, 25.0), (v2(128.0, -196.0), 18.0, 3.6)],
+        roads: &[&[v3(0.0, -216.0, 3.4), v3(0.0, -200.0, 3.6), v3(0.0, -150.0, 3.6), v3(0.0, -76.0, 4.2), v3(-42.0, -46.0, 11.0), v3(-10.0, -8.0, 20.0), v3(0.0, 24.0, 25.0)], &[v3(76.0, -178.0, 3.6), v3(128.0, -196.0, 3.6)]],
+        pier: (v2(0.0, -205.0), SOUTH, 60.0),
+        places: &[("The Docks", v2(0.0, -262.0)), ("Clock Square", v2(0.0, -150.0)), ("The Exchange", v2(0.0, 62.0)), ("The Great Light", v2(128.0, -196.0))],
+    },
+    Isle {
+        name: "Millers' Down", kind: Kind::Downs, at: v2(1700.0, -940.0), size: 680.0, points: 227,
+        plots: &[(v2(0.0, -186.0), 29.0, 3.4), (v2(-104.0, 20.0), 9.0, 33.0), (v2(26.0, 96.0), 9.0, 41.0), (v2(132.0, 44.0), 9.0, 30.0), (v2(-60.0, -84.0), 14.0, 15.0)],
+        roads: &[&[v3(0.0, -262.0, 1.7), v3(0.0, -232.0, 2.8), v3(0.0, -186.0, 3.4), v3(6.0, -130.0, 8.0), v3(-6.0, -60.0, 17.0), v3(20.0, 10.0, 29.0), v3(24.0, 84.0, 41.0)], &[v3(-6.0, -60.0, 17.0), v3(-60.0, -84.0, 15.0)], &[v3(20.0, 10.0, 29.0), v3(-60.0, 14.0, 31.0), v3(-94.0, 18.0, 33.0)]],
+        pier: (v2(0.0, -230.0), SOUTH, 40.0),
+        places: &[("Down End", v2(0.0, -186.0)), ("Three Sisters", v2(20.0, 60.0)), ("Barley Farm", v2(-60.0, -84.0))],
+    },
+    Isle {
+        name: "Sawtooth", kind: Kind::Sawtooth, at: v2(-260.0, -1560.0), size: 560.0, points: 187,
+        plots: &[(v2(0.0, -96.0), 24.0, 3.2), (v2(-14.0, 30.0), 10.0, 36.0)],
+        roads: &[&[v3(0.0, -150.0, 1.7), v3(0.0, -128.0, 2.7), v3(0.0, -96.0, 3.2), v3(32.0, -64.0, 9.0), v3(46.0, -20.0, 20.0), v3(14.0, 6.0, 30.0), v3(-14.0, 30.0, 36.0)]],
+        pier: (v2(0.0, -124.0), SOUTH, 40.0),
+        places: &[("Keelhaul", v2(0.0, -96.0)), ("The Teeth", v2(130.0, 60.0)), ("Last Anchor", v2(-14.0, 30.0))],
+    },
+    Isle {
+        name: "Tanglefoot", kind: Kind::Tangle, at: v2(1330.0, 1660.0), size: 600.0, points: 201,
+        plots: &[(v2(0.0, -168.0), 17.0, 2.3)],
+        roads: &[&[v3(0.0, -222.0, 1.5), v3(0.0, -198.0, 2.1), v3(0.0, -168.0, 2.3), v3(0.0, -146.0, 1.9)]],
+        pier: (v2(0.0, -196.0), SOUTH, 40.0),
+        places: &[("Mudlark Landing", v2(0.0, -168.0)), ("The Stilts", v2(0.0, -70.0)), ("Heron Pool", v2(0.0, 20.0))],
+    },
+];
+
+fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
+    (-(p - c).length_squared() / (w * w)).exp()
+}
+
+impl Isle {
+    /// Metres inland from the shoreline (below 0: out at sea).
+    pub fn inland(&self, p: Vec2) -> f32 {
+        let a = p.y.atan2(p.x);
+        let round = |r: f32, k: f32, seed: u32| r * (1.0 + 0.085 * (3.0 * a + k).sin() + 0.05 * (5.0 * a + k * 2.7).sin()) + (fbm(p / 26.0, seed) - 0.5) * 20.0 - p.length();
+        match self.kind {
+            Kind::Driftwood => 148.0 + 13.0 * (3.0 * a + 0.6).sin() + 8.0 * (5.0 * a + 2.3).sin() + (fbm(p / 26.0, 40) - 0.5) * 18.0 - p.length(),
+            Kind::Gullrest => round(98.0, 1.4, 140),
+            Kind::Cinder => round(306.0, 0.2, 240),
+            Kind::Greenmantle => round(276.0, 0.9, 340),
+            Kind::Lantern => {
+                let middle = 152.0 + 9.0 * (2.0 * a + 1.0).sin() + 6.0 * (5.0 * a).sin();
+                let wide = 25.0 + 9.0 * (3.0 * a + 0.4).sin() + (fbm(p / 22.0, 440) - 0.5) * 16.0;
+                // (the tide gate: where boats come in, to the south-east)
+                let gate = 1.0 - smooth(0.13, 0.24, (a + std::f32::consts::FRAC_PI_4).abs());
+                wide - (p.length() - middle).abs() - gate * 60.0
+            }
+            Kind::Concord => wall_edge(p + self.at) + FOOT * 0.98,
+            Kind::Halcyon => round(252.0, 2.2, 540) - 26.0 * smooth(-120.0, -250.0, p.y) * smooth(130.0, 40.0, p.x.abs()),
+            Kind::Downs => round(270.0, 3.1, 640),
+            Kind::Sawtooth => {
+                // a broken ring: the harbour side is whole, the rest is fingers of rock
+                let torn = (noise(Vec2::new(a.cos() * 3.4 + 9.0, a.sin() * 3.4), 740) - 0.5) * 120.0 * smooth(-0.6, 0.6, a.sin() + 0.35);
+                round(146.0, 0.7, 741) + torn
+            }
+            Kind::Tangle => {
+                let creek = |s: f32, k: u32| (fbm(p / s, k) * 2.0 - 1.0).abs();
+                let land = round(232.0, 1.9, 840);
+                // creeks through the mud, wide pools, and a dry end where the pier is
+                let wet = smooth(0.11, 0.03, creek(74.0, 841)) * 40.0 + smooth(46.0, 30.0, p.distance(v2(0.0, 20.0))) * 60.0 + smooth(34.0, 20.0, p.distance(v2(0.0, -80.0))) * 60.0;
+                land.min(30.0) - wet * smooth(-126.0, -106.0, p.y)
+            }
+        }
+    }
+
+    pub fn height(&self, p: Vec2) -> f32 {
+        let d = self.inland(p);
+        let shore = |floor: f32| if d < 0.0 { (d * 0.16).max(floor) } else { 3.0 * (1.0 - (-d / 17.0).exp()) };
+        let ridges = |s: f32, k: u32| 1.0 - (fbm(p / s, k) * 2.0 - 1.0).abs();
+        let mut h = match self.kind {
+            Kind::Driftwood => {
+                let mut h = if d < 0.0 { (d * 0.13).max(-9.0) } else { 3.0 * (1.0 - (-d / 17.0).exp()) + smooth(18.0, 60.0, d) * fbm(p / 40.0, 7) * 6.5 };
+                // two mountains, with Red Pass between them
+                let peaks = 50.0 * hill(p, Vec2::new(-46.0, 74.0), 34.0) + 40.0 * hill(p, Vec2::new(46.0, 72.0), 31.0);
+                let crease = 1.0 - (noise(p / 9.0, 25) * 2.0 - 1.0).abs();
+                h += smooth(6.0, 45.0, d) * peaks * (0.45 + 0.55 * ridges(24.0, 21) + 0.16 * crease);
+                h
+            }
+            Kind::Gullrest => shore(-22.0) + smooth(10.0, 40.0, d) * (fbm(p / 26.0, 107) * 5.0 + 14.0 * hill(p, v2(10.0, 56.0), 26.0)),
+            Kind::Cinder => {
+                let r = p.distance(v2(20.0, 30.0));
+                let cone = 178.0 * (-(r / 120.0).powf(1.25)).exp() * (0.86 + 0.20 * ridges(46.0, 221)) + fbm(p / 34.0, 207) * 7.0;
+                let kettle = 116.0 + (cone - 116.0) * smooth(23.0, 41.0, r);
+                shore(-22.0) + smooth(14.0, 150.0, d) * if r < 41.0 { kettle } else { cone }
+            }
+            Kind::Lantern => shore(if p.length() < 152.0 { -3.4 } else { -22.0 }) + smooth(6.0, 20.0, d) * fbm(p / 15.0, 407) * 1.7,
+            Kind::Greenmantle => {
+                let hills = 60.0 * hill(p, v2(-20.0, 112.0), 104.0) + 66.0 * hill(p, v2(124.0, 24.0), 62.0) + 30.0 * hill(p, v2(-140.0, -20.0), 70.0);
+                shore(-22.0) + smooth(10.0, 70.0, d) * (hills * (0.72 + 0.40 * ridges(38.0, 321)) + fbm(p / 40.0, 307) * 9.0)
+            }
+            Kind::Concord => return self.concord(p),
+            Kind::Halcyon => {
+                let hills = 27.0 * hill(p, v2(0.0, 66.0), 78.0) + 44.0 * hill(p, v2(-120.0, 130.0), 62.0) + 34.0 * hill(p, v2(136.0, 104.0), 58.0);
+                shore(-22.0) + smooth(12.0, 70.0, d) * (hills * (0.8 + 0.3 * ridges(40.0, 521)) + fbm(p / 40.0, 507) * 5.0)
+            }
+            Kind::Downs => {
+                let hills = 32.0 * hill(p, v2(-104.0, 24.0), 74.0) + 40.0 * hill(p, v2(26.0, 100.0), 86.0) + 28.0 * hill(p, v2(136.0, 40.0), 72.0) + 9.0 * hill(p, v2(-20.0, -60.0), 80.0);
+                shore(-22.0) + smooth(10.0, 80.0, d) * (hills + fbm(p / 70.0, 607) * 9.0)
+            }
+            Kind::Sawtooth => {
+                let teeth = ridges(26.0, 721).powi(3);
+                shore(-24.0) + smooth(4.0, 40.0, d) * (30.0 * hill(p, v2(-10.0, 34.0), 58.0) + 40.0 * teeth * smooth(-70.0, 10.0, p.y) + fbm(p / 14.0, 707) * 6.0)
+            }
+            // (never much above the tide)
+            Kind::Tangle => if d < 0.0 { (d * 0.10).max(if p.length() < 190.0 { -2.2 } else { -22.0 }) } else { 1.5 * (1.0 - (-d / 9.0).exp()) + smooth(8.0, 30.0, d) * fbm(p / 17.0, 807) * 1.1 },
+        };
+        for &(c, r, z) in self.plots {
+            h = z + (h - z) * smooth(r, r + 16.0, p.distance(c));
+        }
+        let (off, z) = self.road(p);
+        // (wider on the bigger isles, whose ground is made coarser)
+        let (flat, side) = if self.kind == Kind::Driftwood { (2.6, 12.0) } else { (4.6, 19.0) };
+        z + (h - z) * smooth(flat, side, off)
+    }
+
+    /// The Great Wall where the citadel is: level on top, a straight cutting for the climb, a quay at the foot.
+    fn concord(&self, p: Vec2) -> f32 {
+        let mut h = wall_height(p + self.at);
+        let level = smooth(LIP - 8.0, LIP - 34.0, p.x.abs()).min(smooth(560.0, 470.0, p.y.abs()));
+        h += (TOP - h) * level;
+        let ramp = TOP + (QUAY - TOP) * ((-LIP - p.x) / FOOT).clamp(0.0, 1.0);
+        if p.x < 0.0 && p.x > -LIP - FOOT - 1.0 {
+            h += (ramp - h) * smooth(26.0, 11.0, p.y.abs());
+        }
+        // the quay's shelf, running out into a beach
+        if p.x < -LIP - 60.0 {
+            let shelf = QUAY - 0.07 * (-p.x - 640.0).max(0.0) * 2.4 - smooth(118.0, 175.0, p.y.abs() + (fbm(p / 24.0, 540) - 0.5) * 30.0) * 26.0;
+            h = h.max(shelf.max(-24.0));
+        }
+        h
+    }
+
+    /// How far off the nearest road is, and the road's height there.
+    pub fn road(&self, p: Vec2) -> (f32, f32) {
+        let (mut near, mut z, mut sum) = (f32::MAX, 0.0, 0.0);
+        for line in self.roads {
+            for s in line.windows(2) {
+                let (a, b) = (s[0].truncate(), s[1].truncate());
+                let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+                let d = p.distance(a + (b - a) * t);
+                near = near.min(d);
+                // (all of them, the nearest much the most: where two legs meet at a bend there's no step between them)
+                let w = 1.0 / (0.6 + d).powi(4);
+                z += (s[0].z + (s[1].z - s[0].z) * t) * w;
+                sum += w;
+            }
+        }
+        (near, if sum > 0.0 { z / sum } else { 0.0 })
+    }
+
+    /// Metres outside the nearest building plot (below 0: on it).
+    pub fn plot(&self, p: Vec2) -> f32 {
+        self.plots.iter().map(|(c, r, _)| p.distance(*c) - r).fold(f32::MAX, f32::min)
+    }
+
+    /// Too far out: which way is away (the current turns swimmers back).
+    pub fn beyond(&self, p: Vec2) -> Option<Vec2> {
+        if self.kind == Kind::Concord {
+            // (and nobody walks off along the Wall's top yet)
+            return if p.y.abs() > 655.0 { Some(Vec2::Y * p.y.signum()) } else if p.x.abs() > 735.0 { Some(Vec2::X * p.x.signum()) } else { None };
+        }
+        (p.length() > self.size * 0.5 - 14.0).then(|| p.normalize())
+    }
+}
+
+/// The isle nearest a place in the world.
+pub fn nearest(p: Vec2) -> usize {
+    let off = |i: &Isle| p.distance(i.at) - i.size * 0.5;
+    (0..ISLES.len()).min_by(|&a, &b| off(&ISLES[a]).total_cmp(&off(&ISLES[b]))).unwrap_or(0)
+}
+
+// ---- The Great Wall ----
+
+/// The Wall's middle line (x) at `y` in the world: straight at the citadel, winding away from it.
+pub fn wall_line(y: f32) -> f32 {
+    let far = y - ISLES[5].at.y;
+    let k = smooth(650.0, 2600.0, far.abs());
+    ISLES[5].at.x + k * ((fbm(Vec2::new(y / 2600.0, 3.3), 611) - 0.5) * 1500.0 + (far.abs() - 650.0).max(0.0) * 0.05)
+}
+
+/// Metres in from the edge of its top (below 0: down the cliffs).
+pub fn wall_edge(p: Vec2) -> f32 {
+    let far = smooth(420.0, 1100.0, (p.y - ISLES[5].at.y).abs());
+    let side = if p.x > wall_line(p.y) { 7.0 } else { 0.0 };
+    // buttresses and gullies
+    let ribs = (fbm(Vec2::new(p.y / 210.0, side), 621) - 0.5) * (50.0 + 190.0 * far) + (noise(Vec2::new(p.y / 31.0, side + 0.5), 631) - 0.5) * 42.0 + (noise(Vec2::new(p.y / 12.0, side + 0.5), 641) - 0.5) * 12.0;
+    LIP + ribs * 0.7 - (p.x - wall_line(p.y)).abs()
+}
+
+pub fn wall_height(p: Vec2) -> f32 {
+    let d = wall_edge(p);
+    let far = smooth(520.0, 1500.0, (p.y - ISLES[5].at.y).abs());
+    // peaks along the top, away from the citadel
+    let ridge = 1.0 - (fbm(Vec2::new(p.x / 420.0, p.y / 420.0), 651) * 2.0 - 1.0).abs();
+    let top = TOP + far * (ridge * 330.0 - 130.0) * smooth(0.0, 260.0, d);
+    if d >= 0.0 {
+        return top;
+    }
+    // sheer, with two ledges
+    let t = (-d / FOOT).clamp(0.0, 1.3);
+    let ledge = |at: f32| smooth(at - 0.05, at, t) - smooth(at, at + 0.05, t);
+    let fall = t + 0.035 * ledge(0.36 + 0.10 * noise(Vec2::new(p.y / 260.0, 0.5), 661)) - 0.03 * ledge(0.70);
+    (TOP * (1.0 - fall)).max(-24.0)
+}

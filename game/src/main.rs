@@ -5,10 +5,13 @@
 
 mod body;
 mod hud;
+mod isles;
 mod land;
 mod laptop;
 mod place;
 mod play;
+mod sea;
+mod settle;
 #[cfg(test)]
 mod tests;
 mod story;
@@ -27,27 +30,34 @@ pub fn low() -> bool {
 }
 
 /// The whole game, except what's drawn (that needs a graphics card: `dress`).
-pub fn game() -> (Game, Land, Place) {
+pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     let mut g = Game::new("Driftwood Isle");
-    let land = Land::new();
-    let place = Place::new(&land);
-    place.solid(&mut g.world, &land);
-    play::begin(&mut g, &land, &place);
+    // (the isles are made side by side)
+    let (lands, places): (Vec<Land>, Vec<Place>) = std::thread::scope(|s| {
+        let all: Vec<_> = (0..isles::ISLES.len()).map(|n| s.spawn(move || { let l = Land::new(n); let p = Place::new(&l); (l, p) })).collect();
+        all.into_iter().filter_map(|t| t.join().ok()).unzip()
+    });
+    for (p, l) in places.iter().zip(&lands) {
+        p.solid(&mut g.world, l);
+    }
+    play::begin(&mut g, &lands, &places);
+    g.update.add("sights", place::sights);
+    g.update.add("sea", sea::system);
     g.world.insert_resource(Environment {
-        sky: Some(Sky { physical: true, clouds: 0.28, ground: [0.40, 0.42, 0.42], ..Sky::default() }),
-        fog: Some(Fog { color: [0.55, 0.68, 0.78], density: 0.0016, height_falloff: 0.012, max: 0.85, sun_glow: 0.35, ..Fog::default() }),
+        sky: Some(Sky { physical: true, clouds: 0.42, ground: [0.40, 0.42, 0.42], ..Sky::default() }),
+        fog: Some(Fog { color: [0.50, 0.65, 0.80], density: 0.00030, height_falloff: 0.0022, max: 0.72, sun_glow: 0.35, ..Fog::default() }),
         // (light from all round, from what is really there: the plain sky light draws hard lines across faces)
-        gi: if low() { GiVolume::Off } else { GiVolume::Low },
+        gi: if low() { GiVolume::Off } else { GiVolume::High },
         wind: [2.2, 0.8, 0.0],
-        sun_clipmap: if low() { SunClipmap::Off } else { SunClipmap::Low },
-        post: Post { ao: if low() { 0.0 } else { 0.8 }, smooth_edges: true, temporal: !low(), bloom: 0.12, saturation: 1.08, reflections: 0.0, ..Post::default() },
+        sun_clipmap: if low() { SunClipmap::Off } else { SunClipmap::High },
+        post: Post { ao: if low() { 0.0 } else { 0.8 }, smooth_edges: true, temporal: !low(), bloom: 0.14, saturation: 1.14, contrast: 1.07, warmth: 0.03, reflections: 0.8, bounce: 0.7, ..Post::default() },
         ..Environment::default()
     });
     if low() {
         g.world.insert_resource(Environment {
             // (a plain sky in the real one's colours: the real one took half of a small card's time)
             sky: Some(Sky { physical: false, clouds: 0.0, zenith: [0.13, 0.30, 0.58], horizon: [0.60, 0.72, 0.80], ground: [0.38, 0.40, 0.40], ..Sky::default() }),
-            fog: Some(Fog { color: [0.55, 0.68, 0.78], density: 0.0016, height_falloff: 0.012, max: 0.85, sun_glow: 0.0, ..Fog::default() }),
+            fog: Some(Fog { color: [0.50, 0.65, 0.80], density: 0.00030, height_falloff: 0.0022, max: 0.72, sun_glow: 0.0, ..Fog::default() }),
             wind: [2.2, 0.8, 0.0],
             shadows: false,
             ray_tracing: false,
@@ -58,12 +68,15 @@ pub fn game() -> (Game, Land, Place) {
         laptop::begin(&mut g.world);
         g.update.add("fineness", laptop::system);
     }
-    g.add_ui("driftwood", hud::layer(&land));
-    (g, land, place)
+    // (the engine can move the world back under the camera when it's far out; the instances, docks and maps here are in whole-sea
+    // places, exact to a quarter of a millimetre at the Wall. Needed, and to be handled, when the map grows past about 15 km)
+    g.world.insert_resource(hearth_game::FloatingOrigin { on: false, ..Default::default() });
+    g.add_ui("driftwood", hud::layer(&lands));
+    (g, lands, places)
 }
 
-fn dress(g: &mut Game, r: &mut hearth_render::Renderer, land: &Land, place: Place) -> Result<(), String> {
-    place.draw(&mut g.world, r, land, if low() { 1024 } else { 3072 })?;
+fn dress(g: &mut Game, r: &mut hearth_render::Renderer, lands: &[Land], places: Vec<Place>) -> Result<(), String> {
+    place::draw(places, &mut g.world, r, lands)?;
     play::dress(&mut g.world, r)
 }
 
@@ -73,15 +86,15 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
     let only = std::env::var("SHOT_ONLY").ok();
     let mut r = hearth_render::Renderer::headless(wide, wide * 9 / 16)?;
     let t = std::time::Instant::now();
-    let (mut g, land, place) = game();
-    println!("built triangles: {}", place.triangles());
-    let pier = place.pier;
-    dress(&mut g, &mut r, &land, place)?;
+    let (mut g, lands, places) = game();
+    println!("built triangles: {:?}", places.iter().map(|p| p.triangles()).collect::<Vec<_>>());
+    let pier = places[0].pier;
+    dress(&mut g, &mut r, &lands, places)?;
     println!("made in {:.1} s", t.elapsed().as_secs_f32());
     let mut shooter = hearth_game::ui::Shooter::new(&mut r);
     // name, where the captain stands (x, y), which way they and the camera look (degrees, turning left from north), camera
     // pitch and distance, keys held
-    let views: [(&str, [f32; 2], f32, f32, f32, f32, &str); 14] = [
+    let mut views: Vec<(&str, [f32; 2], f32, f32, f32, f32, &str)> = vec![
         ("start", [0.0, pier.0 - 30.0], 0.0, 0.0, 8.0, 4.0, ""),
         ("front", [0.0, pier.0 - 30.0], 0.0, 158.0, 3.0, 2.0, ""),
         ("run", [0.0, pier.0 - 40.0], 0.0, 75.0, 8.0, 4.5, "ws"),
@@ -97,14 +110,57 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("overlook", [9.0, 12.0], 180.0, 172.0, 9.0, 5.5, ""),
         ("vale", [-79.0, -43.2], 8.0, 22.0, 6.0, 3.6, "e"),
     ];
+    // on the other isles: (from the isle's own middle)
+    for (name, n, at, yaw, look, pitch, far, keys) in [
+        ("gullrest", 1usize, [0.0f32, -84.0f32], 0.0, 6.0, 6.0, 5.0, ""),
+        ("oldlight", 1, [2.0, 20.0], 0.0, -8.0, -4.0, 5.0, ""),
+        ("wall", 0, [130.0, 10.0], -90.0, -84.0, 2.0, 5.0, ""),
+        ("cinder", 2, [0.0, -290.0], 0.0, 4.0, -4.0, 5.0, ""),
+        ("ashmouth", 2, [3.0, -252.0], 0.0, -6.0, 6.0, 5.0, ""),
+        ("kettle", 2, [47.3, 3.6], 46.0, 54.0, 22.0, 6.0, ""),
+        ("lantern", 3, [0.4, -108.0], 0.0, 12.0, 8.0, 5.0, ""),
+        ("lagoon", 3, [0.4, -40.0], 0.0, 38.0, 10.0, 6.0, ""),
+        ("mossport", 4, [0.0, -236.0], 0.0, 8.0, 3.0, 5.0, ""),
+        ("temple", 4, [-29.0, 58.0], 0.0, 6.0, 0.0, 6.0, ""),
+        ("lookout", 4, [118.0, 17.0], -80.0, -74.0, 6.0, 6.0, ""),
+        ("quay", 5, [-670.0, 0.0], -90.0, -80.0, -22.0, 7.0, ""),
+        ("climb", 5, [-590.0, 0.0], -90.0, -88.0, -34.0, 6.0, ""),
+        ("gate", 5, [-411.0, 0.0], -90.0, -80.0, -3.0, 7.0, ""),
+        ("square", 5, [-330.0, 0.0], -90.0, -84.0, -3.0, 7.0, ""),
+        ("citadel", 5, [-326.0, 60.0], -90.0, -70.0, -12.0, 10.0, ""),
+        ("stair", 5, [-172.0, 0.0], 90.0, 84.0, 10.0, 6.0, ""),
+        ("fleet", 5, [-640.0, 0.0], 90.0, 70.0, 4.0, 7.0, ""),
+        ("edge", 5, [-405.0, 30.0], 90.0, 80.0, 14.0, 7.0, ""),
+        ("docks", 6, [0.0, -262.0], 0.0, 12.0, 0.0, 7.0, ""),
+        ("clock", 6, [-4.0, -182.0], 0.0, -8.0, -10.0, 6.0, ""),
+        ("exchange", 6, [0.0, 26.0], 0.0, 10.0, -4.0, 7.0, ""),
+        ("greatlight", 6, [84.0, -180.0], -90.0, -106.0, -14.0, 7.0, ""),
+        ("downs", 7, [0.0, -214.0], 0.0, 6.0, -2.0, 6.0, ""),
+        ("mills", 7, [12.0, -20.0], 0.0, 8.0, 0.0, 7.0, ""),
+        ("sawtooth", 8, [0.0, -140.0], 0.0, 6.0, -2.0, 6.0, ""),
+        ("anchor", 8, [-8.0, 24.0], 0.0, 30.0, 10.0, 7.0, ""),
+        ("swamp", 9, [0.4, -118.0], 0.0, 8.0, 4.0, 5.0, ""),
+        ("heron", 9, [1.0, 0.0], 0.0, 26.0, 8.0, 6.0, ""),
+        ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
+        ("ferry", 0, [0.0, pier.0 - 30.0], 0.0, 8.0, 12.0, 5.0, "e"),
+        ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
+        ("concordmap", 5, [-330.0, 0.0], 0.0, 8.0, 12.0, 5.0, "m"),
+    ] {
+        let mid = isles::ISLES[n].at;
+        views.push((name, [at[0] + mid.x, at[1] + mid.y], yaw, look, pitch, far, keys));
+    }
+    let wants = |name: &str| only.as_ref().is_none_or(|o| o.split(',').any(|s| s == name));
     for (name, at, yaw, look, pitch, far, keys) in views {
-        if only.as_ref().is_some_and(|o| !o.split(',').any(|s| s == name)) {
+        if !wants(name) {
             continue;
         }
         use hearth_game::Control::Key;
         use winit::keyboard::KeyCode as K;
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
-        let ground = if at[0].abs() < 2.0 && at[1] < pier.0 { place::DECK } else { land.at(at.into()) };
+        let n = isles::nearest(at.into());
+        let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at);
+        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron"].contains(&name);
+        let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
             t.translation = Vec3::new(at[0], at[1], ground.max(-1.0) + 1.0);
         }
@@ -129,6 +185,13 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                 g.tick(1.0 / 60.0);
             }
         }
+        if keys.contains('M') {
+            // (the second press: the whole sea)
+            for on in [true, false, true, false] {
+                hold(&mut g, on, "m");
+                g.tick(1.0 / 60.0);
+            }
+        }
         hold(&mut g, true, keys);
         for _ in 0..if keys.contains('j') { 17 } else { 2 } {
             g.tick(1.0 / 60.0);
@@ -144,7 +207,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         println!("{name}");
         // leave any talk or map behind
         if let Some(p) = g.world.resource_mut::<play::Play>() {
-            p.map = false;
+            (p.map, p.ferry) = (0, false);
             p.story = story::Story::new();
         }
         g.tick(1.0 / 60.0);
@@ -162,9 +225,9 @@ fn film(size: &str) -> Result<(), String> {
     let number = |n: &str, d: f32| std::env::var(n).ok().and_then(|s| s.parse().ok()).unwrap_or(d);
     let (fps, most) = (number("FILM_FPS", 24.0), number("FILM_FRAMES", 1e9) as usize);
     let mut r = hearth_render::Renderer::headless(wide, tall)?;
-    let (mut g, land, place) = game();
-    let pier = place.pier;
-    dress(&mut g, &mut r, &land, place)?;
+    let (mut g, lands, places) = game();
+    let pier = places[0].pier;
+    dress(&mut g, &mut r, &lands, places)?;
     let mut shooter = hearth_game::ui::Shooter::new(&mut r);
     let mut out = std::io::stdout().lock();
     for _ in 0..60 {
@@ -228,10 +291,17 @@ fn film(size: &str) -> Result<(), String> {
 fn bench(size: &str) -> Result<(), String> {
     let (wide, tall) = size.split_once('x').and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?))).ok_or("DRIFTWOOD_BENCH is WIDTHxHEIGHT")?;
     let mut r = hearth_render::Renderer::headless(wide, tall)?;
-    let (mut g, land, place) = game();
-    dress(&mut g, &mut r, &land, place)?;
+    let (mut g, lands, places) = game();
+    dress(&mut g, &mut r, &lands, places)?;
     let memory = || std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().filter(|l| l.starts_with("VmRSS") || l.starts_with("VmHWM")).map(|l| l.split_whitespace().nth(1).and_then(|n| n.parse::<u32>().ok()).unwrap_or(0) / 1024).collect::<Vec<_>>();
     println!("memory (most, now) MB: {:?}", memory());
+    // (`BENCH_ISLE`: on that isle, at the head of its pier)
+    if let Some(n) = std::env::var("BENCH_ISLE").ok().and_then(|s| s.parse::<usize>().ok()) {
+        if let Some(mut p) = g.world.remove_resource::<play::Play>() {
+            if let Some(&(dock, yaw)) = p.docks.get(n) { p.go(&mut g.world, dock, yaw); }
+            g.world.insert_resource(p);
+        }
+    }
     for _ in 0..40 { g.tick(1.0 / 60.0) }
     let env = g.world.resource::<Environment>().copied().unwrap_or_default();
     let copies = g.world.resource::<hearth_game::MoreInstanced>().cloned().unwrap_or_default();
@@ -276,11 +346,14 @@ fn bench(size: &str) -> Result<(), String> {
 
 fn main() -> Result<(), String> {
     if let Some(file) = std::env::var_os("DRIFTWOOD_BAKE") {
-        // paints the small laptops' ground: a PNG, to be made data/ground_low.jpg
-        let (mut g, land, place) = game();
+        // paints the small laptops' ground, one isle (`BAKE_ISLE`): a PNG, to be made data/ground_low_<isle>.jpg
+        let n = std::env::var("BAKE_ISLE").ok().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+        let (mut g, lands, places) = game();
         g.tick(1.0 / 60.0);
-        let rgba = laptop::shaded_ground(&g, &land, &place.palms.concat(), 2048);
-        return hearth_render::save_png(std::path::Path::new(&file), &rgba, 2048, 2048);
+        let p = places.get(n).ok_or("there's no isle of that number")?;
+        let wide = if n == 5 { 2048 } else { 1536 };
+        let rgba = laptop::shaded_ground(&g, &lands[n], &[p.palms.concat(), p.trees.clone()].concat(), wide);
+        return hearth_render::save_png(std::path::Path::new(&file), &rgba, wide as u32, wide as u32);
     }
     if let Ok(size) = std::env::var("DRIFTWOOD_BENCH") {
         return bench(&size);
@@ -291,10 +364,10 @@ fn main() -> Result<(), String> {
     if let Some(folder) = std::env::var_os("DRIFTWOOD_SHOTS") {
         return shots(std::path::Path::new(&folder));
     }
-    let (g, land, place) = game();
+    let (g, lands, places) = game();
     let settings = Settings { capture_mouse: true, fullscreen: low(), render_scale: if low() { laptop::start_scale() } else { 1.0 }, upscale: Upscale::Off, ..Settings::default() };
     run(g, settings, move |g, r, _| {
-        if let Err(e) = dress(g, r, &land, place) {
+        if let Err(e) = dress(g, r, &lands, places) {
             eprintln!("The island couldn't be drawn: {e}");
             std::process::exit(1);
         }

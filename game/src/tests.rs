@@ -76,9 +76,9 @@ fn talk(g: &mut Game, who: Who) {
 }
 
 fn new() -> (Game, (f32, f32)) {
-    let (mut g, _, place) = crate::game();
+    let (mut g, _, places) = crate::game();
     wait(&mut g, 0.6);
-    (g, place.pier)
+    (g, places[0].pier)
 }
 
 #[test]
@@ -115,7 +115,7 @@ fn the_pier_holds_you_up_and_houses_stop_you() {
     assert!((at(&g).z - 0.9 - DECK).abs() < 0.12, "still on it at the far end: {:?}", at(&g));
     // straight at a house from the square: stopped at its front, never through it
     let house = Vec2::new(20.0, -84.0);
-    put(&mut g, Land::new().on(Vec2::new(9.0, -88.5)) + Vec3::Z * 1.2);
+    put(&mut g, Land::new(0).on(Vec2::new(9.0, -88.5)) + Vec3::Z * 1.2);
     wait(&mut g, 0.5);
     let d = house - at(&g).truncate();
     look(&mut g, d);
@@ -165,7 +165,7 @@ fn swimming_floats_tires_and_is_rescued_and_you_can_walk_out() {
 #[test]
 fn w_goes_away_from_the_camera_and_the_captain_turns_to_face_it() {
     let (mut g, _) = new();
-    put(&mut g, Land::new().on(Vec2::new(0.0, -100.0)) + Vec3::Z);
+    put(&mut g, Land::new(0).on(Vec2::new(0.0, -100.0)) + Vec3::Z);
     wait(&mut g, 0.5);
     let from = at(&g).truncate();
     look(&mut g, -Vec2::X);
@@ -188,4 +188,62 @@ fn saying_no_leaves_the_job_open() {
     assert!(!s.talking() && !s.has("manifest"));
     s.start(Who::Vale);
     assert!(s.line.1.contains("Move along"));
+}
+
+/// Rings for the ferry where the captain stands, and picks an isle.
+fn ferry(g: &mut Game, to: usize) {
+    let dock = g.world.resource::<Play>().unwrap().docks[g.world.resource::<Play>().unwrap().isle].0;
+    put(g, dock + Vec3::Z);
+    wait(g, 0.5);
+    talk_or(g, Who::Ferry);
+    tap(g, [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5, K::Digit6, K::Digit7, K::Digit8, K::Digit9, K::Digit0][to]);
+    wait(g, 0.5);
+    let p = g.world.resource::<Play>().unwrap();
+    assert_eq!(p.isle, to);
+    assert!((at(g).z - 0.9 - DECK).abs() < 0.15, "on the pier of {}: {:?}", crate::isles::ISLES[to].name, at(g));
+}
+
+fn talk_or(g: &mut Game, who: Who) {
+    assert_eq!(g.world.resource::<Play>().unwrap().near, Some(who), "at {:?}", at(g));
+    tap(g, K::KeyE);
+}
+
+#[test]
+fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
+    let (mut g, _) = new();
+    for n in [1, 2, 3, 4, 6, 7, 8, 9] {
+        ferry(&mut g, n);
+        let isle = &crate::isles::ISLES[n];
+        let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at).collect();
+        if n == 3 { way.push(Vec2::new(0.0, 28.0) + isle.at) }
+        if n == 9 { way.extend([[0.0, -104.0], [-5.0, -66.0], [4.0, -30.0], [0.0, 16.0]].map(|p| Vec2::from(p) + isle.at)) }
+        // (round the clock in the middle of the square)
+        if n == 6 { way.splice(1..3, [Vec2::new(-9.0, -160.0) + isle.at, Vec2::new(-9.0, -140.0) + isle.at]); }
+        walk(&mut g, &way, 2.4);
+        assert!(at(&g).z > 1.5, "{}: {:?}", isle.name, at(&g));
+    }
+}
+
+#[test]
+fn the_climb_takes_you_up_the_wall_and_you_can_walk_to_the_citadels_gate() {
+    let (mut g, _) = new();
+    ferry(&mut g, 5);
+    let v = |x: f32, y: f32| Vec2::new(x, y) + crate::isles::CONCORD;
+    walk(&mut g, &[v(-620.0, 0.0), v(-569.0, 0.0)], 1.0);
+    talk_or(&mut g, Who::ClimbUp);
+    wait(&mut g, 0.6);
+    assert!((at(&g).z - 0.9 - crate::isles::TOP).abs() < 0.4, "on top: {:?}", at(&g));
+    // through the great gate, round the fountain, up the stair
+    walk(&mut g, &[v(-385.0, 0.0), v(-340.0, 0.0), v(-275.0, -3.0), v(-255.0, -21.0), v(-215.0, 0.0), v(-185.0, 0.0), v(-90.0, 0.0)], 2.0);
+    assert!((at(&g).z - 0.9 - crate::isles::TOP - crate::isles::TERRACE).abs() < 0.5, "before the citadel: {:?}", at(&g));
+}
+
+#[test]
+fn everybody_stands_on_something() {
+    let (g, _) = new();
+    let p = g.world.resource::<Play>().unwrap();
+    for q in &p.people {
+        let hit = g.physics.ray_hit(q.at + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("no ground under {:?} at {:?}", q.who, q.at));
+        assert!((hit.distance - 1.0).abs() < 0.3, "{:?} is {} off the ground", q.who, hit.distance - 1.0);
+    }
 }

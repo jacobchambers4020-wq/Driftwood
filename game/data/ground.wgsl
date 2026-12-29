@@ -78,7 +78,7 @@ fn hearth_surface(s: Surface) -> Surface {
     let stones = dw_pebble(p.xy * 6.5);
     let dry = smoothstep(0.7, 1.4, p.z);
     let on = smoothstep(0.0, 0.18, stones.x) * near * dirt * dry * step(0.62, stones.y) * 0.8;
-    o.albedo = mix(o.albedo, vec3<f32>(0.27, 0.21, 0.155) * (0.55 + 0.9 * stones.y) * (0.75 + 0.35 * stones.x), on);
+    o.albedo = mix(o.albedo, (c * 0.75 + vec3<f32>(dot(c, vec3<f32>(0.33))) * 0.35) * (0.55 + 0.75 * stones.y) * (0.75 + 0.35 * stones.x), on);
     let under = smoothstep(0.0, 0.10, stones.x + 0.10) * (1.0 - smoothstep(0.0, 0.18, stones.x)) * near * dirt * dry * step(0.62, stones.y);
     o.albedo *= 1.0 - under * 0.35;
     return o;

@@ -1,7 +1,7 @@
 //! Keeping it at 60 frames a second on small laptops: how finely the 3D picture is drawn follows how long the graphics card
 //! takes (words and menus always stay sharp), and the island's shadows are painted into its ground ahead of time.
 
-use crate::land::{hash, smooth, Land, SIZE};
+use crate::land::{hash, smooth, Land};
 use glam::{Mat4, Vec2, Vec3};
 use hearth_game::{Game, RendererJobs, SunLight};
 use hearth_physics::layers;
@@ -113,10 +113,11 @@ fn count(w: &mut World) {
 /// The ground's picture with the sun's shadows and the dimmer light near walls and rocks in it, `n` pixels square.
 pub fn shaded_ground(g: &Game, land: &Land, palms: &[Mat4], n: usize) -> Vec<u8> {
     let mut rgba = land.picture(n);
+    let (size, mid) = (land.isle.size, land.isle.at.extend(0.0));
     let sun = g.world.query::<SunLight>().next().and_then(|(e, _)| g.world.get::<Transform>(e)).map_or(Vec3::Z, |t| -(t.rotation * Vec3::NEG_Z)).normalize();
     let mine: Vec<_> = g.world.resource::<crate::play::Play>().map(|p| p.captain).into_iter().collect();
     let solid = !layers::bit(layers::TRIGGER);
-    let at = |x: usize, y: usize| Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 * SIZE - SIZE / 2.0;
+    let at = |x: usize, y: usize| Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 * size - size / 2.0;
     let mut light = vec![1.0f32; n * n];
     let mut open = vec![1.0f32; n * n];
     for y in 0..n {
@@ -127,10 +128,10 @@ pub fn shaded_ground(g: &Game, land: &Land, palms: &[Mat4], n: usize) -> Vec<u8>
                 continue;
             }
             let k = [hash(x as i32, y as i32, 1) - 0.5, hash(x as i32, y as i32, 2) - 0.5];
-            let from = Vec3::new(p.x, p.y, h + 0.12);
+            let from = Vec3::new(p.x, p.y, h + 0.12) + mid;
             // a little spread, so edges are soft
             let s = (sun + Vec3::new(k[0], k[1], 0.0) * 0.025).normalize();
-            if g.physics.ray_hit(from, s, 160.0, &mine, solid).is_some() {
+            if g.physics.ray_hit(from, s, if size > 1000.0 { 700.0 } else { 260.0 }, &mine, solid).is_some() {
                 light[y * n + x] = 0.0;
             }
             if x % 2 == 0 && y % 2 == 0 {
@@ -155,7 +156,7 @@ pub fn shaded_ground(g: &Game, land: &Land, palms: &[Mat4], n: usize) -> Vec<u8>
         let crown = foot + turn * Vec3::new(0.0, 0.0, scale.z * 0.97);
         let mid = crown - sun * ((crown.z - land.at(foot.truncate())) / sun.z);
         let r = scale.x * 0.42;
-        let c = ((mid.truncate() + SIZE / 2.0) / SIZE * n as f32, r / SIZE * n as f32);
+        let c = ((mid.truncate() + size / 2.0) / size * n as f32, r / size * n as f32);
         for y in (c.0.y - c.1) as i32..=(c.0.y + c.1) as i32 {
             for x in (c.0.x - c.1) as i32..=(c.0.x + c.1) as i32 {
                 if x < 0 || y < 0 || x >= n as i32 || y >= n as i32 { continue }

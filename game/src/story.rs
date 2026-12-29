@@ -13,12 +13,54 @@ pub enum Who {
     Sailor,
     Fisher,
     Marine,
+    /// Somebody on one of the other isles (their number in `LOCALS`).
+    Local(u8),
+    /// The bell for the ferry, at every pier.
+    Ferry,
+    /// The railway up the Great Wall: its foot, and its top.
+    ClimbUp,
+    ClimbDown,
 }
+
+/// Somebody on one of the other isles: their name, what they say (a part of talk.txt), the isle, where they stand on it (and
+/// how high, when it isn't on the ground), which way they face, and who they're dressed like.
+pub struct Local {
+    pub name: &'static str,
+    pub part: &'static str,
+    pub isle: usize,
+    pub at: [f32; 2],
+    pub z: Option<f32>,
+    pub yaw: f32,
+    pub like: Who,
+}
+
+pub static LOCALS: [Local; 16] = [
+    Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher },
+    Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor },
+    Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster },
+    Local { name: "Ila", part: "ila", isle: 3, at: [2.2, 27.5], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Fisher },
+    Local { name: "Quill", part: "quill", isle: 4, at: [-26.0, 64.0], z: None, yaw: 2.7, like: Who::Merchant },
+    Local { name: "Mistress Oake", part: "oake", isle: 4, at: [4.0, -214.0], z: None, yaw: 2.8, like: Who::Merchant },
+    Local { name: "the quay guard", part: "quay", isle: 5, at: [-600.0, 7.5], z: None, yaw: 1.4, like: Who::Marine },
+    Local { name: "the gate guard", part: "gate", isle: 5, at: [-388.0, 13.0], z: None, yaw: 1.5, like: Who::Marine },
+    Local { name: "Commodore Reyes", part: "reyes", isle: 5, at: [-272.0, 10.5], z: None, yaw: 1.6, like: Who::Vale },
+    Local { name: "the harbourmaster", part: "harbourmaster", isle: 6, at: [4.5, -208.0], z: None, yaw: 2.7, like: Who::Dockmaster },
+    Local { name: "Pim", part: "pim", isle: 6, at: [7.0, -143.0], z: None, yaw: 2.4, like: Who::Merchant },
+    Local { name: "Old Barley", part: "barley", isle: 7, at: [-50.0, -80.0], z: None, yaw: -1.6, like: Who::Fisher },
+    Local { name: "Dot Miller", part: "dot", isle: 7, at: [4.0, -194.0], z: None, yaw: 2.8, like: Who::Merchant },
+    Local { name: "Mother Keel", part: "keel", isle: 8, at: [3.5, -104.0], z: None, yaw: 2.8, like: Who::Dockmaster },
+    Local { name: "Rook", part: "rook", isle: 8, at: [-10.0, 27.0], z: None, yaw: 2.4, like: Who::Sailor },
+    Local { name: "Sedge", part: "sedge", isle: 9, at: [0.6, 15.0], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Fisher },
+];
 
 impl Who {
     /// What the prompt says.
-    pub fn prompt(self) -> &'static str {
-        match self {
+    pub fn prompt(self) -> String {
+        let s = match self {
+            Who::Local(n) => return format!("Talk to {}", LOCALS[n as usize].name),
+            Who::Ferry => "Ring for the ferry",
+            Who::ClimbUp => "Ride the Climb to the top",
+            Who::ClimbDown => "Ride the Climb down to the quay",
             Who::Dockmaster => "Talk to the dockmaster",
             Who::Vale => "Talk to Lt. Vale",
             Who::Cart => "Search the broken cart",
@@ -26,7 +68,8 @@ impl Who {
             Who::Sailor => "Talk to Old Tam",
             Who::Fisher => "Talk to Edda",
             Who::Marine => "Talk to the marine",
-        }
+        };
+        s.into()
     }
 }
 
@@ -85,6 +128,8 @@ impl Story {
             Who::Sailor => "sailor",
             Who::Fisher => "fisher",
             Who::Marine => "marine",
+            Who::Local(n) => LOCALS[n as usize].part,
+            Who::Ferry | Who::ClimbUp | Who::ClimbDown => "end",
         }
     }
 

@@ -1,6 +1,7 @@
 //! What's drawn over the game: a compass, the quest, stamina, talk, the map and the pause screen.
 
-use crate::land::{Land, SIZE};
+use crate::isles::{Kind, ISLES};
+use crate::land::Land;
 use crate::play::{heading, where_is, Play};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Stroke};
 use hearth_game::Orbit;
@@ -26,10 +27,10 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
     let mut out = Vec::with_capacity(n * n);
     for y in (0..n).rev() {
         for x in 0..n {
-            let q = glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 * SIZE - SIZE / 2.0;
+            let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * land.isle.size;
             let h = land.at(q);
             let i = (y * n + x) * 4;
-            let shade = (1.0 + land.slope(q).dot(glam::Vec2::new(0.35, -0.35))).clamp(0.6, 1.3);
+            let shade = (1.0 + land.slope(q).dot(glam::Vec2::new(0.35, -0.35))).clamp(0.6, 1.3) * if land.isle.kind == Kind::Concord && h > 40.0 && h < 600.0 { 0.62 } else { 1.0 };
             let c = |k: usize| (rgba[i + k] as f32 * shade).min(255.0) as u8;
             out.push(if h > 0.0 { Color32::from_rgb(c(0), c(1), c(2)) } else { let d = (1.0 + h / 9.0).clamp(0.0, 1.0); Color32::from_rgb((22.0 + 60.0 * d) as u8, (72.0 + 88.0 * d) as u8, (98.0 + 66.0 * d) as u8) });
         }
@@ -37,9 +38,56 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
     egui::ColorImage::new([n, n], out)
 }
 
-pub fn layer(land: &Land) -> impl FnMut(&mut egui::Ui, &mut World) + 'static {
-    let picture = map_picture(land, 512);
-    let mut map: Option<egui::TextureHandle> = None;
+/// How far across the chart of the whole sea is, and its middle.
+const CHART: f32 = 5800.0;
+const CHART_MID: glam::Vec2 = glam::Vec2::new(1400.0, 350.0);
+
+/// The chart of this part of the sea: every isle where it lies, and the Great Wall.
+fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
+    let mut out = Vec::with_capacity(n * n);
+    let ink = |c: [f32; 3], k: f32| Color32::from_rgb((c[0] * k).min(255.0) as u8, (c[1] * k).min(255.0) as u8, (c[2] * k).min(255.0) as u8);
+    for y in (0..n).rev() {
+        for x in 0..n {
+            let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * CHART + CHART_MID;
+            let i = crate::isles::nearest(q);
+            let p = q - ISLES[i].at;
+            let within = p.abs().max_element() < ISLES[i].size * 0.5;
+            let h = if within { lands[i].at(p) } else { crate::isles::wall_height(q) };
+            let paper = 0.95 + 0.07 * crate::land::fbm(q / 90.0, 900);
+            out.push(if h > 0.0 {
+                let s = if within { lands[i].slope(p) } else { glam::Vec2::new(crate::isles::wall_height(q + glam::Vec2::X * 9.0) - h, crate::isles::wall_height(q + glam::Vec2::Y * 9.0) - h) / 9.0 };
+                let light = (1.0 + s.dot(glam::Vec2::new(0.35, -0.35))).clamp(0.55, 1.25) * paper;
+                match ISLES[i].kind {
+                    Kind::Concord if h > 400.0 => ink([206.0, 194.0, 170.0], light),
+                    _ if !within || ISLES[i].kind == Kind::Concord => ink([150.0, 122.0, 98.0], light),
+                    Kind::Cinder => ink([112.0, 92.0, 84.0], light),
+                    Kind::Greenmantle => ink([112.0, 146.0, 82.0], light),
+                    Kind::Halcyon => ink([176.0, 162.0, 120.0], light),
+                    Kind::Downs => ink([176.0, 178.0, 96.0], light),
+                    Kind::Sawtooth => ink([104.0, 104.0, 108.0], light),
+                    Kind::Tangle => ink([104.0, 116.0, 78.0], light),
+                    Kind::Lantern => ink([232.0, 214.0, 168.0], light),
+                    _ if h > 2.2 => ink([158.0, 166.0, 98.0], light),
+                    _ => ink([228.0, 208.0, 156.0], light),
+                }
+            } else {
+                // pale shallows round every shore, fading into open water
+                let near = if within { (1.0 + h / 22.0).clamp(0.0, 1.0) } else { 0.0 };
+                ink([58.0 + 74.0 * near, 118.0 + 62.0 * near, 138.0 + 38.0 * near], paper)
+            });
+        }
+    }
+    egui::ColorImage::new([n, n], out)
+}
+
+pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static {
+    // (made side by side: there are a few)
+    let pictures: Vec<egui::ColorImage> = std::thread::scope(|s| {
+        let mut all: Vec<_> = lands.iter().map(|l| s.spawn(move || map_picture(l, 512))).collect();
+        all.push(s.spawn(move || chart(lands, 640)));
+        all.into_iter().filter_map(|t| t.join().ok()).collect()
+    });
+    let mut maps: Vec<Option<egui::TextureHandle>> = vec![None; pictures.len()];
     move |ui, w| {
         let Some(p) = w.resource::<Play>() else { return };
         let r = ui.max_rect();
@@ -106,22 +154,48 @@ pub fn layer(land: &Land) -> impl FnMut(&mut egui::Ui, &mut World) + 'static {
             if p.story.choices.is_empty() {
                 g.text(b.right_bottom() - vec2(20.0, 12.0) * u, Align2::RIGHT_BOTTOM, "[E] continue", FontId::proportional(13.0 * u), CREAM.gamma_multiply(0.7));
             }
-        } else if let Some(who) = p.near.filter(|_| !p.swimming && !p.map && !p.paused) {
+        } else if let Some(who) = p.near.filter(|_| !p.swimming && p.map == 0 && !p.ferry && !p.paused) {
             words(&g, pos2(r.center().x, r.bottom() - r.height() * 0.24), Align2::CENTER_CENTER, &format!("[E]  {}", who.prompt()), 18.0 * u, CREAM);
         }
 
-        if p.map {
+        if p.map > 0 || p.ferry {
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(170));
+            let whole = p.map == 2 || p.ferry;
+            let (n, isle) = (if whole { ISLES.len() } else { p.isle }, &ISLES[p.isle]);
+            let (mid, across) = if whole { (CHART_MID, CHART) } else { (isle.at, isle.size) };
             let s = r.height() * 0.80;
-            let b = Rect::from_center_size(r.center() + vec2(0.0, 8.0 * u), vec2(s, s));
-            let t = map.get_or_insert_with(|| ui.ctx().load_texture("map", picture.clone(), egui::TextureOptions::LINEAR));
-            g.rect_filled(b.expand(8.0 * u), CornerRadius::same(4), Color32::from_rgb(84, 58, 36));
-            g.image(t.id(), b, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
-            let on = |q: glam::Vec2| b.center() + vec2(q.x, -q.y) / SIZE * s;
-            for (n, q) in [("Harbour", (0.0, -150.0)), ("Village", (0.0, -92.0)), ("Marine Fort", (-84.0, -8.0)), ("Red Pass", (0.0, 62.0)), ("The Wreck", (128.0, -46.0))] {
-                words(&g, on(glam::Vec2::from(q)), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
+            let b = Rect::from_center_size(r.center() + vec2(if p.ferry { 120.0 * u } else { 0.0 }, 8.0 * u), vec2(s, s));
+            if let Some(picture) = pictures.get(n) {
+                let t = maps[n].get_or_insert_with(|| ui.ctx().load_texture("map", picture.clone(), egui::TextureOptions::LINEAR));
+                g.rect_filled(b.expand(8.0 * u), CornerRadius::same(4), Color32::from_rgb(84, 58, 36));
+                g.image(t.id(), b, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             }
-            if let Some(q) = goal {
+            let on = |q: glam::Vec2| b.center() + vec2(q.x - mid.x, mid.y - q.y) / across * s;
+            if whole {
+                for i in &ISLES {
+                    let down = if i.kind == Kind::Concord { 0.0 } else { i.size * 0.5 / across * s + 9.0 * u };
+                    words(&g, on(i.at) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
+                }
+                words(&g, on(glam::Vec2::new(3330.0, 1900.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
+                words(&g, on(glam::Vec2::new(700.0, -2200.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+            } else {
+                for (n, q) in isle.places {
+                    words(&g, on(isle.at + *q), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
+                }
+            }
+            if !p.ferry {
+                words(&g, pos2(b.center().x, b.top() - 22.0 * u), Align2::CENTER_CENTER, if whole { "The East Sea" } else { isle.name }, 20.0 * u, GOLD);
+                words(&g, pos2(b.center().x, b.bottom() + 20.0 * u), Align2::CENTER_CENTER, if whole { "[Tab] put it away" } else { "[Tab] the whole sea" }, 13.0 * u, CREAM);
+            } else {
+                let x = b.left() - 280.0 * u;
+                words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, "Where to?", 26.0 * u, GOLD);
+                for (k, i) in ISLES.iter().enumerate() {
+                    let here = k == p.isle;
+                    words(&g, pos2(x, r.center().y + (-144.0 + k as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", (k + 1) % 10, i.name, if here { "  (here)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
+                }
+                words(&g, pos2(x, r.center().y + 196.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
+            }
+            if let Some(q) = goal.filter(|q| b.contains(on(q.truncate()))) {
                 diamond(&g, on(q.truncate()) - vec2(0.0, 14.0 * u), 10.0 * u);
             }
             let (c, d) = (on(at.truncate()), vec2(-p.yaw.sin(), -p.yaw.cos()));
@@ -135,7 +209,7 @@ pub fn layer(land: &Land) -> impl FnMut(&mut egui::Ui, &mut World) + 'static {
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(165));
             let c = r.center() - vec2(0.0, 130.0 * u);
             words(&g, c, Align2::CENTER_CENTER, "Driftwood Isle", 44.0 * u, GOLD);
-            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search"), ("Tab", "Map"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Quit")].into_iter().enumerate() {
+            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search"), ("Tab", "Map (again: the whole sea)"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Quit")].into_iter().enumerate() {
                 let y = c.y + (52.0 + k as f32 * 26.0) * u;
                 words(&g, pos2(c.x - 18.0 * u, y), Align2::RIGHT_CENTER, key, 16.0 * u, GOLD);
                 words(&g, pos2(c.x + 18.0 * u, y), Align2::LEFT_CENTER, what, 16.0 * u, CREAM);
