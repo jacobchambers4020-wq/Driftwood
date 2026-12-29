@@ -38,7 +38,7 @@ pub fn low() -> bool {
     })
 }
 
-/// Whether only the isle you're on is kept whole (always, but for painting the laptops' ground and the tests that visit them all).
+/// Whether only the isle you're on is kept whole (always, but for painting the laptops' ground).
 pub fn one_at_a_time() -> bool {
     std::env::var_os("DRIFTWOOD_BAKE").is_none()
 }

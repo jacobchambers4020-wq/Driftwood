@@ -240,11 +240,18 @@ fn the_climb_takes_you_up_the_wall_and_you_can_walk_to_the_citadels_gate() {
 
 #[test]
 fn everybody_stands_on_something() {
-    let (g, _) = new();
-    let p = g.world.resource::<Play>().unwrap();
-    for q in &p.people {
-        let hit = g.physics.ray_hit(q.at + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("no ground under {:?} at {:?}", q.who, q.at));
-        assert!((hit.distance - 1.0).abs() < 0.3, "{:?} is {} off the ground", q.who, hit.distance - 1.0);
+    let (mut g, _) = new();
+    for n in 0..crate::isles::ISLES.len() {
+        // (only the isle you're on is there to stand on)
+        if n > 0 {
+            ferry(&mut g, n);
+        }
+        let there: Vec<(Who, Vec3)> = g.world.resource::<Play>().unwrap().people.iter().map(|q| (q.who, q.at)).filter(|q| crate::isles::nearest(q.1.truncate()) == n).collect();
+        assert!(!there.is_empty(), "nobody on isle {n}");
+        for (who, at) in there {
+            let hit = g.physics.ray_hit(at + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("no ground under {who:?} at {at:?}"));
+            assert!((hit.distance - 1.0).abs() < 0.3, "{who:?} is {} off the ground", hit.distance - 1.0);
+        }
     }
 }
 
