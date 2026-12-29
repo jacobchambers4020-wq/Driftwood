@@ -50,7 +50,7 @@ def hull(L, W, top, draft, low, put):
     put("trim", tube(np.c_[0 * tt, y(tt) + 0.01, keel(tt) - 0.03], [0.05] * 14, 6, 0.6, (1, 0, 0)))
     put("trim", tube([(0, y(0.955), keel(0.955) - 0.02), (0, y(1.0) + 0.03, keel(1.0)), (0, y(1.0) + 0.05 * L + 0.05, rim(1.0) - 0.03), (0, y(1.0) + 0.05 * L + 0.07, rim(1.0) + 0.14)], [0.05, 0.055, 0.055, 0.045], 8, 0.7, (1, 0, 0)))
     # boards to stand on
-    fl = -draft * 0.35
+    fl = 0.11                    # (over the water outside, or the sea shows in the bottom of her)
     f = lambda t: float(at(np.float64(t), (fl - keel(t)) / (rim(t) - keel(t)))[0]) - 0.03 if fl > keel(t) else 0.02
     tb = np.linspace(0.03, 0.82, 8 if low else 20)
     put("deck", slab(np.array([[(u * max(f(t), 0.02), y(t), fl) for u in np.linspace(-1, 1, 3)] for t in tb]), 0.02))
