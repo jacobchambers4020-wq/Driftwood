@@ -3,6 +3,8 @@
 use crate::isles::{Kind, ISLES};
 use crate::land::Land;
 use crate::play::{heading, where_is, Play};
+use crate::ship::{Ship, PRICES, ROWS};
+use crate::story::THINGS;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Stroke};
 use hearth_game::Orbit;
 use hearth_world::{Transform, World};
@@ -98,6 +100,30 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         let (quest, next, goal) = p.story.goal();
         let goal = goal.map(|who| where_is(p, who));
 
+        if let (Some(row), false) = (p.yard, p.paused) {
+            if let Some(s) = w.resource::<Ship>() {
+                shipyard(&g, r, u, p, s, row);
+            }
+            return;
+        }
+
+        // a glint on what's lying about to be found
+        if let (Some(eye), Some(view), true) = (w.get::<Transform>(p.camera), w.get::<hearth_game::View>(p.camera), p.map == 0 && !p.ferry && !p.journal) {
+            let t = w.resource::<hearth_world::Time>().map_or(0.0, |t| t.elapsed as f32);
+            for (n, (q, _)) in p.things.iter().enumerate().filter(|(n, t)| t.0.distance(at) < 26.0 && THINGS[*n].wanted(&p.story)) {
+                let d = eye.rotation.inverse() * (*q + glam::Vec3::Z * if THINGS[n].model == "bottle" { 0.35 } else { 1.2 } - eye.translation);
+                // (the camera looks along its own +y)
+                if d.y > 0.3 {
+                    let k = r.height() * 0.5 / (view.fov.to_radians() * 0.5).tan() / d.y;
+                    let c = r.center() + vec2(d.x, -d.z) * k;
+                    let s = (0.55 + 0.45 * (t * 3.0 + n as f32).sin()) * (1.0 - q.distance(at) / 26.0).sqrt() * 9.0 * u;
+                    for (a, b) in [(s, s * 0.16), (s * 0.16, s)] {
+                        g.add(egui::Shape::convex_polygon(vec![c - vec2(0.0, b), c + vec2(a, 0.0), c + vec2(0.0, b), c - vec2(a, 0.0)], Color32::from_rgba_unmultiplied(255, 236, 170, 215), Stroke::NONE));
+                    }
+                }
+            }
+        }
+
         // the compass
         let (mid, half) = (pos2(r.center().x, r.top() + 30.0 * u), 230.0 * u);
         g.rect_filled(Rect::from_center_size(mid, vec2(half * 2.0 + 20.0 * u, 26.0 * u)), CornerRadius::same((13.0 * u) as u8), Color32::from_black_alpha(110));
@@ -154,7 +180,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             if p.story.choices.is_empty() {
                 g.text(b.right_bottom() - vec2(20.0, 12.0) * u, Align2::RIGHT_BOTTOM, "[E] continue", FontId::proportional(13.0 * u), CREAM.gamma_multiply(0.7));
             }
-        } else if let Some(who) = p.near.filter(|_| !p.swimming && p.map == 0 && !p.ferry && !p.paused) {
+        } else if let Some(who) = p.near.filter(|_| !p.swimming && p.map == 0 && !p.ferry && !p.paused && !p.journal) {
             words(&g, pos2(r.center().x, r.bottom() - r.height() * 0.24), Align2::CENTER_CENTER, &format!("[E]  {}", who.prompt()), 18.0 * u, CREAM);
         }
 
@@ -202,6 +228,9 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             let side = vec2(-d.y, d.x);
             g.add(egui::Shape::convex_polygon(vec![c + d * 13.0 * u, c - d * 8.0 * u + side * 8.0 * u, c - d * 8.0 * u - side * 8.0 * u], Color32::from_rgb(214, 52, 44), Stroke::new(1.5 * u, Color32::WHITE)));
         }
+        if p.journal {
+            journal(&g, r, u, p);
+        }
         if p.dark > 0.0 {
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha((p.dark * 255.0) as u8));
         }
@@ -209,11 +238,98 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(165));
             let c = r.center() - vec2(0.0, 130.0 * u);
             words(&g, c, Align2::CENTER_CENTER, "Driftwood Isle", 44.0 * u, GOLD);
-            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search"), ("Tab", "Map (again: the whole sea)"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Quit")].into_iter().enumerate() {
+            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search"), ("Tab", "Map (again: the whole sea)"), ("J", "Quests"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Save and quit"), ("Backspace", if p.sure { "Again to lose everything and start over" } else { "Start a new game" })].into_iter().enumerate() {
                 let y = c.y + (52.0 + k as f32 * 26.0) * u;
                 words(&g, pos2(c.x - 18.0 * u, y), Align2::RIGHT_CENTER, key, 16.0 * u, GOLD);
                 words(&g, pos2(c.x + 18.0 * u, y), Align2::LEFT_CENTER, what, 16.0 * u, CREAM);
             }
         }
+    }
+}
+
+/// The list of quests: what's being done (pick one to follow), and what's been finished.
+fn journal(g: &egui::Painter, r: Rect, u: f32, p: &Play) {
+    g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(170));
+    let size = vec2((r.width() * 0.66).min(760.0 * u), r.height() * 0.80);
+    let b = Rect::from_center_size(r.center(), size);
+    g.rect_filled(b, CornerRadius::same(10), INK);
+    g.rect_stroke(b, CornerRadius::same(10), Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+    let x = b.left() + 30.0 * u;
+    let mut y = b.top() + 30.0 * u;
+    words(g, pos2(x, y), Align2::LEFT_CENTER, "Quests", 26.0 * u, GOLD);
+    y += 40.0 * u;
+    let active = p.story.active();
+    let followed = p.story.goal().0;
+    if active.is_empty() {
+        words(g, pos2(x, y), Align2::LEFT_CENTER, "Nothing on just now. Talk to people.", 16.0 * u, CREAM);
+        y += 34.0 * u;
+    }
+    for (k, q) in active.iter().enumerate() {
+        let on = q.name == followed;
+        words(g, pos2(x, y), Align2::LEFT_CENTER, &format!("{}   {}", k + 1, q.name), 18.0 * u, if on { GOLD } else { CREAM });
+        if on {
+            diamond(g, pos2(b.right() - 34.0 * u, y), 8.0 * u);
+        }
+        y += 24.0 * u;
+        for o in &q.objectives {
+            let over = o.done >= o.needed;
+            let text = if o.needed > 1 { format!("{}  ({} of {})", o.text, o.done, o.needed) } else { o.text.clone() };
+            let c = pos2(x + 34.0 * u, y);
+            g.circle_stroke(c, 4.5 * u, Stroke::new(1.3 * u, CREAM.gamma_multiply(0.7)));
+            if over {
+                g.circle_filled(c, 3.0 * u, GOLD);
+            }
+            words(g, pos2(x + 48.0 * u, y), Align2::LEFT_CENTER, &text, 14.0 * u, CREAM.gamma_multiply(if over { 0.5 } else { 0.95 }));
+            y += 20.0 * u;
+            // (one after another: only as far as you've got)
+            if q.in_order && !over {
+                break;
+            }
+        }
+        y += 9.0 * u;
+    }
+    let done: Vec<&str> = p.story.journal.quests.iter().filter(|q| q.state == hearth_kits::quests::State::Complete).map(|q| q.name.as_str()).collect();
+    if !done.is_empty() {
+        let text = g.layout(format!("Finished: {}", done.join(", ")), FontId::proportional(14.0 * u), CREAM.gamma_multiply(0.6), size.x - 60.0 * u);
+        g.galley(pos2(x, y), text, CREAM);
+    }
+    words(g, b.center_bottom() - vec2(0.0, 18.0 * u), Align2::CENTER_CENTER, "[1 to 9] follow one on the compass      [J] put it away", 13.0 * u, CREAM.gamma_multiply(0.8));
+}
+
+/// The shipyard's list, down the left, with the ship herself beside it.
+fn shipyard(g: &egui::Painter, r: Rect, u: f32, p: &Play, s: &Ship, row: usize) {
+    let b = Rect::from_min_size(r.left_top() + vec2(26.0, 26.0) * u, vec2(372.0, 74.0 + ROWS.len() as f32 * 37.0) * u);
+    g.rect_filled(b, CornerRadius::same(10), INK);
+    g.rect_stroke(b, CornerRadius::same(10), Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+    words(g, b.left_top() + vec2(22.0, 26.0) * u, Align2::LEFT_CENTER, "Bess Oakum's Shipyard", 21.0 * u, GOLD);
+    for (k, (name, all)) in ROWS.iter().enumerate() {
+        let y = b.top() + (68.0 + k as f32 * 37.0) * u;
+        let on = k == row;
+        if on {
+            g.rect_filled(Rect::from_min_max(pos2(b.left() + 8.0 * u, y - 16.0 * u), pos2(b.right() - 8.0 * u, y + 16.0 * u)), CornerRadius::same(6), GOLD.gamma_multiply(0.18));
+        }
+        words(g, pos2(b.left() + 22.0 * u, y), Align2::LEFT_CENTER, name, 14.5 * u, CREAM.gamma_multiply(if on { 1.0 } else { 0.7 }));
+        let c = pos2(b.left() + 254.0 * u, y);
+        words(g, c, Align2::CENTER_CENTER, all[s.trial.0[k]], 16.0 * u, if on { GOLD } else { CREAM });
+        if on {
+            for d in [-1.0f32, 1.0] {
+                let t = c + vec2(d * 102.0 * u, 0.0);
+                g.add(egui::Shape::convex_polygon(vec![t + vec2(d * 6.0, 0.0) * u, t + vec2(-d * 4.0, -7.0) * u, t + vec2(-d * 4.0, 7.0) * u], GOLD, Stroke::NONE));
+            }
+        }
+    }
+    let hull = s.trial.hull();
+    let price = if s.hulls[hull] { 0 } else { PRICES[hull] };
+    let low = r.center_bottom() - vec2(0.0, 74.0 * u);
+    words(g, low, Align2::CENTER_CENTER, &format!("The {}", s.trial.name()), 32.0 * u, GOLD);
+    let cost = match (price, s.owned) {
+        (0, false) => "Her first hull is free".to_string(),
+        (0, true) => "Paint and cloth are free".to_string(),
+        (n, _) => format!("{n} coins for the {}. You have {}", ROWS[0].1[hull].to_lowercase(), p.story.coins),
+    };
+    words(g, low + vec2(0.0, 28.0 * u), Align2::CENTER_CENTER, &cost, 15.0 * u, if price > p.story.coins { Color32::from_rgb(232, 120, 92) } else { CREAM });
+    words(g, low + vec2(0.0, 52.0 * u), Align2::CENTER_CENTER, "[W S] choose    [A D] change    [Mouse] look round    [E] build her    [Esc] not yet", 13.0 * u, CREAM.gamma_multiply(0.85));
+    if let Some((t, age)) = &p.story.news {
+        words(g, pos2(r.center().x, r.top() + 40.0 * u), Align2::CENTER_CENTER, t, 20.0 * u, GOLD.gamma_multiply(((5.0 - age) * 1.5).clamp(0.0, 1.0)));
     }
 }

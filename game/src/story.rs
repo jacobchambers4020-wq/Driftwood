@@ -15,6 +15,8 @@ pub enum Who {
     Marine,
     /// Somebody on one of the other isles (their number in `LOCALS`).
     Local(u8),
+    /// Something lying about to be found (its number in `THINGS`).
+    Thing(u8),
     /// The bell for the ferry, at every pier.
     Ferry,
     /// The railway up the Great Wall: its foot, and its top.
@@ -66,7 +68,57 @@ pub struct Local {
     pub kin: Kin,
 }
 
-pub static LOCALS: [Local; 35] = [
+/// Something to find: what the prompt says, what it is (a part of talk.txt), the isle and where on it, which way it faces, what
+/// has to have happened before it's there to be found, what's set once it has been, and the model it's drawn with.
+pub struct Thing {
+    pub prompt: &'static str,
+    pub part: &'static str,
+    pub isle: usize,
+    pub at: [f32; 2],
+    pub z: Option<f32>,
+    pub yaw: f32,
+    pub after: &'static str,
+    pub flag: &'static str,
+    pub model: &'static str,
+}
+
+const BOTTLES: u32 = 10;
+
+pub static THINGS: [Thing; 15] = [
+    Thing { prompt: "Pick up the bottle", part: "letter1", isle: 0, at: [70.0, -108.0], z: None, yaw: 0.0, after: "", flag: "bottle1", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter2", isle: 1, at: [-60.0, -68.0], z: None, yaw: 0.7, after: "", flag: "bottle2", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter3", isle: 2, at: [-58.0, -304.0], z: None, yaw: 1.4, after: "", flag: "bottle3", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter4", isle: 3, at: [-62.0, -160.0], z: None, yaw: 2.1, after: "", flag: "bottle4", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter5", isle: 4, at: [-50.0, -288.0], z: None, yaw: 2.8, after: "", flag: "bottle5", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter6", isle: 5, at: [-604.0, 26.0], z: None, yaw: 0.5, after: "", flag: "bottle6", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter7", isle: 6, at: [90.0, -202.0], z: None, yaw: 1.2, after: "", flag: "bottle7", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter8", isle: 7, at: [78.0, -244.0], z: None, yaw: 1.9, after: "", flag: "bottle8", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter9", isle: 8, at: [54.0, -132.0], z: None, yaw: 2.6, after: "", flag: "bottle9", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter10", isle: 9, at: [40.0, -190.0], z: None, yaw: 0.3, after: "", flag: "bottle10", model: "bottle" },
+    Thing { prompt: "Read the carved stone", part: "stone1", isle: 4, at: [8.0, -176.0], z: None, yaw: 1.0, after: "king", flag: "stone1", model: "stone" },
+    Thing { prompt: "Read the carved stone", part: "stone2", isle: 4, at: [64.0, -86.0], z: None, yaw: 1.7, after: "king", flag: "stone2", model: "stone" },
+    Thing { prompt: "Read the carved stone", part: "stone3", isle: 4, at: [100.0, 12.0], z: None, yaw: 2.4, after: "king", flag: "stone3", model: "stone" },
+    Thing { prompt: "Look at the board", part: "wren_plate", isle: 8, at: [-94.0, -104.0], z: None, yaw: 0.1, after: "wren", flag: "wren_found", model: "plate" },
+    Thing { prompt: "Dig here", part: "chest_open", isle: 2, at: [-130.0, -266.0], z: None, yaw: 0.8, after: "", flag: "chest", model: "chest" },
+];
+
+impl Thing {
+    /// Whether it's there just now. (Stones and boards stay where they are once they've been read.)
+    pub fn there(&self, s: &Story) -> bool {
+        match self.model {
+            "bottle" => !s.has(self.flag),
+            "chest" => s.bottles() == BOTTLES,
+            _ => true,
+        }
+    }
+
+    /// Whether there's anything to do with it.
+    pub fn wanted(&self, s: &Story) -> bool {
+        self.there(s) && !s.has(self.flag) && (self.after.is_empty() || s.has(self.after))
+    }
+}
+
+pub static LOCALS: [Local; 36] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -102,6 +154,7 @@ pub static LOCALS: [Local; 35] = [
     Local { name: "Bog Annie", part: "annie", isle: 9, at: [1.4, 9.2], z: Some(crate::place::DECK), yaw: 2.6, like: Who::Merchant, kin: Kin::Puffer },
     Local { name: "Tamsin Reed", part: "tamsin", isle: 9, at: [1.7, 0.3], z: Some(crate::place::DECK), yaw: 2.5, like: Who::Fisher, kin: Kin::Reef },
     Local { name: "Old Mudlark", part: "mudlark", isle: 9, at: [2.7, -11.0], z: Some(crate::place::DECK), yaw: 2.3, like: Who::Dockmaster, kin: Kin::Octopus },
+    Local { name: "Bess Oakum", part: "bess", isle: 6, at: [-8.0, -214.0], z: None, yaw: -2.6, like: Who::Fisher, kin: Kin::Reef },
 ];
 
 impl Who {
@@ -117,6 +170,7 @@ impl Who {
     pub fn prompt(self) -> String {
         let s = match self {
             Who::Local(n) => return format!("Talk to {}", LOCALS[n as usize].name),
+            Who::Thing(n) => return THINGS[n as usize].prompt.into(),
             Who::Ferry => "Ring for the ferry",
             Who::ClimbUp => "Ride the Climb to the top",
             Who::ClimbDown => "Ride the Climb down to the quay",
@@ -144,6 +198,8 @@ pub struct Story {
     pub choices: Vec<String>,
     /// News to show for a while, and how long it's been up (seconds).
     pub news: Option<(String, f32)>,
+    /// The quest the compass points to, if one's been picked.
+    pub tracked: Option<String>,
 }
 
 impl Story {
@@ -155,12 +211,28 @@ impl Story {
         let cart = Quest::new("cart", "The Missing Cart").in_order().after("manifest").objective("Search Red Pass for the missing cart", "seal", 1).objective("Return the cargo seal to the dockmaster", "done", 1).reward("coins", 40);
         journal.add(manifest).expect("two quests, two names");
         journal.add(cart).expect("two quests, two names");
+        let more = [
+            Quest::new("ship", "A Ship of Your Own").objective("Ask Fenn on Greenmantle for good oak", "timber", 1).objective("Ask Hettie on Millers' Down for sailcloth", "cloth", 1).objective("Ask Mother Keel on Sawtooth for an anchor", "anchor", 1).objective("Design your ship with Bess Oakum at Port Halcyon", "built", 1).objective("Go aboard your ship", "aboard", 1),
+            Quest::new("bread", "Bread for Pearls").in_order().objective("Take the loaves to Shale at the Lantern Ring", "pearls", 1).objective("Take the pearls back to Old Barley", "bread_done", 1).reward("coins", 60),
+            Quest::new("wren", "A Lantern for the Wren").in_order().objective("Search the wrecks on Sawtooth for the Wren", "wren_found", 1).objective("Tell Ila what you found", "wren_home", 1).reward("coins", 70),
+            Quest::new("king", "The Drowned King").in_order().objective("Read the carved stones on Greenmantle", "stone", 3).objective("Tell Marrable what they say", "king_done", 1).reward("coins", 80),
+            Quest::new("axle", "The Sawn Axle").in_order().after("cart").objective("Ask Barnaby Tack on Sawtooth about the saw", "saw", 1).objective("Find the man in the good boots at High Concord", "boots", 1).objective("Tell the dockmaster", "axle_done", 1),
+            Quest::new("bottles", "Letters from Captain Marrow").in_order().objective("Find Captain Marrow's letters, one on every isle", "bottle", BOTTLES).objective("Dig on the black beach of Cinder Isle", "chest", 1).reward("coins", 200),
+        ];
+        for q in more {
+            journal.add(q).expect("every quest has its own name");
+        }
         journal.refresh();
-        Story { script, flags: BTreeSet::new(), journal, coins: 0, talk: None, with: None, line: Default::default(), choices: Vec::new(), news: None }
+        Story { tracked: None, script, flags: BTreeSet::new(), journal, coins: 0, talk: None, with: None, line: Default::default(), choices: Vec::new(), news: None }
     }
 
     pub fn has(&self, f: &str) -> bool {
         self.flags.contains(f)
+    }
+
+    /// How many of Captain Marrow's letters have been found.
+    pub fn bottles(&self) -> u32 {
+        self.flags.iter().filter(|f| f.starts_with("bottle")).count() as u32
     }
 
     pub fn talking(&self) -> bool {
@@ -169,7 +241,10 @@ impl Story {
 
     fn part(&self, who: Who) -> &'static str {
         match who {
-            Who::Dockmaster if self.has("done") => "dock_done",
+            Who::Dockmaster if self.has("axle_done") || self.has("hushed") => "dock_after",
+            Who::Dockmaster if self.has("boots") => "dock_truth",
+            Who::Dockmaster if self.has("axle") => "dock_axle_wait",
+            Who::Dockmaster if self.has("done") => "dock_axle",
             Who::Dockmaster if self.has("seal") => "dock_seal",
             Who::Dockmaster if self.has("cart") => "dock_wait_cart",
             Who::Dockmaster if self.has("paid") => "dock_cart",
@@ -187,8 +262,35 @@ impl Story {
             Who::Sailor => "sailor",
             Who::Fisher => "fisher",
             Who::Marine => "marine",
-            Who::Local(n) => LOCALS[n as usize].part,
+            Who::Local(n) => self.local(LOCALS[n as usize].part),
+            Who::Thing(n) => if THINGS[n as usize].wanted(self) { THINGS[n as usize].part } else { THINGS[n as usize].model },
             Who::Ferry | Who::ClimbUp | Who::ClimbDown => "end",
+        }
+    }
+
+    /// What somebody on one of the isles has to say just now.
+    fn local(&self, part: &'static str) -> &'static str {
+        let (has, not) = (|f: &str| self.has(f), |f: &str| !self.has(f));
+        match part {
+            "bess" if has("built") => "bess_done",
+            "bess" if has("timber") && has("cloth") && has("anchor") => "bess_ready",
+            "bess" if has("ship") => "bess_wait",
+            "fenn" if has("ship") && not("timber") => "fenn_ship",
+            "hettie" if has("ship") && not("cloth") => "hettie_ship",
+            "keel" if has("ship") && not("anchor") => "keel_ship",
+            "barley" if not("bread") => "barley_bread",
+            "barley" if not("pearls") => "barley_wait",
+            "barley" if not("bread_done") => "barley_pearls",
+            "shale" if has("bread") && not("pearls") => "shale_bread",
+            "ila" if has("wren_home") => "ila_after",
+            "ila" if has("wren_found") => "ila_found",
+            "ila" if has("wren") => "ila_wait",
+            "marrable" if has("king_done") => "marrable_after",
+            "marrable" if has("stone1") && has("stone2") && has("stone3") => "marrable_done",
+            "marrable" if has("king") => "marrable_wait",
+            "tack" if has("axle") && not("saw") => "tack_saw",
+            "reyes" if has("saw") && not("boots") && not("hushed") => "reyes_lisle",
+            _ => part,
         }
     }
 
@@ -234,41 +336,97 @@ impl Story {
         }
     }
 
+    /// Something's happened that a quest may be waiting for, outside a talk.
+    pub fn note(&mut self, flag: &str) {
+        if self.flags.insert(flag.into()) {
+            self.learned(flag);
+        }
+    }
+
     fn learned(&mut self, flag: &str) {
-        if let "manifest" | "cart" = flag {
-            if self.journal.start(flag).is_ok() {
-                let name = self.journal.get(flag).map(|q| q.name.clone()).unwrap_or_default();
-                self.news = Some((format!("Quest started: {name}"), 0.0));
+        let starts = if flag.starts_with("bottle") { "bottles" } else { flag };
+        if self.journal.start(starts).is_ok() {
+            let name = self.journal.get(starts).map(|q| q.name.clone()).unwrap_or_default();
+            self.news = Some((format!("Quest started: {name}"), 0.0));
+        }
+        // (letters and stones are all alike to their quests)
+        let what = if flag.starts_with("bottle") { "bottle" } else if flag.starts_with("stone") { "stone" } else { flag };
+        if what == "bottle" {
+            self.coins += 10;
+        }
+        if flag == "axle_done" {
+            self.coins += 60;
+        }
+        let mut notes = self.journal.happened(what, 1);
+        if flag == "hushed" {
+            // the Commodore's silver ends it there
+            self.coins += 120;
+            for f in ["boots", "axle_done"] {
+                notes.extend(self.journal.happened(f, 1));
             }
         }
-        for n in self.journal.happened(flag, 1) {
+        for n in notes {
             match n {
                 Note::Completed { quest, rewards } => {
-                    let coins: u32 = rewards.iter().filter(|r| r.0 == "coins").map(|r| r.1).sum();
+                    let mut coins: u32 = rewards.iter().filter(|r| r.0 == "coins").map(|r| r.1).sum();
                     self.coins += coins;
+                    if quest == "axle" {
+                        coins = if flag == "hushed" { 120 } else { 60 };
+                    }
                     let name = self.journal.get(&quest).map(|q| q.name.clone()).unwrap_or_default();
-                    self.news = Some((format!("Quest complete: {name}   +{coins} coins"), 0.0));
+                    self.news = Some((if coins > 0 { format!("Quest complete: {name}   +{coins} coins") } else { format!("Quest complete: {name}") }, 0.0));
+                    if self.tracked.as_deref() == Some(quest.as_str()) {
+                        self.tracked = None;
+                    }
                 }
-                Note::Progress { .. } if self.news.as_ref().is_none_or(|n| n.1 > 0.5) => self.news = Some(("Quest updated".into(), 0.0)),
+                Note::Progress { done, needed, .. } if self.news.as_ref().is_none_or(|n| n.1 > 0.5) => self.news = Some((if needed > 1 { format!("{done} of {needed}") } else { "Quest updated".into() }, 0.0)),
                 _ => {}
             }
         }
     }
 
+    /// The quests being done, in the order they're listed.
+    pub fn active(&self) -> Vec<&Quest> {
+        self.journal.quests.iter().filter(|q| q.state == State::Active).collect()
+    }
+
+    /// Who to go to (or what to find) for the next thing in a quest.
+    fn target(&self, event: &str) -> Option<Who> {
+        let local = |part: &str| LOCALS.iter().position(|l| l.part == part).map(|n| Who::Local(n as u8));
+        let thing = |model: &str| THINGS.iter().position(|t| t.model == model && t.wanted(self)).map(|n| Who::Thing(n as u8));
+        match event {
+            "receipt" => Some(Who::Vale),
+            "seal" => Some(Who::Cart),
+            "paid" | "done" | "axle_done" => Some(Who::Dockmaster),
+            "timber" => local("fenn"),
+            "cloth" => local("hettie"),
+            "anchor" => local("keel"),
+            "built" => local("bess"),
+            "pearls" => local("shale"),
+            "bread_done" => local("barley"),
+            "wren_found" => thing("plate"),
+            "wren_home" => local("ila"),
+            "stone" => thing("stone"),
+            "king_done" => local("marrable"),
+            "saw" => local("tack"),
+            "boots" => local("reyes"),
+            "chest" => thing("chest"),
+            // (the letters are for finding)
+            _ => None,
+        }
+    }
+
     /// The quest to show (its name and what to do next), and who to go to.
     pub fn goal(&self) -> (String, String, Option<Who>) {
-        let active = self.journal.quests.iter().find(|q| q.state == State::Active);
-        if let Some(q) = active {
-            let next = q.objectives.iter().find(|o| o.done < o.needed).map(|o| o.text.clone()).unwrap_or_default();
-            let who = match (q.id.as_str(), self.has("receipt"), self.has("seal")) {
-                ("manifest", false, _) => Who::Vale,
-                ("cart", _, false) => Who::Cart,
-                _ => Who::Dockmaster,
-            };
-            return (q.name.clone(), next, Some(who));
+        let active = self.active();
+        let picked = self.tracked.as_ref().and_then(|t| active.iter().find(|q| q.id == *t)).or(active.first());
+        if let Some(q) = picked {
+            let next = q.objectives.iter().find(|o| o.done < o.needed);
+            let text = next.map(|o| if o.needed > 1 { format!("{} ({} of {})", o.text, o.done, o.needed) } else { o.text.clone() }).unwrap_or_default();
+            return (q.name.clone(), text, next.and_then(|o| self.target(&o.event)));
         }
         if self.has("done") {
-            return ("Driftwood Isle".into(), "Explore the island".into(), None);
+            return ("Driftwood Isle".into(), if self.has("ship") { "Explore the East Sea" } else { "Ask at Port Halcyon about a ship of your own" }.into(), None);
         }
         let what = if self.has("paid") { "Ask the dockmaster about his missing cart" } else { "Find work with the dockmaster" };
         ("Driftwood Isle".into(), what.into(), Some(Who::Dockmaster))

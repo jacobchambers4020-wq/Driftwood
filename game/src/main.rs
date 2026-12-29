@@ -10,8 +10,10 @@ mod land;
 mod laptop;
 mod place;
 mod play;
+mod save;
 mod sea;
 mod settle;
+mod ship;
 #[cfg(test)]
 mod tests;
 mod story;
@@ -176,6 +178,18 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("wreckers", 8, [5.6, -106.4], -20.0, -32.0, 2.0, 3.2, ""),
         ("mud", 9, [0.8, -2.4], 0.0, 0.0, 4.0, 3.2, ""),
         ("mixed", 6, [0.4, -177.4], 0.0, 4.0, 2.0, 3.6, ""),
+        // the shipyard (Y and the ship's number), your ship at a pier (B), the list of quests (J)
+        ("yard0", 6, [0.0, -262.0], 0.0, 0.0, 8.0, 0.0, "Y0"),
+        ("yard1", 6, [0.0, -262.0], 0.0, 0.0, 8.0, 0.0, "Y1"),
+        ("yard2", 6, [0.0, -262.0], 0.0, 0.0, 8.0, 0.0, "Y2"),
+        ("berth", 0, [0.0, pier.0 - 12.0], 180.0, 160.0, 3.0, 7.0, "B1"),
+        ("berth2", 3, [-1.0, -192.0], 180.0, 152.0, 5.0, 9.0, "B2"),
+        ("aboard", 0, [-6.2, pier.0 - 40.5], 0.0, 168.0, 10.0, 6.0, "B1"),
+        ("quests", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "J"),
+        ("letter", 0, [68.5, -110.0], -40.0, -30.0, 24.0, 3.2, ""),
+        ("stone", 4, [62.6, -87.6], -40.0, -30.0, 14.0, 3.2, "K"),
+        ("wrenboard", 8, [-92.5, -105.6], 40.0, 40.0, 24.0, 3.2, "K"),
+        ("treasure", 2, [-128.4, -267.4], 40.0, 40.0, 22.0, 3.2, "K"),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("ferry", 0, [0.0, pier.0 - 30.0], 0.0, 8.0, 12.0, 5.0, "e"),
         ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
@@ -194,21 +208,41 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
         let n = isles::nearest(at.into());
         let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at);
-        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud"].contains(&name);
+        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "yard0", "yard1", "yard2"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
-            t.translation = Vec3::new(at[0], at[1], ground.max(-1.0) + 1.0);
+            t.translation = Vec3::new(at[0], at[1], if name == "aboard" { 3.2 } else { ground.max(-1.0) + 1.0 });
         }
         if let Some(p) = g.world.resource_mut::<play::Play>() {
             p.yaw = yaw.to_radians();
         }
         let aim = |g: &mut Game| if let Some(o) = g.world.get_mut::<Orbit>(camera) { (o.yaw, o.pitch, o.distance) = (look, pitch, far) };
-        aim(&mut g);
+        if !keys.contains('Y') { aim(&mut g) }
         let hold = |g: &mut Game, on: bool, what: &str| {
             for (c, k) in [('w', K::KeyW), ('s', K::ShiftLeft), ('j', K::Space), ('e', K::KeyE), ('m', K::Tab)] {
                 if what.contains(c) { g.input_mut().set(Key(k), on) }
             }
         };
+        if keys.contains('K') || keys.contains('J') {
+            if let Some(p) = g.world.resource_mut::<play::Play>() {
+                for f in ["manifest", "ship", "timber", "bread", "wren", "king", "stone1"] { p.story.note(f) }
+                (1..=10).for_each(|n| p.story.note(&format!("bottle{n}")));
+                p.story.news = None;
+                p.journal = keys.contains('J');
+            }
+        }
+        if let Some(k) = keys.strip_prefix(['Y', 'B']).and_then(|k| k.parse::<usize>().ok()) {
+            let looks = [[0, 7, 4, 0, 2, 3, 2, 3, 1, 3, 0], [1, 1, 3, 3, 2, 0, 0, 1, 0, 2, 7], [2, 3, 0, 0, 3, 5, 1, 2, 0, 10, 3]];
+            if let Some(s) = g.world.resource_mut::<ship::Ship>() {
+                (s.design, s.trial) = (ship::Design(looks[k]), ship::Design(looks[k]));
+                s.owned = keys.starts_with('B');
+            }
+            // (her decks have to be there before anybody stands on them)
+            ship::system(&mut g.world);
+            if keys.starts_with('Y') {
+                if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.flags.insert("yard".into()); }
+            }
+        }
         if keys.contains('L') {
             let row: Vec<_> = g.world.resource_mut::<play::Play>().map(|p| {
                 let kinds = [story::Kin::Reef, story::Kin::Shark, story::Kin::Octopus, story::Kin::Angler, story::Kin::Eel, story::Kin::Puffer];
@@ -252,6 +286,10 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             g.tick(0.001);
         }
         place::bring(&mut g.world, &mut r)?;
+        if let Some(mut jobs) = g.world.remove_resource::<hearth_game::RendererJobs>() {
+            jobs.0.drain(..).for_each(|j| j(&mut g.world, &mut r));
+        }
+        g.tick(0.001);
         let rgba = shooter.shoot(&mut g, &mut r, 7)?;
         hold(&mut g, false, "wsjem");
         hearth_render::save_png(&folder.join(format!("{name}.png")), &rgba, wide, wide * 9 / 16)?;
@@ -260,7 +298,15 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if let Some(p) = g.world.resource_mut::<play::Play>() {
             (p.map, p.ferry) = (0, false);
             p.story = story::Story::new();
+            p.journal = false;
         }
+        if keys.contains('Y') {
+            if let Some(mut p) = g.world.remove_resource::<play::Play>() {
+                p.leave_yard(&mut g.world);
+                g.world.insert_resource(p);
+            }
+        }
+        if let Some(s) = g.world.resource_mut::<ship::Ship>() { s.owned = false }
         g.tick(1.0 / 60.0);
     }
     Ok(())
@@ -418,7 +464,9 @@ fn main() -> Result<(), String> {
     if let Some(folder) = std::env::var_os("DRIFTWOOD_SHOTS") {
         return shots(std::path::Path::new(&folder));
     }
-    let (g, lands, places) = game();
+    let (mut g, lands, places) = game();
+    save::begin(&mut g.world);
+    g.update.add("save", save::system);
     let settings = Settings { capture_mouse: true, fullscreen: true, render_scale: laptop::start_scale(), upscale: Upscale::Off, ..Settings::default() };
     run(g, settings, move |g, r, _| {
         if let Err(e) = dress(g, r, &lands, places) {

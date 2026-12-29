@@ -1,0 +1,129 @@
+//! The game kept between sittings: a small text file in the player's own folder, written whenever something's changed. Only the
+//! played game keeps one (pictures, films and tests don't).
+
+use crate::play::Play;
+use crate::ship::{Design, Ship};
+use hearth_kits::quests::State;
+use hearth_world::{Time, World};
+use std::path::PathBuf;
+
+/// Where it's kept, what was last written, and how long ago it was looked at.
+pub struct Kept {
+    path: PathBuf,
+    last: String,
+    since: f32,
+}
+
+fn path() -> Option<PathBuf> {
+    let base = std::env::var_os("XDG_DATA_HOME").map(PathBuf::from).or_else(|| Some(PathBuf::from(std::env::var_os("HOME")?).join(".local/share")))?;
+    Some(base.join("driftwood/save.txt"))
+}
+
+pub fn write(w: &World) -> String {
+    let (Some(p), Some(s)) = (w.resource::<Play>(), w.resource::<Ship>()) else { return String::new() };
+    let mut out = format!("driftwood 1\nisle {}\ncoins {}\nship {} {}\nhulls {}\n", p.isle, p.story.coins, s.owned as u8, s.design.write(), s.hulls.map(|h| (h as u8).to_string()).join(" "));
+    if let Some(t) = &p.story.tracked {
+        out += &format!("track {t}\n");
+    }
+    for f in &p.story.flags {
+        out += &format!("flag {f}\n");
+    }
+    for q in &p.story.journal.quests {
+        let state = match q.state { State::Active => "active", State::Complete => "complete", State::Open => "open", _ => continue };
+        out += &format!("quest {} {state} {}\n", q.id, q.objectives.iter().map(|o| o.done.to_string()).collect::<Vec<_>>().join(" "));
+    }
+    out
+}
+
+pub fn read(w: &mut World, text: &str) -> bool {
+    if text.lines().next() != Some("driftwood 1") {
+        return false;
+    }
+    let (Some(mut p), Some(mut s)) = (w.remove_resource::<Play>(), w.remove_resource::<Ship>()) else { return false };
+    let mut isle = 0;
+    for l in text.lines().skip(1) {
+        let (what, rest) = l.split_once(' ').unwrap_or((l, ""));
+        match what {
+            "isle" => isle = rest.parse().ok().filter(|n| *n < p.docks.len()).unwrap_or(0),
+            "coins" => p.story.coins = rest.parse().unwrap_or(0),
+            "track" => p.story.tracked = Some(rest.into()),
+            "flag" => { p.story.flags.insert(rest.into()); }
+            "ship" => {
+                let (own, d) = rest.split_once(' ').unwrap_or((rest, ""));
+                (s.owned, s.design) = (own == "1", Design::read(d));
+                s.trial = s.design;
+            }
+            "hulls" => rest.split_whitespace().zip(&mut s.hulls).for_each(|(v, h)| *h = v == "1"),
+            "quest" => {
+                let mut words = rest.split_whitespace();
+                let (id, state) = (words.next().unwrap_or(""), words.next().unwrap_or(""));
+                if let Some(q) = p.story.journal.quests.iter_mut().find(|q| q.id == id) {
+                    q.state = match state { "active" => State::Active, "complete" => State::Complete, _ => State::Open };
+                    q.objectives.iter_mut().zip(words).for_each(|(o, n)| o.done = n.parse().unwrap_or(0).min(o.needed));
+                }
+            }
+            _ => {}
+        }
+    }
+    let (dock, yaw) = p.docks[isle];
+    p.go(w, dock, yaw);
+    p.isle = isle;
+    w.insert_resource(p);
+    w.insert_resource(s);
+    true
+}
+
+/// Carries on from the last sitting, and keeps this one.
+pub fn begin(w: &mut World) {
+    let Some(path) = path() else { return };
+    if let Ok(text) = std::fs::read_to_string(&path) {
+        if read(w, &text) {
+            if let Some(p) = w.resource_mut::<Play>() {
+                p.story.news = Some(("Welcome back, Captain".into(), 0.0));
+            }
+        } else {
+            // (kept, not written over: it's from some other version)
+            let _ = std::fs::rename(&path, path.with_extension("old"));
+        }
+    }
+    let last = write(w);
+    w.insert_resource(Kept { path, last, since: 0.0 });
+}
+
+pub fn system(w: &mut World) {
+    let dt = w.resource::<Time>().map_or(0.0, |t| t.delta);
+    let Some(k) = w.resource_mut::<Kept>() else { return };
+    k.since += dt;
+    if k.since > 2.0 {
+        k.since = 0.0;
+        now(w);
+    }
+}
+
+/// Writes it down now, if anything's changed.
+pub fn now(w: &mut World) {
+    let text = write(w);
+    let Some(k) = w.resource_mut::<Kept>() else { return };
+    if text.is_empty() || text == k.last {
+        return;
+    }
+    // (beside it first, so a power cut can't leave half a file)
+    let half = k.path.with_extension("new");
+    let done = k.path.parent().map_or(Ok(()), std::fs::create_dir_all).and_then(|_| std::fs::write(&half, &text)).and_then(|_| std::fs::rename(&half, &k.path));
+    match done {
+        Ok(()) => k.last = text,
+        Err(e) => eprintln!("the game couldn't be saved: {e}"),
+    }
+}
+
+/// Starts all over: a fresh story, no ship.
+pub fn start_over(w: &mut World, p: &mut Play) {
+    p.story = crate::story::Story::new();
+    if let Some(s) = w.resource_mut::<Ship>() {
+        (s.owned, s.design, s.trial, s.hulls) = (false, Design::FIRST, Design::FIRST, [true, false, false]);
+    }
+    let (dock, yaw) = p.docks[0];
+    p.go(w, dock, yaw);
+    p.isle = 0;
+}
+

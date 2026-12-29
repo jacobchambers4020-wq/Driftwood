@@ -279,3 +279,143 @@ fn everybody_has_something_to_say() {
         assert!(s.talking() && !s.line.1.is_empty(), "{}", crate::story::LOCALS[n].name);
     }
 }
+
+/// By ferry to somebody (or something), and all the way through what they have to say (the first answer each time).
+fn visit(g: &mut Game, who: Who) {
+    let to = where_is(g.world.resource::<Play>().unwrap(), who);
+    let isle = crate::isles::nearest(to.truncate());
+    if g.world.resource::<Play>().unwrap().isle != isle {
+        ferry(g, isle);
+    }
+    let close = |g: &Game| g.world.resource::<Play>().unwrap().near == Some(who);
+    for k in 0..12 {
+        let d = Vec2::from_angle(k as f32 * 2.4) * (1.0 + k as f32 * 0.08);
+        put(g, to + d.extend(1.05));
+        wait(g, 0.3);
+        if close(g) && (at(g).z - 0.9 - to.z).abs() < 0.6 { break }
+    }
+    talk(g, who);
+    wait(g, 0.1);
+}
+
+fn local(part: &str) -> Who {
+    Who::Local(crate::story::LOCALS.iter().position(|l| l.part == part).unwrap() as u8)
+}
+
+fn has(g: &Game, flag: &str) -> bool {
+    g.world.resource::<Play>().unwrap().story.has(flag)
+}
+
+fn done(g: &Game, quest: &str) -> bool {
+    g.world.resource::<Play>().unwrap().story.journal.get(quest).unwrap().state == hearth_kits::quests::State::Complete
+}
+
+#[test]
+fn a_ship_can_be_earned_designed_and_boarded() {
+    let (mut g, _) = new();
+    for part in ["bess", "keel", "fenn", "hettie", "bess"] {
+        visit(&mut g, local(part));
+    }
+    assert!(g.world.resource::<Play>().unwrap().yard.is_some(), "on the slip");
+    // a galleon can't be paid for; a sloop with a shark on her bow and saffron sails is the first one, free
+    tap(&mut g, K::ArrowLeft);
+    tap(&mut g, K::KeyE);
+    assert!(!has(&g, "built"));
+    tap(&mut g, K::ArrowRight);
+    for _ in 0..3 { tap(&mut g, K::ArrowDown) }
+    tap(&mut g, K::ArrowLeft);
+    for _ in 0..4 { tap(&mut g, K::ArrowDown) }
+    tap(&mut g, K::ArrowRight);
+    tap(&mut g, K::KeyE);
+    let s = g.world.resource::<crate::ship::Ship>().unwrap();
+    assert!(s.owned && s.design.0[0] == 0 && s.design.0[3] == 6 && s.design.0[7] == 2, "{:?}", s.design);
+    assert!(g.world.resource::<Play>().unwrap().yard.is_none() && !done(&g, "ship"));
+    ferry(&mut g, 0);
+    board(&mut g, 0);
+    assert!(done(&g, "ship"));
+}
+
+/// From the pier over the plank onto her deck, and aft to the wheel.
+fn board(g: &mut Game, isle: usize) {
+    wait(g, 0.3);
+    let (b, p) = { let s = g.world.resource::<crate::ship::Ship>().unwrap(); (s.berth(isle, s.design.hull()), crate::ship::plan(s.design.hull())) };
+    let name = crate::isles::ISLES[isle].name;
+    put(g, b.plank[0] + Vec3::Z * 1.0);
+    wait(g, 0.4);
+    let in_ = (b.plank[1] - b.plank[0]).truncate().normalize();
+    walk(g, &[b.plank[1].truncate() + in_ * 1.3], 0.4);
+    let deck = b.plank[1].z - 0.09;
+    assert!((at(g).z - 0.9 - deck).abs() < 0.35, "on deck at {name}: {:?}, deck {deck}", at(g));
+    assert!(g.world.resource::<crate::ship::Ship>().unwrap().aboard(at(g)), "aboard at {name}");
+    // up a stair to the wheel: along the side she's boarded from
+    let turn = glam::Quat::from_rotation_z(b.yaw);
+    let me = (turn.inverse() * (at(g) - b.at)).truncate();
+    let on = |x: f32, y: f32| (b.at + turn * Vec3::new(x, y, 0.0)).truncate();
+    let x = me.x.signum() * p.stair.x;
+    let run = ((p.helm.y - p.deck) / 0.20).round().max(3.0) * 0.25;
+    walk(g, &[on(x * 0.45, me.y), on(x * 0.45, p.stair.y + run + 0.75), on(x, p.stair.y + run + 0.7), on(x * 0.89, p.stair.y - 0.5), on(x * 0.5, p.helm.x - 0.6)], 0.35);
+    assert!((at(g).z - 0.9 - p.helm.y).abs() < 0.3, "at the wheel at {name}: {:?}, {}", at(g), p.helm.y);
+}
+
+#[test]
+fn every_hull_can_be_boarded_at_every_pier() {
+    for hull in 0..3 {
+        let (mut g, _) = new();
+        let s = g.world.resource_mut::<crate::ship::Ship>().unwrap();
+        (s.owned, s.design.0[0]) = (true, hull);
+        for n in 0..crate::isles::ISLES.len().min(10) {
+            if n > 0 { ferry(&mut g, n) }
+            board(&mut g, n);
+        }
+    }
+}
+
+#[test]
+fn every_quest_can_be_finished_and_the_game_is_kept() {
+    let (mut g, _) = new();
+    let things = |model: &str| (0..crate::story::THINGS.len()).filter(|n| crate::story::THINGS[*n].model == model).map(|n| Who::Thing(n as u8)).collect::<Vec<_>>();
+    for who in [Who::Dockmaster, Who::Vale, Who::Dockmaster, Who::Cart, Who::Dockmaster, Who::Dockmaster, local("tack"), local("barley"), local("shale"), local("barley"), local("ila"), things("plate")[0], local("ila"), local("marrable")] {
+        visit(&mut g, who);
+    }
+    assert!(done(&g, "bread") && done(&g, "wren") && has(&g, "king"));
+    for t in things("stone") { visit(&mut g, t) }
+    visit(&mut g, local("marrable"));
+    assert!(done(&g, "king"));
+    for t in things("bottle") { visit(&mut g, t) }
+    let before = g.world.resource::<Play>().unwrap().story.coins;
+    visit(&mut g, things("chest")[0]);
+    assert!(done(&g, "bottles") && g.world.resource::<Play>().unwrap().story.coins == before + 200);
+    // kept, and read back into a new game
+    let text = crate::save::write(&g.world);
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    assert_eq!(crate::save::write(&h.world), text);
+    // the Commodore's silver ends it one way, the truth the other
+    visit(&mut g, local("reyes"));
+    assert!(has(&g, "hushed") && done(&g, "axle"));
+    let mut s = std::mem::replace(&mut h.world.resource_mut::<Play>().unwrap().story, Story::new());
+    let coins = s.coins;
+    let mut say = |who: Who, pick: usize| {
+        s.start(who);
+        for _ in 0..12 {
+            if !s.talking() { return }
+            if s.choices.is_empty() { s.next() } else { s.choose(pick) }
+        }
+    };
+    say(local("reyes"), 1);
+    say(Who::Dockmaster, 1);
+    assert!(s.has("axle_done") && s.coins == coins + 60);
+}
+
+#[test]
+fn what_theres_to_find_lies_on_the_ground() {
+    let (mut g, _) = new();
+    for n in 0..10 {
+        if n > 0 { ferry(&mut g, n) }
+        let all: Vec<Vec3> = g.world.resource::<Play>().unwrap().things.iter().map(|t| t.0).filter(|t| crate::isles::nearest(t.truncate()) == n).collect();
+        for t in all {
+            let hit = g.physics.ray_hit(t + Vec3::Z * 9.0, -Vec3::Z, 20.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap();
+            assert!((hit.distance - 9.0).abs() < 0.3, "isle {n}, {t:?}: {}", hit.distance - 9.0);
+        }
+    }
+}

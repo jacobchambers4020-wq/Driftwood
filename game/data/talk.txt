@@ -93,8 +93,31 @@ Dockmaster: That's my seal. And the axle was sawn? Somebody knew the road and kn
 Dockmaster: Forty, as promised. Keep it quiet for now. I'll want you again, sailor. [set done]
 -> end
 
-== dock_done
-Dockmaster: Still thinking about that axle. When I've got a name, I'll have work for you.
+== dock_axle
+Dockmaster: That axle. There was blue paint in the cut. Off the saw, see. And there's one man in the East Sea who sells tools and doesn't ask what for.
+Dockmaster: Barnaby Tack, on Sawtooth. Would you go and ask him what for?
+* I'll go. -> dock_axle_yes
+* Not today. -> end
+
+== dock_axle_yes
+Dockmaster: Buy something first. He talks better when you've bought something. [set axle]
+-> end
+
+== dock_axle_wait
+Dockmaster: Blue paint, Barnaby Tack, Sawtooth. And wherever he sends you after that.
+-> end
+
+== dock_truth
+Dockmaster: Lisle. The Wall's own quartermaster, selling our cargo lists. And you were offered silver to forget it?
+* A good deal of silver. -> dock_truth_end
+* I'd sooner sleep at night. -> dock_truth_end
+
+== dock_truth_end
+Dockmaster: Then this harbour owes you, and it pays. Here's sixty. And there's never a berth fee for you at Driftwood, not while I'm standing on this pier. [set axle_done]
+-> end
+
+== dock_after
+Dockmaster: Quiet week. All my carts have come home on all their wheels. I don't trust it.
 -> end
 
 == merchant
@@ -107,7 +130,8 @@ Old Tam: See that ship at the end of the pier? The Rose of Brine. Forty years I 
 * Fair winds. -> end
 
 == sailor_aboard
-Old Tam: Not without coin, or a name worth knowing. You've neither yet. Give it time.
+Old Tam: Not without coin, or a name worth knowing. You've neither yet.
+Old Tam: You don't want my ship anyway. You want your own. Bess Oakum builds them at Port Halcyon. Ring the ferry and tell her I sent you.
 -> end
 
 == fisher
@@ -153,7 +177,29 @@ Ila: We light them every dusk. A lantern for each boat that's out. We don't put 
 * They're beautiful. -> end
 
 == ila_long
-Ila: Yes.
+Ila: Yes. The low one's for the Wren. My brother's boat. He went north to the Teeth, eleven years ago in the spring.
+* I could look for her. -> ila_ask
+* I'm sorry. -> end
+
+== ila_ask
+Ila: You'd be the first in a while. Sawtooth, then. That's where the sea keeps what it takes. [set wren]
+-> end
+
+== ila_wait
+Ila: Still lit. Look among the wrecks on Sawtooth. She was white, with her name on the stern.
+-> end
+
+== ila_found
+Ila: Let me see it. Yes. He painted that. He never could make an N.
+Ila: So that's where. Thank you. It's a strange thing to be glad of.
+* Will you put the lantern out? -> ila_lit
+
+== ila_lit
+Ila: No. Leave it lit. Somebody else out there will be looking for a light. Here, he'd want you paid. [set wren_home]
+-> end
+
+== ila_after
+Ila: The Wren's lantern is the brightest on the walk now. I trim it myself.
 -> end
 
 == quill
@@ -175,6 +221,20 @@ Marine: Concord Quay. Ships of the World Government only, and whatever you are. 
 
 == gate
 Marine: High Concord. Hands where I can see them, eyes where I can't. The square's open to all till the evening bell.
+-> end
+
+== reyes_lisle
+Commodore Reyes: Good boots and new silver. That would be Quartermaster Lisle. He's been selling our cargo lists to whoever sawed that axle.
+Commodore Reyes: He'll be gone by the evening bell. I'd rather the East Sea didn't hear why. There's a hundred and twenty in this purse, and it's yours if they don't.
+* Take the purse. Say nothing. -> reyes_hush
+* The dockmaster should hear it. -> reyes_truth
+
+== reyes_hush
+Commodore Reyes: Then we understand each other. That's rarer up here than you'd think. [set hushed]
+-> end
+
+== reyes_truth
+Commodore Reyes: Yes. I suppose he should. I had to ask. I'm rather glad you said no. [set boots]
 -> end
 
 == reyes
@@ -199,12 +259,41 @@ Harbourmaster: Clock Square for buying, the Exchange up the hill for losing what
 Pim: Rope, lamps, hard biscuit, soft lies! Everything on the island comes past this clock sooner or later.
 -> end
 
+== barley_bread
+Old Barley: Half the bread in the East Sea starts in this dirt. Forty loaves of it are sat there going stale, because nobody'll carry them to the Lantern Ring.
+* I'll carry them. -> barley_yes
+* Why won't they? -> barley_why
+* That's a lot of bread. -> end
+
+== barley_why
+Old Barley: Never met a fish fellow, most of them. It's easier to be frightened of somebody you've never sold bread to.
+* I'll carry them. -> barley_yes
+* I'd best be going. -> end
+
+== barley_yes
+Old Barley: Ask for Shale, on the walk by the pier. Keep it dry. The bread, I mean. [set bread]
+-> end
+
+== barley_wait
+Old Barley: Forty loaves to Shale, at the Lantern Ring. Don't sit on them.
+-> end
+
+== barley_pearls
+Old Barley: Pearls. For bread. There's one here worth the barn.
+Old Barley: Take your share. And tell them it's forty every month, if they'll have it, and I'll bring it myself. [set bread_done]
+-> end
+
 == barley
 Old Barley: Half the bread in the East Sea started in this dirt. The other half is worse bread.
 -> end
 
 == dot
 Dot Miller: Three mills up there. The Three Sisters. When all three stop at once, we bring the washing in. Weather's coming.
+-> end
+
+== keel_ship
+Mother Keel: An anchor? Love, I've forty-one.
+Mother Keel: Have the one off the Second Chance. She was never sunk, you know. She was just left. It's a lucky anchor, that. I'll send it to Bess. [set anchor]
 -> end
 
 == keel
@@ -255,6 +344,11 @@ Murrow: Under them. The best rooms are the deep ones. You'd find them a little s
 Bibb: I'm not cross. This is just my face. When I'm cross there's a great deal more of it.
 -> end
 
+== shale_bread
+Shale: Is that the bread? It's still warm! You carried it warm across the whole sea?
+Shale: We don't use coins much. Here, pearls. Is a bag enough? We've a lot of pearls. We've got no bread at all. [set pearls]
+-> end
+
 == shale
 Shale: The lagoon's warm, the nets are full, and nobody's shot at us since spring. Best island in the East Sea.
 -> end
@@ -266,6 +360,35 @@ Marrable: Quill reads the top half of the wall. I dive for the bottom half. Betw
 
 == marrable_says
 Marrable: "Here the two peoples built together." And then a great deal of mud.
+Marrable: There were three stones that went with it. They were carried off for walls and gateposts. If somebody with legs were to go and read them...
+* I've got legs. -> marrable_yes
+* Good luck with that. -> end
+
+== marrable_yes
+Marrable: Splendid ones! Three stones, somewhere up and down the island. Read them, remember them, come back. [set king]
+-> end
+
+== marrable_wait
+Marrable: Three stones. Moss on the top, writing on the front. Don't try to bring them. I tried to bring one.
+-> end
+
+== marrable_done
+Marrable: Say them to me. Slowly.
+Marrable: "The sea rose in one night. Those with gills held up those without. They carried their king to the top of the hill, and he would not go in until the last was out of the water."
+Marrable: So he wasn't drowned at all. He was one of us. A king with gills, and they carved it seven hundred years ago, and everybody forgot.
+* That's worth remembering. -> marrable_pay
+
+== marrable_pay
+Marrable: Quill will want to write a book. I'll want to read it to him, very loudly. Take this, and thank you. [set king_done]
+-> end
+
+== marrable_after
+Marrable: We've changed the sign. It's the King's Temple now. Just the King's.
+-> end
+
+== fenn_ship
+Fenn: Bess wants oak? Then she's building. She hasn't asked for oak in a year.
+Fenn: There's a tree came down in the winter that's been waiting to be something. I'll float it over on the night tide. [set timber]
 -> end
 
 == fenn
@@ -288,8 +411,18 @@ Hob Lamplight: When the lamps in the square blow out, they send for me. I just s
 Captain Wray: Half my crew breathe air and half breathe water. We've never once lost a man overboard. We've mislaid a few.
 -> end
 
+== hettie_ship
+Hettie: Sailcloth? What's it for? No, don't tell me. If you tell me it's for a pirate, I'll have to be shocked.
+Hettie: There's a bolt I wove for a man who never came back for it. Strong as a door. Take it to Bess with my love. [set cloth]
+-> end
+
 == hettie
 Hettie: Nobody but us and the wheat. A fish fellow came through once, for bread. Took forty loaves and paid in pearls. Lovely manners.
+-> end
+
+== tack_saw
+Barnaby Tack: A saw with a blue handle. I might remember that for the price of a spoon. That's a nice spoon. Three coins, call it a gift.
+Barnaby Tack: Sold it to a fellow in very good boots. Nobody has good boots on Sawtooth. Paid in new silver, straight off the Wall, still shiny. [set saw]
 -> end
 
 == tack
@@ -310,4 +443,115 @@ Tamsin Reed: The mud keeps the big ships off, and that keeps the big ships' owne
 
 == mudlark
 Old Mudlark: I've eight arms and I've lost something in this swamp with every one of them. Sit a while. I'll tell you what.
+-> end
+
+// ---- The shipyard ----
+
+== bess
+Bess Oakum: You've the look of somebody who's stood at the end of a pier and sighed. You want a ship.
+* I do want a ship. -> bess_ask
+* I was only looking. -> end
+
+== bess_ask
+Bess Oakum: I've a slip and I've hands. What I haven't got is oak, cloth or iron.
+Bess Oakum: Fenn on Greenmantle has the oak. Hettie on Millers' Down weaves the cloth. Mother Keel on Sawtooth fishes up anchors. Say Bess sent you.
+Bess Oakum: Bring me all three and your first hull's free. I like seeing somebody's first. [set ship]
+-> end
+
+== bess_wait
+Bess Oakum: Oak from Fenn, cloth from Hettie, an anchor from Mother Keel. Any order you like. I'll sweep the slip.
+-> end
+
+== bess_ready
+Bess Oakum: It's all come in! Now then. I build her, but you say what she is. Take your time. You'll be looking at her for years.
+* Let's design her. -> bess_yard
+* Give me a moment. -> end
+
+== bess_yard
+Bess Oakum: Stand here, where you can see her properly. [set yard]
+-> end
+
+== bess_done
+Bess Oakum: How's she treating you? If you want her changed, paint's free. A bigger hull isn't.
+* Let's change her. -> bess_yard
+* She's perfect. -> end
+
+// ---- Things to be found ----
+
+== bottle
+Bottle: Empty now.
+-> end
+
+== stone
+Carved stone: Moss on the top, writing on the front, worn nearly smooth.
+-> end
+
+== plate
+Painted board: Part of a boat's stern, gone grey. The name's still there. WREN.
+-> end
+
+== chest
+Sea chest: Captain Marrow's chest. You've had the best of it already.
+-> end
+
+== stone1
+Carved stone: "The sea rose in one night." The rest has been a doorstep for a long time. [set stone1]
+-> end
+
+== stone2
+Carved stone: "Those with gills held up those without." There's a small carving under it, two hands, one webbed. [set stone2]
+-> end
+
+== stone3
+Carved stone: "They carried their king to the top of the hill, and he would not go in until the last was out of the water." [set stone3]
+-> end
+
+== wren_plate
+Painted board: Half a boat's stern, white paint gone grey, wedged under the rocks. You rub the sand off the name. WREN.
+Painted board: The board comes away in your hands. Ila will want to know. [set wren_found]
+-> end
+
+== chest_open
+Black sand: Two feet down the spade hits wood. A sea chest, with an M burned in the lid.
+Captain Marrow: "If you're reading this you found all ten, and you're as stubborn as I am. Good. Buy a ship. Don't bury things. It's a silly way to keep them. - Y. Marrow" [set chest]
+-> end
+
+== letter1
+Captain Marrow: "To whoever walks this beach. I am Ysolde Marrow, and I have hidden something, and I've put ten letters in ten bottles, one for every isle in this sea." [set bottle1]
+-> end
+
+== letter2
+Captain Marrow: "Gullrest. The woman who keeps the light waved at me. In thirty years at sea I can count the waves on one hand." [set bottle2]
+-> end
+
+== letter3
+Captain Marrow: "Cinder Isle. The sand's black and it never gets cold. If I wanted a thing to stay warm, this is where I'd put it." [set bottle3]
+-> end
+
+== letter4
+Captain Marrow: "The Lantern Ring. My navigator was born here, under the water. She tells me the maps have it upside down. All the good parts are below." [set bottle4]
+-> end
+
+== letter5
+Captain Marrow: "Greenmantle. We stayed a month. Half the crew learned to dive and the other half learned to climb trees, and nobody would say which was which." [set bottle5]
+-> end
+
+== letter6
+Captain Marrow: "Below the Wall. They asked my business. I said I was hiding treasure. They laughed and stamped the form." [set bottle6]
+-> end
+
+== letter7
+Captain Marrow: "Port Halcyon. I sold the ship today. I didn't look back at her. That's a lie. I looked back the whole way up the hill." [set bottle7]
+-> end
+
+== letter8
+Captain Marrow: "Millers' Down. A farmer offered me a cottage and I nearly said yes. I still think about that kitchen." [set bottle8]
+-> end
+
+== letter9
+Captain Marrow: "Sawtooth. I know nine of these wrecks by name. I took my hat off for all of them." [set bottle9]
+-> end
+
+== letter10
+Captain Marrow: "Tanglefoot. The last bottle. I'm too old to go back for it, so it's yours. Remember which sand was warm." [set bottle10]
 -> end

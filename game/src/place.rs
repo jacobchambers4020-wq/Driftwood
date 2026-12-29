@@ -159,9 +159,10 @@ impl Place {
             }
         }
         p.add(pier.finish(), Mat4::IDENTITY, true);
+        // (the pier's west side is kept clear for the captain's own ship)
         // ships: the Rose of Brine alongside the landing, fishing boats, a wreck on the east beach
         p.float(harbor::tall_ship(7, 36.0, false), Mat4::from_translation(Vec3::new(0.0, end - 6.6, 0.0)), 36.0);
-        for (k, (x, y, yaw)) in [(-6.2f32, 24.0f32, 1.4f32), (6.0, 30.0, 1.75), (-6.4, 40.0, 1.6), (17.5, 11.0, 0.5)].into_iter().enumerate() {
+        for (k, (x, y, yaw)) in [(6.0f32, 30.0f32, 1.75f32), (17.5, 11.0, 0.5)].into_iter().enumerate() {
             p.float(landmarks::boat(3 + k as u64 * 5, 7.0), Mat4::from_rotation_translation(Quat::from_rotation_z(yaw), Vec3::new(x, end + y, 0.0)), 7.0);
         }
         let mut shore = Vec2::new(0.94, -0.34).normalize() * 100.0;

@@ -6,7 +6,8 @@ use crate::body::{self, Doing, Look, Wardrobe};
 use crate::isles::{nearest, FOOT, ISLES, LIP, QUAY, TOP};
 use crate::land::{Land, VILLAGE};
 use crate::place::{Place, DECK};
-use crate::story::{Kin, Story, Who, LOCALS};
+use crate::ship::{self, Ship};
+use crate::story::{Kin, Story, Who, LOCALS, THINGS};
 use glam::{Quat, Vec2, Vec3};
 use hearth_game::{Control, Game, Input, Orbit, SunLight, View, Walker};
 use hearth_physics::{Body, Shape, ShapeKind};
@@ -47,10 +48,18 @@ pub struct Play {
     tip: f32,
     pub people: Vec<Person>,
     pub cart: Vec3,
+    /// Where each of the things to be found lies, and what's drawn there.
+    pub things: Vec<(Vec3, Vec<Entity>)>,
     pub near: Option<Who>,
     pub story: Story,
     /// The map: 0 put away, 1 the isle you're on, 2 the whole sea.
     pub map: u8,
+    /// The list of quests.
+    pub journal: bool,
+    /// At the shipyard: the row being chosen from.
+    pub yard: Option<usize>,
+    /// Asked to start all over (once more does it).
+    pub sure: bool,
     /// Choosing where the ferry goes.
     pub ferry: bool,
     /// The isle you're at (the last one, out at sea).
@@ -114,7 +123,7 @@ fn clothes_of(who: Who) -> Look {
             }
             Look { hair: [[196, 190, 184], [122, 70, 38], [70, 48, 36], [34, 26, 26], [172, 150, 120], [92, 44, 30]][k % 6], coat: [[70, 88, 104], [96, 74, 52], [74, 50, 44], [40, 96, 100], [92, 98, 58], [66, 98, 62]][k % 6], shirt: [[206, 190, 160], [150, 160, 170], [190, 176, 150], [226, 150, 84], [214, 204, 186], [200, 206, 180]][k % 6], ..l }
         }
-        Who::Cart | Who::Ferry | Who::ClimbUp | Who::ClimbDown => plain,
+        Who::Cart | Who::Thing(_) | Who::Ferry | Who::ClimbUp | Who::ClimbDown => plain,
     }
 }
 
@@ -167,15 +176,26 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         body::joints(w, root, n as f32 * 1.7);
         people.push(Person { who: Who::Local(n as u8), root, at, yaw: l.yaw, home: l.yaw });
     }
+    let things = THINGS.iter().map(|t| {
+        let (p, isle) = (Vec2::from(t.at), &ISLES[t.isle]);
+        (p.extend(t.z.unwrap_or_else(|| lands[t.isle].at(p))) + isle.at.extend(0.0), Vec::new())
+    }).collect();
+    Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at.extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, near: None, story: Story::new(), map: 0, ferry: false, isle: 0, docks, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, sure: false, map: 0, ferry: false, isle: 0, docks, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
     }
     input.bind("walk", Control::Key(KeyCode::AltLeft));
     input.bind("quit", Control::Key(KeyCode::F10));
+    input.bind("journal", Control::Key(KeyCode::KeyJ));
+    input.bind("over", Control::Key(KeyCode::Backspace));
+    for (name, keys) in [("pick_up", [KeyCode::ArrowUp, KeyCode::KeyW]), ("pick_down", [KeyCode::ArrowDown, KeyCode::KeyS]), ("pick_left", [KeyCode::ArrowLeft, KeyCode::KeyA]), ("pick_right", [KeyCode::ArrowRight, KeyCode::KeyD])] {
+        keys.into_iter().for_each(|k| input.bind(name, Control::Key(k)));
+    }
     g.update.add("play", system);
+    g.update.add("ship", ship::system);
 }
 
 /// Puts everybody's drawn shapes on.
@@ -183,6 +203,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     let p = w.resource::<Play>().ok_or("the game hasn't begun")?;
     let mut all = vec![(p.figure, captain_look())];
     all.extend(p.people.iter().map(|q| (q.root, look_of(q.who))));
+    let spots: Vec<Vec3> = p.things.iter().map(|t| t.0).collect();
     if crate::low() {
         // no moving shadows on a small card: a soft dark patch under everybody's feet instead
         let n = 64usize;
@@ -195,6 +216,28 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
             w.set_parent(e, Some(*root))?;
             w.insert(e, hearth_game::Model { mesh, material: hearth_render::Material { color: [0.02, 0.025, 0.035, 0.62], roughness: 1.0, texture, no_shadow: true, ..Default::default() } });
         }
+    }
+    let (found, notes) = hearth_game::models::upload(r, hearth_assets::load(&body::data("things.glb"))?);
+    notes.iter().for_each(|n| eprintln!("things.glb: {n}"));
+    let mut drawn = Vec::new();
+    for (t, at) in THINGS.iter().zip(spots) {
+        let mut parts = Vec::new();
+        let size = if t.model == "bottle" { 1.35 } else { 1.0 };
+        for (part, m, node) in found.parts_with_nodes() {
+            if found.file.nodes[node].name == t.model {
+                let all = glam::Mat4::from_scale_rotation_translation(Vec3::splat(size), Quat::from_rotation_z(t.yaw), at) * m;
+                let (scale, rotation, translation) = all.to_scale_rotation_translation();
+                let e = w.spawn();
+                w.insert(e, Transform { translation, rotation, scale });
+                w.insert(e, part);
+                w.insert(e, hearth_game::Hidden);
+                parts.push(e);
+            }
+        }
+        drawn.push(parts);
+    }
+    if let Some(p) = w.resource_mut::<Play>() {
+        p.things.iter_mut().zip(drawn).for_each(|(t, d)| t.1 = d);
     }
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
@@ -223,23 +266,48 @@ fn frame(p: &mut Play, w: &mut World) {
     let motion = Vec2::new(i.axis("move_x"), i.axis("move_y")).clamp_length_max(1.0);
     let (sprint, stroll, jump, act) = (i.held("sprint"), i.held("walk"), i.pressed("jump"), i.pressed("interact"));
     let (map, menu, rescue) = (i.pressed("map"), i.pressed("menu"), i.pressed("reload"));
-    let quit = i.pressed("quit");
+    let (quit, journal, over) = (i.pressed("quit"), i.pressed("journal"), i.pressed("over"));
+    let pick = [i.pressed("pick_down") as i32 - i.pressed("pick_up") as i32, i.pressed("pick_right") as i32 - i.pressed("pick_left") as i32];
     let answer = (1..=10).find(|n| i.pressed(&format!("answer{n}")));
     let wheel = i.wheel;
     if menu {
-        if p.ferry { p.ferry = false } else if p.map > 0 { p.map = 0 } else { p.paused = !p.paused }
+        p.sure = false;
+        if p.yard.is_some() { p.leave_yard(w) } else if p.journal { p.journal = false } else if p.ferry { p.ferry = false } else if p.map > 0 { p.map = 0 } else { p.paused = !p.paused }
         // the mouse is let go while it's paused
         if let Some(m) = w.resource_mut::<hearth_game::ui::Pointer>() {
             m.free = p.paused;
         }
     }
-    if map && !p.paused {
+    let clear = !p.paused && !p.story.talking() && p.yard.is_none();
+    if journal && clear {
+        (p.journal, p.map, p.ferry) = (!p.journal, 0, false);
+    }
+    if let (true, Some(n)) = (p.journal, answer) {
+        // (the compass follows the one that's picked)
+        if let Some(id) = p.story.active().get(n - 1).map(|q| q.id.clone()) {
+            p.story.tracked = Some(id);
+        }
+    }
+    if over && p.paused {
+        if p.sure {
+            (p.sure, p.paused) = (false, false);
+            if let Some(m) = w.resource_mut::<hearth_game::ui::Pointer>() {
+                m.free = false;
+            }
+            crate::save::start_over(w, p);
+        } else {
+            p.sure = true;
+        }
+    }
+    if map && clear {
+        p.journal = false;
         (p.map, p.ferry) = ((p.map + 1) % 3, false);
     }
     if quit {
+        crate::save::now(w);
         std::process::exit(0);
     }
-    let still = p.paused || p.map > 0 || p.ferry || p.story.talking();
+    let still = p.paused || p.map > 0 || p.ferry || p.journal || p.yard.is_some() || p.story.talking();
     let Some(at) = w.get::<Transform>(p.captain).map(|t| t.translation) else { return };
     let look = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.yaw.to_radians());
     let grounded = w.get::<Walker>(p.captain).is_some_and(|k| k.grounded);
@@ -318,19 +386,25 @@ fn frame(p: &mut Play, w: &mut World) {
     if let Some(o) = w.get_mut::<Orbit>(p.camera) {
         let side = 0.38 * (o.distance / 4.0).min(1.0);
         o.look_at = o.look_at.lerp(Quat::from_rotation_z(look) * (Vec3::X * side) + Vec3::Z * if p.swimming { 0.75 } else { 0.62 }, 1.0 - (-dt * 12.0).exp());
-        if !still {
+        if p.yard.is_some() {
+            o.yaw += dt * 5.0;
+        }
+        if !still || p.yard.is_some() {
             o.distance = (o.distance * (1.0 - wheel * 0.1)).clamp(o.min_distance, o.max_distance);
         }
-        o.turn = if still { 0.0 } else { 1.0 };
+        o.turn = if still && (p.yard.is_none() || p.paused) { 0.0 } else { 1.0 };
     }
     if let Some(v) = w.get_mut::<View>(p.camera) {
         v.fov += (if running { 67.0 } else { 62.0 } - v.fov) * (1.0 - (-dt * 4.0).exp());
     }
 
     // who's near, and talking to them
-    let spots = p.people.iter().map(|q| (q.who, q.at)).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)));
+    let found = p.things.iter().enumerate().filter(|(n, _)| THINGS[*n].there(&p.story)).map(|(n, t)| (Who::Thing(n as u8), t.0));
+    let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)));
     p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
-    if p.paused || p.map > 0 || p.ferry {
+    if p.yard.is_some() && !p.paused {
+        p.choose_ship(w, pick, act);
+    } else if p.paused || p.map > 0 || p.ferry || p.journal {
         // nothing
     } else if p.story.talking() {
         match answer {
@@ -351,13 +425,31 @@ fn frame(p: &mut Play, w: &mut World) {
         }
     }
     if let Some(who) = p.story.with {
-        let s = p.people.iter().find(|q| q.who == who).map_or(p.cart, |q| q.at);
+        let s = where_is(p, who);
         p.yaw = turn_to(p.yaw, heading((s - now).truncate()), dt * 6.0);
     }
     if let Some(n) = &mut p.story.news {
         n.1 += dt;
         if n.1 > 5.0 {
             p.story.news = None;
+        }
+    }
+    // a talk that ends at the shipyard's gate
+    if p.story.has("yard") && !p.story.talking() {
+        p.story.flags.remove("yard");
+        p.enter_yard(w);
+    }
+    if p.story.has("built") && !p.story.has("aboard") && w.resource::<Ship>().is_some_and(|s| s.aboard(now)) {
+        p.story.note("aboard");
+        let name = w.resource::<Ship>().map(|s| s.design.name()).unwrap_or_default();
+        p.story.news = Some((format!("Welcome aboard the {name}, Captain"), 0.0));
+    }
+    for (n, (at, parts)) in p.things.iter().enumerate() {
+        let gone = at.distance(now) > 160.0 || !THINGS[n].there(&p.story);
+        for &e in parts {
+            if w.has::<hearth_game::Hidden>(e) != gone {
+                if gone { w.insert(e, hearth_game::Hidden) } else { w.remove::<hearth_game::Hidden>(e); }
+            }
         }
     }
     let with = p.story.with;
@@ -394,6 +486,67 @@ const CLIMB: [Vec3; 2] = [Vec3::new(ISLES_CONCORD.x - LIP - FOOT - 9.0, ISLES_CO
 const ISLES_CONCORD: Vec2 = crate::isles::CONCORD;
 
 impl Play {
+    /// Onto the shipyard's slip: the camera goes round the ship while she's designed.
+    fn enter_yard(&mut self, w: &mut World) {
+        self.yard = Some(0);
+        if let Some(s) = w.resource_mut::<Ship>() {
+            s.trial = s.design;
+        }
+        self.look_at_ship(w, true);
+    }
+
+    fn look_at_ship(&self, w: &mut World, first: bool) {
+        let Some((d, yaw)) = w.resource::<Ship>().map(|s| (s.trial, s.berth(ship::YARD, s.trial.hull()).yaw)) else { return };
+        let long = ship::plan(d.hull()).long;
+        if let Some(o) = w.get_mut::<Orbit>(self.camera) {
+            (o.target, o.look_at, o.keep_clear) = ("My ship".into(), Vec3::Z * long * 0.36, false);
+            (o.min_distance, o.max_distance, o.distance) = (long * 0.5, long * 2.6, long * 1.62);
+            if first {
+                (o.yaw, o.pitch) = (yaw.to_degrees() + 62.0, 7.0);
+            }
+        }
+    }
+
+    pub fn leave_yard(&mut self, w: &mut World) {
+        self.yard = None;
+        let bess = LOCALS.iter().position(|l| l.part == "bess").map_or(self.yaw, |n| heading((where_is(self, Who::Local(n as u8)) - self.docks[ship::YARD].0).truncate()));
+        if let Some(o) = w.get_mut::<Orbit>(self.camera) {
+            (o.target, o.look_at, o.keep_clear) = ("Captain".into(), Vec3::Z * 0.62, true);
+            (o.min_distance, o.max_distance, o.distance) = (1.6, 10.0, 4.0);
+            (o.yaw, o.pitch) = (bess.to_degrees(), 10.0);
+        }
+    }
+
+    /// The shipyard's list: up and down it, along a row, and having her built.
+    fn choose_ship(&mut self, w: &mut World, pick: [i32; 2], build: bool) {
+        let Some(row) = self.yard else { return };
+        let row = (row as i32 + pick[0]).rem_euclid(ship::ROWS.len() as i32) as usize;
+        self.yard = Some(row);
+        if pick[1] != 0 {
+            if let Some(s) = w.resource_mut::<Ship>() {
+                s.trial.turn(row, pick[1]);
+            }
+            if row == 0 {
+                self.look_at_ship(w, false);
+            }
+        }
+        if build {
+            let Some(s) = w.resource_mut::<Ship>() else { return };
+            let hull = s.trial.hull();
+            let price = if s.hulls[hull] { 0 } else { ship::PRICES[hull] };
+            if self.story.coins < price {
+                self.story.news = Some((format!("A {} costs {price} coins. You have {}", ship::ROWS[0].1[hull].to_lowercase(), self.story.coins), 0.0));
+                return;
+            }
+            self.story.coins -= price;
+            (s.hulls[hull], s.design, s.owned) = (true, s.trial, true);
+            let name = s.design.name();
+            self.story.note("built");
+            self.story.news = Some((format!("The {name} is yours. She's at the pier"), 0.0));
+            self.leave_yard(w);
+        }
+    }
+
     /// Puts the captain somewhere, rested, looking the way they face; the picture comes back up from black. Where their middle is.
     pub fn go(&mut self, w: &mut World, feet: Vec3, yaw: f32) -> Vec3 {
         let now = feet + Vec3::Z * MIDDLE;
@@ -413,5 +566,8 @@ impl Play {
 
 /// Where a goal is on the ground.
 pub fn where_is(p: &Play, who: Who) -> Vec3 {
+    if let Who::Thing(n) = who {
+        return p.things[n as usize].0;
+    }
     p.people.iter().find(|q| q.who == who).map_or(p.cart, |q| q.at)
 }

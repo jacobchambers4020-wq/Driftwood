@@ -106,7 +106,8 @@ fn boats(p: &mut Place, land: &Land, list: &[(f32, f32, f32, f32)]) {
     let (from, way, _) = land.isle.pier;
     let side = Vec2::new(-way.y, way.x);
     let foot = from + way * p.pier.0;
-    for (k, &(out, off, turn, long)) in list.iter().enumerate() {
+    // (that side of the pier's kept clear for the captain's own ship)
+    for (k, &(out, off, turn, long)) in list.iter().enumerate().filter(|b| b.1 .1 > 0.0) {
         p.float(landmarks::boat(3 + k as u64 * 5, long), set((foot + way * out + side * off).extend(0.0), way.y.atan2(way.x) + turn), long);
     }
 }
@@ -961,7 +962,7 @@ fn concord(p: &mut Place, _: &Land) {
         p.add(landmarks::wall_tower(41, 18.0), set(Vec3::new(-632.0, s * 100.0, QUAY), 0.0) * Mat4::from_scale(Vec3::new(1.6, 1.6, 1.0)), true);
     }
     // the fleet, alongside the mole and lying off
-    for (k, (x, y, turn, long)) in [(-692.0f32, 13.0f32, 3.2f32, 40.0f32), (-700.0, -14.0, 0.1, 44.0), (-745.0, 85.0, 2.5, 46.0), (-760.0, -96.0, 0.5, 42.0)].into_iter().enumerate() {
+    for (k, (x, y, turn, long)) in [(-692.0f32, 42.0f32, 3.2f32, 40.0f32), (-700.0, -14.0, 0.1, 44.0), (-745.0, 85.0, 2.5, 46.0), (-760.0, -96.0, 0.5, 42.0)].into_iter().enumerate() {
         p.float(harbor::tall_ship(11 + k as u64 * 3, long, k % 2 == 0), set(Vec3::new(x, y, 0.0), turn), long);
     }
     // heath and pines outside the walls
