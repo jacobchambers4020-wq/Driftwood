@@ -3,8 +3,10 @@
 use crate::isles::{Kind, ISLES};
 use crate::land::Land;
 use crate::play::{heading, where_is, Play, PAGE};
-use crate::ship::{Ship, PRICES, ROWS};
-use crate::story::THINGS;
+use crate::bench::{list, NEEDS, STUFF};
+use crate::sail;
+use crate::ship::{Lies, Ship, PRICES, ROWS};
+use crate::story::{Class, Who, THINGS};
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Stroke};
 use hearth_game::Orbit;
 use hearth_world::{Transform, World};
@@ -102,7 +104,14 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         let at = w.get::<Transform>(p.captain).map_or(glam::Vec3::ZERO, |t| t.translation);
         let look = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.yaw.to_radians());
         let (quest, next, goal) = p.story.goal();
-        let goal = goal.map(|who| where_is(p, who));
+        let ship = w.resource::<Ship>();
+        let helm = ship.and_then(|s| s.helm.as_ref());
+        let goal = goal.and_then(|who| if who == Who::Wheel { ship.and_then(|s| s.wheel()) } else { Some(where_is(p, who)) }).filter(|_| helm.is_none() || p.story.goal().2 != Some(Who::Wheel));
+
+        if let (Some(row), false) = (p.choosing, p.paused) {
+            classes(&g, r, u, row);
+            return;
+        }
 
         if let (Some(row), false) = (p.yard, p.paused) {
             if let Some(s) = w.resource::<Ship>() {
@@ -114,13 +123,16 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         // a glint on what's lying about to be found
         if let (Some(eye), Some(view), true) = (w.get::<Transform>(p.camera), w.get::<hearth_game::View>(p.camera), p.map == 0 && !p.ferry && !p.journal) {
             let t = w.resource::<hearth_world::Time>().map_or(0.0, |t| t.elapsed as f32);
-            for (n, (q, _)) in p.things.iter().enumerate().filter(|(n, t)| t.0.distance(at) < 26.0 && THINGS[*n].wanted(&p.story)) {
-                let d = eye.rotation.inverse() * (*q + glam::Vec3::Z * if THINGS[n].model == "bottle" { 0.35 } else { 1.2 } - eye.translation);
+            let sees = if p.story.class == Some(Class::Marksman) { 60.0 } else { 26.0 };
+            let things = p.things.iter().enumerate().filter(|(n, _)| THINGS[*n].wanted(&p.story)).map(|(n, t)| (t.0, if THINGS[n].model == "bottle" { 0.35 } else { 1.2 }));
+            let piles = p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(_, t)| (t.0, 0.9));
+            for (n, (q, up)) in things.chain(piles).enumerate().filter(|(_, t)| t.0.distance(at) < sees) {
+                let d = eye.rotation.inverse() * (q + glam::Vec3::Z * up - eye.translation);
                 // (the camera looks along its own +y)
                 if d.y > 0.3 {
                     let k = r.height() * 0.5 / (view.fov.to_radians() * 0.5).tan() / d.y;
                     let c = r.center() + vec2(d.x, -d.z) * k;
-                    let s = (0.55 + 0.45 * (t * 3.0 + n as f32).sin()) * (1.0 - q.distance(at) / 26.0).sqrt() * 9.0 * u;
+                    let s = (0.55 + 0.45 * (t * 3.0 + n as f32).sin()) * (1.0 - q.distance(at) / sees).sqrt() * 9.0 * u;
                     for (a, b) in [(s, s * 0.16), (s * 0.16, s)] {
                         g.add(egui::Shape::convex_polygon(vec![c - vec2(0.0, b), c + vec2(a, 0.0), c + vec2(0.0, b), c - vec2(a, 0.0)], Color32::from_rgba_unmultiplied(255, 236, 170, 215), Stroke::NONE));
                     }
@@ -153,6 +165,15 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         words(&g, tl, Align2::LEFT_TOP, &quest, 19.0 * u, GOLD);
         words(&g, tl + vec2(0.0, 26.0 * u), Align2::LEFT_TOP, &next, 14.5 * u, CREAM);
         words(&g, r.right_top() + vec2(-24.0, 22.0) * u, Align2::RIGHT_TOP, &format!("{} coins", p.story.coins), 17.0 * u, GOLD);
+        if p.story.class == Some(Class::Shipwright) {
+            for k in 0..3 {
+                words(&g, r.right_top() + vec2(-24.0, 46.0 + k as f32 * 19.0) * u, Align2::RIGHT_TOP, &format!("{} {}", p.story.stock[k], STUFF[k]), 14.0 * u, CREAM);
+            }
+        }
+        if let (Some(s), Some(h), true) = (ship, helm, p.map == 0 && !p.paused && !p.journal) {
+            let t = w.resource::<hearth_world::Time>().map_or(0.0, |t| t.elapsed as f32);
+            sailing(&g, r, u, s, h, t);
+        }
 
         // stamina, when it isn't full
         if p.stamina < 99.5 {
@@ -224,7 +245,19 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", row + 1, i.name, if here { "  (here)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
                 }
                 words(&g, pos2(x, r.center().y + 150.0 * u), Align2::LEFT_CENTER, "0   More isles", 18.0 * u, GOLD);
-                words(&g, pos2(x, r.center().y + 196.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
+                if ship.is_some_and(|s| s.owned && s.lies != Lies::Pier(p.isle)) {
+                    words(&g, pos2(x, r.center().y + 182.0 * u), Align2::LEFT_CENTER, "Q   Send for your ship", 18.0 * u, GOLD);
+                }
+                words(&g, pos2(x, r.center().y + 218.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
+            }
+            // her own ship, where she lies
+            if let Some(s) = ship.filter(|s| s.owned && s.helm.is_none()) {
+                let c = on(s.spot(s.design.hull(), s.lies).0.truncate());
+                if b.contains(c) {
+                    let hull = [vec2(-9.0, -1.0), vec2(9.0, -1.0), vec2(6.0, 6.0), vec2(-6.0, 6.0)].map(|v| c + v * u).to_vec();
+                    g.add(egui::Shape::convex_polygon(hull, Color32::from_rgb(92, 56, 30), Stroke::new(1.0 * u, CREAM)));
+                    g.add(egui::Shape::convex_polygon(vec![c + vec2(-1.0, -14.0) * u, c + vec2(8.0, -3.0) * u, c + vec2(-1.0, -3.0) * u], CREAM, Stroke::new(1.0 * u, Color32::from_black_alpha(160))));
+                }
             }
             if let Some(q) = goal.filter(|q| b.contains(on(q.truncate()))) {
                 diamond(&g, on(q.truncate()) - vec2(0.0, 14.0 * u), 10.0 * u);
@@ -243,13 +276,60 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(165));
             let c = r.center() - vec2(0.0, 130.0 * u);
             words(&g, c, Align2::CENTER_CENTER, "Driftwood Isle", 44.0 * u, GOLD);
-            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search"), ("Tab", "Map (again: the whole sea)"), ("J", "Quests"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Save and quit"), ("Backspace", if p.sure { "Again to lose everything and start over" } else { "Start a new game" })].into_iter().enumerate() {
+            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search, take the wheel"), ("Tab", "Map (again: the whole sea)"), ("J", "Quests"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Save and quit"), ("Backspace", if p.sure { "Again to lose everything and start over" } else { "Start a new game" })].into_iter().enumerate() {
                 let y = c.y + (52.0 + k as f32 * 26.0) * u;
                 words(&g, pos2(c.x - 18.0 * u, y), Align2::RIGHT_CENTER, key, 16.0 * u, GOLD);
                 words(&g, pos2(c.x + 18.0 * u, y), Align2::LEFT_CENTER, what, 16.0 * u, CREAM);
             }
         }
     }
+}
+
+/// What were you, before you were a captain?
+fn classes(g: &egui::Painter, r: Rect, u: f32, row: usize) {
+    g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(150));
+    let size = vec2(640.0, 396.0) * u;
+    let b = Rect::from_center_size(r.center(), size);
+    g.rect_filled(b, CornerRadius::same(10), INK);
+    g.rect_stroke(b, CornerRadius::same(10), Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+    words(g, b.center_top() + vec2(0.0, 36.0 * u), Align2::CENTER_CENTER, "What are you, Captain?", 28.0 * u, GOLD);
+    for (k, c) in Class::ALL.iter().enumerate() {
+        let y = b.top() + (100.0 + k as f32 * 66.0) * u;
+        let on = k == row;
+        if on {
+            g.rect_filled(Rect::from_min_max(pos2(b.left() + 16.0 * u, y - 30.0 * u), pos2(b.right() - 16.0 * u, y + 30.0 * u)), CornerRadius::same(6), GOLD.gamma_multiply(0.18));
+        }
+        words(g, pos2(b.left() + 34.0 * u, y - 11.0 * u), Align2::LEFT_CENTER, &format!("{}   {}", k + 1, c.name()), 20.0 * u, if on { GOLD } else { CREAM });
+        words(g, pos2(b.left() + 62.0 * u, y + 13.0 * u), Align2::LEFT_CENTER, c.about(), 14.5 * u, CREAM.gamma_multiply(if on { 1.0 } else { 0.7 }));
+    }
+    words(g, b.center_bottom() - vec2(0.0, 24.0 * u), Align2::CENTER_CENTER, "[W S] choose    [E] that's me", 13.0 * u, CREAM.gamma_multiply(0.85));
+}
+
+/// At the wheel: how much sail, how fast, where the wind is, and what the keys do.
+fn sailing(g: &egui::Painter, r: Rect, u: f32, s: &Ship, h: &sail::Helm, t: f32) {
+    let low = r.center_bottom() - vec2(0.0, 26.0 * u);
+    words(g, low, Align2::CENTER_CENTER, "[W S] more sail, less    [A D] steer    [R] back to the pier", 13.0 * u, CREAM.gamma_multiply(0.85));
+    let e = h.offer.map_or("[E]  Drop anchor".to_string(), |n| format!("[E]  Moor at {}", ISLES[n].name));
+    words(g, low - vec2(0.0, 28.0 * u), Align2::CENTER_CENTER, &e, if h.offer.is_some() { 20.0 } else { 14.0 } * u, if h.offer.is_some() { GOLD } else { CREAM });
+    // the wind, as it's felt from the wheel: up is the way she's heading
+    let c = r.right_bottom() + vec2(-86.0, -96.0) * u;
+    let big = 46.0 * u;
+    g.circle_filled(c, big + 6.0 * u, Color32::from_black_alpha(120));
+    g.circle_stroke(c, big + 6.0 * u, Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)));
+    g.add(egui::Shape::convex_polygon(vec![c + vec2(0.0, -20.0) * u, c + vec2(7.0, -4.0) * u, c + vec2(5.0, 18.0) * u, c + vec2(-5.0, 18.0) * u, c + vec2(-7.0, -4.0) * u], Color32::from_rgb(120, 78, 44), Stroke::new(1.0 * u, CREAM.gamma_multiply(0.7))));
+    let (blows, hard) = sail::wind(t);
+    let a = blows - h.yaw;
+    let (d, side) = (vec2(-a.sin(), -a.cos()), vec2(a.cos(), -a.sin()));
+    let tip = c - d * (big - 20.0 * u);
+    g.line_segment([c - d * (big + 2.0 * u), tip], Stroke::new((2.0 + 2.5 * hard) * u, Color32::from_rgb(150, 214, 232)));
+    g.add(egui::Shape::convex_polygon(vec![tip + d * 9.0 * u, tip + side * 7.0 * u, tip - side * 7.0 * u], Color32::from_rgb(150, 214, 232), Stroke::NONE));
+    let how = match (h.yaw - blows).cos() { x if x > 0.45 => "Fair wind", x if x < -0.45 => "Wind ahead", _ => "Wind abeam" };
+    words(g, c + vec2(0.0, 66.0 * u), Align2::CENTER_CENTER, how, 13.0 * u, CREAM);
+    // her name, sail and speed
+    let x = r.left_bottom() + vec2(26.0, -104.0) * u;
+    words(g, x, Align2::LEFT_CENTER, &format!("The {}", s.design.name()), 20.0 * u, GOLD);
+    words(g, x + vec2(0.0, 26.0 * u), Align2::LEFT_CENTER, ["Sails furled", "Mainsail set", "Full sail"][h.set as usize], 15.0 * u, CREAM);
+    words(g, x + vec2(0.0, 48.0 * u), Align2::LEFT_CENTER, &format!("{:.0} knots, heading {}", h.speed.abs() * 1.94, sail::point(h.yaw)), 15.0 * u, CREAM);
 }
 
 /// The list of quests: what's being done (pick one to follow), and what's been finished.
@@ -306,7 +386,7 @@ fn shipyard(g: &egui::Painter, r: Rect, u: f32, p: &Play, s: &Ship, row: usize) 
     let b = Rect::from_min_size(r.left_top() + vec2(26.0, 26.0) * u, vec2(372.0, 74.0 + ROWS.len() as f32 * 37.0) * u);
     g.rect_filled(b, CornerRadius::same(10), INK);
     g.rect_stroke(b, CornerRadius::same(10), Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)), egui::StrokeKind::Inside);
-    words(g, b.left_top() + vec2(22.0, 26.0) * u, Align2::LEFT_CENTER, "Bess Oakum's Shipyard", 21.0 * u, GOLD);
+    words(g, b.left_top() + vec2(22.0, 26.0) * u, Align2::LEFT_CENTER, if p.slip.1 { "Your Workbench" } else { "Bess Oakum's Shipyard" }, 21.0 * u, GOLD);
     for (k, (name, all)) in ROWS.iter().enumerate() {
         let y = b.top() + (68.0 + k as f32 * 37.0) * u;
         let on = k == row;
@@ -327,12 +407,16 @@ fn shipyard(g: &egui::Painter, r: Rect, u: f32, p: &Play, s: &Ship, row: usize) 
     let price = if s.hulls[hull] { 0 } else { PRICES[hull] };
     let low = r.center_bottom() - vec2(0.0, 74.0 * u);
     words(g, low, Align2::CENTER_CENTER, &format!("The {}", s.trial.name()), 32.0 * u, GOLD);
+    let need = if s.hulls[hull] && (s.owned || !p.slip.1) { [0; 3] } else { NEEDS[hull] };
+    let short = if p.slip.1 { (0..3).any(|k| p.story.stock[k] < need[k]) } else { price > p.story.coins };
     let cost = match (price, s.owned) {
+        _ if p.slip.1 && need != [0; 3] => format!("She takes {}. You have {}", list(need), list(p.story.stock)),
+        (_, true) if p.slip.1 => "Paint and cloth are free".to_string(),
         (0, false) => "Her first hull is free".to_string(),
         (0, true) => "Paint and cloth are free".to_string(),
         (n, _) => format!("{n} coins for the {}. You have {}", ROWS[0].1[hull].to_lowercase(), p.story.coins),
     };
-    words(g, low + vec2(0.0, 28.0 * u), Align2::CENTER_CENTER, &cost, 15.0 * u, if price > p.story.coins { Color32::from_rgb(232, 120, 92) } else { CREAM });
+    words(g, low + vec2(0.0, 28.0 * u), Align2::CENTER_CENTER, &cost, 15.0 * u, if short { Color32::from_rgb(232, 120, 92) } else { CREAM });
     words(g, low + vec2(0.0, 52.0 * u), Align2::CENTER_CENTER, "[W S] choose    [A D] change    [Mouse] look round    [E] build her    [Esc] not yet", 13.0 * u, CREAM.gamma_multiply(0.85));
     if let Some((t, age)) = &p.story.news {
         words(g, pos2(r.center().x, r.top() + 40.0 * u), Align2::CENTER_CENTER, t, 20.0 * u, GOLD.gamma_multiply(((5.0 - age) * 1.5).clamp(0.0, 1.0)));

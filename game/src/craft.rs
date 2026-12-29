@@ -3,6 +3,7 @@
 
 use crate::land::{fbm, hash, smooth};
 use glam::{Mat4, Quat, Vec2, Vec3};
+use hearth_assets::ModelFile;
 use hearth_game::models::{upload, Uploaded};
 use hearth_game::{landmarks, Model};
 use hearth_render::{Material, Renderer, TextureId};
@@ -103,6 +104,37 @@ impl Craft {
 pub struct Fleet {
     models: HashMap<&'static str, Uploaded>,
     cloth: HashMap<usize, [TextureId; 1]>,
+    /// Read already, and not yet on the card.
+    pub waiting: Waiting,
+}
+
+pub type Waiting = HashMap<&'static str, ModelFile>;
+
+/// Reads one of the files.
+fn read(file: &str) -> Result<ModelFile, String> {
+    let mut m = hearth_assets::load(&crate::body::data(&format!("{file}{}.glb", if crate::low() { "_low" } else { "" })))?;
+    // (these are seen from the quay, not walked over: half the captain's own ship's detail is plenty)
+    for i in m.images.iter_mut().filter(|i| i.width > 2048) {
+        let (x, y) = (i.width / 2, i.height / 2);
+        if let Some(full) = image::RgbaImage::from_raw(i.width, i.height, std::mem::take(&mut i.rgba)) {
+            i.rgba = image::imageops::thumbnail(&full, x, y).into_raw();
+            (i.width, i.height) = (x, y);
+        }
+    }
+    Ok(m)
+}
+
+/// Reads all the files these are in (slow: for doing on the side, while there's a sea between).
+pub fn read_all(wanted: impl Iterator<Item = Craft>) -> Waiting {
+    let mut out = Waiting::new();
+    for file in wanted.map(|c| c.model().0) {
+        if !out.contains_key(file) {
+            if let Ok(m) = read(file) {
+                out.insert(file, m);
+            }
+        }
+    }
+    out
 }
 
 impl Fleet {
@@ -120,15 +152,7 @@ impl Fleet {
     pub fn draw(&mut self, w: &mut World, r: &mut Renderer, root: Entity, craft: Craft, long: f32) -> Result<Vec<Entity>, String> {
         let (file, what, was) = craft.model();
         if !self.models.contains_key(file) {
-            let mut m = hearth_assets::load(&crate::body::data(&format!("{file}{}.glb", if crate::low() { "_low" } else { "" })))?;
-            // (these are seen from the quay, not walked over: half the captain's own ship's detail is plenty)
-            for i in m.images.iter_mut().filter(|i| i.width > 2048) {
-                let (x, y) = (i.width / 2, i.height / 2);
-                if let Some(full) = image::RgbaImage::from_raw(i.width, i.height, std::mem::take(&mut i.rgba)) {
-                    i.rgba = image::imageops::thumbnail(&full, x, y).into_raw();
-                    (i.width, i.height) = (x, y);
-                }
-            }
+            let m = match self.waiting.remove(file) { Some(m) => m, None => read(file)? };
             let (up, notes) = upload(r, m);
             notes.iter().for_each(|n| eprintln!("{file}: {n}"));
             self.models.insert(file, up);

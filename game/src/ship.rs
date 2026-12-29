@@ -7,7 +7,7 @@ use crate::place::DECK;
 use crate::play::Play;
 use glam::{Mat4, Quat, Vec2, Vec3};
 use hearth_game::models::{upload, Uploaded};
-use hearth_game::{Model, RendererJobs};
+use hearth_game::{Hidden, Model, RendererJobs};
 use hearth_physics::{Body, Shape, ShapeKind};
 use hearth_render::{Material, Renderer, TextureId};
 use hearth_world::{Entity, Time, Transform, World};
@@ -99,7 +99,7 @@ pub fn plan(hull: usize) -> &'static Plan {
                 let (kind, rest) = l.split_at(1);
                 let n: Vec<f32> = rest.split_whitespace().filter_map(|v| v.parse().ok()).collect();
                 match (kind, n.as_slice()) {
-                    ("m", &[long, side, gate, deck, by, bz, hy, hz, sx, sy]) => (p.long, p.side, p.gate, p.deck, p.beak, p.helm, p.stair) = (long, side, gate, deck, Vec2::new(by, bz), Vec2::new(hy, hz), Vec2::new(sx, sy)),
+                    ("m", &[long, side, gate, deck, by, bz, hy, hz, sx, sy, ..]) => (p.long, p.side, p.gate, p.deck, p.beak, p.helm, p.stair) = (long, side, gate, deck, Vec2::new(by, bz), Vec2::new(hy, hz), Vec2::new(sx, sy)),
                     ("v", &[x, y, z]) => p.solid.0.push(Vec3::new(x, y, z)),
                     ("t", &[a, b, c]) => p.solid.1.push([a as u32, b as u32, c as u32]),
                     _ => {}
@@ -108,6 +108,22 @@ pub fn plan(hull: usize) -> &'static Plan {
             p
         }).into()
     })[hull]
+}
+
+impl Plan {
+    /// Half her width.
+    pub fn side(&self) -> f32 {
+        self.side
+    }
+}
+
+/// Where the captain's ship is.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Lies {
+    /// At an isle's pier.
+    Pier(usize),
+    /// Out on the water, on a heading.
+    Sea { at: Vec2, yaw: f32 },
 }
 
 /// Where a ship lies: her middle and which way she points, and the plank from the pier to her gate.
@@ -156,9 +172,20 @@ pub struct Ship {
     piers: Vec<(f32, f32)>,
     /// Moves with her: the camera goes round it at the shipyard.
     pub root: Entity,
-    solid: Option<Entity>,
-    shown: Option<(Design, usize)>,
+    pub lies: Lies,
+    /// The wheel, while the captain has it.
+    pub helm: Option<crate::sail::Helm>,
+    pub captain: Option<Entity>,
+    /// What's solid of her, and which hull, lying where, it was made for.
+    solid: Option<(Entity, usize, Lies)>,
+    /// What's to be drawn, and what is: her looks, and the pier her plank runs to.
+    shown: Option<Design>,
+    drawn: Option<Design>,
+    plank: Option<(usize, usize)>,
     parts: Vec<Entity>,
+    /// Those of the parts that are sails, and whether it's the mainsail.
+    sails: Vec<(Entity, bool)>,
+    planks: Vec<Entity>,
     model: Option<(usize, Uploaded)>,
     figures: Option<Uploaded>,
     pictures: Vec<TextureId>,
@@ -172,7 +199,7 @@ pub const YARD: usize = 6;
 impl Ship {
     pub fn begin(w: &mut World, piers: Vec<(f32, f32)>) {
         let root = w.spawn_named("My ship", Transform::default());
-        w.insert_resource(Ship { design: Design::FIRST, trial: Design::FIRST, owned: false, hulls: [true, false, false], piers, root, solid: None, shown: None, parts: Vec::new(), model: None, figures: None, pictures: Vec::new(), ride: 0.0 });
+        w.insert_resource(Ship { design: Design::FIRST, trial: Design::FIRST, owned: false, hulls: [true, false, false], piers, root, lies: Lies::Pier(YARD), helm: None, captain: None, solid: None, shown: None, drawn: None, plank: None, parts: Vec::new(), sails: Vec::new(), planks: Vec::new(), model: None, figures: None, pictures: Vec::new(), ride: 0.0 });
     }
 
     pub fn berth(&self, isle: usize, hull: usize) -> Berth {
@@ -186,41 +213,67 @@ impl Ship {
 
     /// Whether somebody's standing on her.
     pub fn aboard(&self, at: Vec3) -> bool {
-        let Some((d, isle)) = self.shown.filter(|_| self.owned) else { return false };
-        let (b, p) = (self.berth(isle, d.hull()), plan(d.hull()));
-        let q = Quat::from_rotation_z(-b.yaw) * (at - b.at);
+        if !self.owned {
+            return false;
+        }
+        let p = plan(self.design.hull());
+        let (mid, yaw) = self.spot(self.design.hull(), self.lies);
+        let q = Quat::from_rotation_z(-yaw) * (at - mid);
         q.y.abs() < p.long * 0.5 && q.x.abs() < p.side && q.z > p.deck + 0.3
     }
 }
 
-/// Each frame: she's where the captain is (or on show at the shipyard), as she's designed, riding the water.
+impl Ship {
+    /// Her middle and heading, lying somewhere.
+    pub fn spot(&self, hull: usize, lies: Lies) -> (Vec3, f32) {
+        match lies {
+            Lies::Pier(n) => { let b = self.berth(n, hull); (b.at, b.yaw) }
+            Lies::Sea { at, yaw } => (at.extend(0.0), yaw),
+        }
+    }
+
+    /// Where the captain stands to take the wheel.
+    pub fn wheel(&self) -> Option<Vec3> {
+        let (at, yaw) = self.owned.then(|| self.spot(self.design.hull(), self.lies))?;
+        let h = plan(self.design.hull()).helm;
+        Some(at + Quat::from_rotation_z(yaw) * Vec3::new(0.0, h.x, h.y))
+    }
+}
+
+/// Each frame: she's where she was left (or on show, while she's being designed), as she's designed, riding the water.
 pub fn system(w: &mut World) {
-    let Some((isle, yard, eye)) = w.resource::<Play>().map(|p| (p.isle, p.yard.is_some(), w.get::<Transform>(p.captain).map_or(Vec3::ZERO, |t| t.translation))) else { return };
+    let Some((yard, eye)) = w.resource::<Play>().map(|p| (p.yard.map(|_| p.slip.0), w.get::<Transform>(p.captain).map_or(Vec3::ZERO, |t| t.translation))) else { return };
     let (dt, t) = w.resource::<Time>().map_or((0.0, 0.0), |t| (t.delta, t.elapsed as f32));
     let Some(mut s) = w.remove_resource::<Ship>() else { return };
-    let want = if yard { Some((s.trial, YARD)) } else { s.owned.then_some((s.design, isle)) };
-    if want != s.shown {
-        let place = |x: Option<(Design, usize)>| x.map(|(d, i)| (d.hull(), i));
-        if place(want) != place(s.shown) {
-            if let Some(e) = s.solid.take() {
-                w.despawn(e);
-            }
-            if let Some((d, i)) = want {
-                let (b, p) = (s.berth(i, d.hull()), plan(d.hull()));
-                let e = w.spawn_named("Ship's decks", Transform { translation: b.at, rotation: Quat::from_rotation_z(b.yaw), ..Transform::default() });
-                w.insert(e, Body::Fixed);
-                let (mut points, mut faces) = p.solid.clone();
+    let want = match yard { Some(n) => Some((s.trial, Lies::Pier(n))), None => s.owned.then_some((s.design, s.lies)) };
+    // solid, but not while she's under way
+    let solid = want.filter(|_| s.helm.is_none() || yard.is_some()).map(|(d, l)| (d.hull(), l));
+    if solid != s.solid.map(|x| (x.1, x.2)) {
+        if let Some((e, ..)) = s.solid.take() {
+            w.despawn(e);
+        }
+        if let Some((hull, lies)) = solid {
+            let p = plan(hull);
+            let (at, yaw) = s.spot(hull, lies);
+            let e = w.spawn_named("Ship's decks", Transform { translation: at, rotation: Quat::from_rotation_z(yaw), ..Transform::default() });
+            w.insert(e, Body::Fixed);
+            let (mut points, mut faces) = p.solid.clone();
+            if let Lies::Pier(n) = lies {
                 // (and the plank to her gate, as she sees it)
+                let b = s.berth(n, hull);
                 let back = Quat::from_rotation_z(-b.yaw);
                 let [from, to] = b.plank.map(|q| back * (q - b.at));
                 let (across, n) = ((to - from).cross(Vec3::Z).normalize_or(Vec3::Y) * 0.55, points.len() as u32);
                 points.extend([from - across - Vec3::Z * 0.06, from + across - Vec3::Z * 0.06, to + across, to - across]);
                 faces.extend([[n, n + 1, n + 2], [n, n + 2, n + 3]]);
-                w.insert(e, Shape::new(ShapeKind::Mesh { vertices: points, triangles: faces }));
-                s.solid = Some(e);
             }
+            w.insert(e, Shape::new(ShapeKind::Mesh { vertices: points, triangles: faces }));
+            s.solid = Some((e, hull, lies));
         }
-        s.shown = want;
+    }
+    let plank = want.and_then(|(d, l)| match l { Lies::Pier(n) if s.helm.is_none() || yard.is_some() => Some((d.hull(), n)), _ => None });
+    if want.map(|x| x.0) != s.shown || plank != s.plank {
+        (s.shown, s.plank) = (want.map(|x| x.0), plank);
         let mut jobs = w.remove_resource::<RendererJobs>().unwrap_or_default();
         jobs.0.push(Box::new(|w, r| {
             if let Err(e) = draw(w, r) {
@@ -229,14 +282,25 @@ pub fn system(w: &mut World) {
         }));
         w.insert_resource(jobs);
     }
-    if let Some((d, i)) = s.shown {
-        let (b, p) = (s.berth(i, d.hull()), plan(d.hull()));
-        let far = yard || eye.distance(b.at) > p.long * 0.5 + 16.0;
+    if let Some((d, lies)) = want {
+        let p = plan(d.hull());
+        let (at, yaw) = s.spot(d.hull(), lies);
+        let far = yard.is_some() || eye.distance(at) > p.long * 0.5 + 16.0;
+        // (at the wheel it's `sail` that says how she sits)
         s.ride += (far as u8 as f32 - s.ride) * (1.0 - (-dt * 1.2).exp());
         let k = s.ride * 17.0 / p.long;
-        if let Some(q) = w.get_mut::<Transform>(s.root) {
-            q.translation = b.at + Vec3::Z * (t * 0.8).sin() * 0.13 * k;
-            q.rotation = Quat::from_rotation_z(b.yaw) * Quat::from_rotation_y((t * 0.62).sin() * 0.026 * k) * Quat::from_rotation_x((t * 0.8 + 1.0).sin() * 0.012 * k);
+        if let (Some(q), true) = (w.get_mut::<Transform>(s.root), s.helm.is_none() || yard.is_some()) {
+            q.translation = at + Vec3::Z * (t * 0.8).sin() * 0.13 * k;
+            q.rotation = Quat::from_rotation_z(yaw) * Quat::from_rotation_y((t * 0.62).sin() * 0.026 * k) * Quat::from_rotation_x((t * 0.8 + 1.0).sin() * 0.012 * k);
+        }
+        // as many of her sails as are set (all of them at a pier, to be looked at; none at anchor)
+        let set = match (&s.helm, lies) { _ if yard.is_some() => 2, (Some(h), _) => h.set, (_, Lies::Pier(_)) => 2, _ => 0 };
+        let gone = crate::low() && eye.distance(at) > 1100.0;
+        for &e in &s.parts {
+            let furled = s.sails.iter().find(|x| x.0 == e).is_some_and(|x| if x.1 { set < 1 } else { set < 2 });
+            if w.has::<Hidden>(e) != (gone || furled) {
+                if gone || furled { w.insert(e, Hidden) } else { w.remove::<Hidden>(e); }
+            }
         }
     }
     w.insert_resource(s);
@@ -248,6 +312,11 @@ fn draw(w: &mut World, r: &mut Renderer) -> Result<(), String> {
     let made = s.draw(w, r);
     w.insert_resource(s);
     made
+}
+
+fn ink(c: [u8; 3], k: f32) -> [f32; 4] {
+    let f = |v: u8| (v as f32 / 255.0).powf(2.2) * k;
+    [f(c[0]), f(c[1]), f(c[2]), 1.0]
 }
 
 fn free(r: &mut Renderer, u: Uploaded) {
@@ -264,17 +333,29 @@ fn load(r: &mut Renderer, name: &str) -> Result<Uploaded, String> {
 
 impl Ship {
     fn draw(&mut self, w: &mut World, r: &mut Renderer) -> Result<(), String> {
+        if self.drawn != self.shown {
+            self.drawn = self.shown;
+            self.draw_her(w, r)?;
+        }
+        for e in self.planks.drain(..) {
+            w.despawn(e);
+        }
+        self.plank.map_or(Ok(()), |(hull, isle)| self.draw_plank(w, r, self.berth(isle, hull)))
+    }
+
+    fn draw_her(&mut self, w: &mut World, r: &mut Renderer) -> Result<(), String> {
+        self.sails.clear();
         for e in self.parts.drain(..) {
             w.despawn(e);
         }
         self.pictures.drain(..).for_each(|t| r.remove_texture(t));
-        let hull = self.shown.map(|s| s.0.hull());
+        let hull = self.shown.map(|s| s.hull());
         if self.model.as_ref().map(|m| m.0) != hull {
             if let Some((_, old)) = self.model.take() {
                 free(r, old);
             }
         }
-        let Some((d, isle)) = self.shown else { return Ok(()) };
+        let Some(d) = self.shown else { return Ok(()) };
         if self.model.is_none() {
             self.model = Some((d.hull(), load(r, &format!("ship_{}", FILES[d.hull()]))?));
         }
@@ -290,8 +371,7 @@ impl Ship {
         let main = pic(r, sailcloth(&d, true, n), n)?;
         let plain = pic(r, sailcloth(&d, false, n), n)?;
         let flag = pic(r, flag(&d, n), n)?;
-        let (b, p) = (self.berth(isle, d.hull()), plan(d.hull()));
-        let ink = |c: [u8; 3], k: f32| { let f = |v: u8| (v as f32 / 255.0).powf(2.2) * k; [f(c[0]), f(c[1]), f(c[2]), 1.0] };
+        let p = plan(d.hull());
         let paint = |name: &str, base: Material| match name {
             // (the pictures are about 0.6 where nothing shades them)
             "hull" => Material { color: ink(PAINT[d.0[1]], 1.35), roughness: 0.62, ..base },
@@ -325,6 +405,9 @@ impl Ship {
                 w.set_parent(e, Some(self.root))?;
                 w.insert(e, Model { mesh: part.mesh, material: paint(name, part.material) });
                 self.parts.push(e);
+                if matches!(name, "sail" | "sail_main") {
+                    self.sails.push((e, name == "sail_main"));
+                }
             }
             Ok(())
         };
@@ -335,7 +418,11 @@ impl Ship {
             let size = 0.62 + p.long * 0.026;
             put(w, u, Some(FIGURES[d.0[7]]), Mat4::from_translation(Vec3::new(0.0, p.beak.x + 0.15, p.beak.y + 0.34 * size)) * Mat4::from_scale(Vec3::splat(size)))?;
         }
-        // the plank she's boarded by stays put while she rides
+        Ok(())
+    }
+
+    /// The plank she's boarded by, which stays put while she rides.
+    fn draw_plank(&mut self, w: &mut World, r: &mut Renderer, b: Berth) -> Result<(), String> {
         let [from, to] = b.plank;
         let along = to - from;
         let mut m = hearth_render::MeshData::default();
@@ -360,7 +447,7 @@ impl Ship {
         let yaw = along.y.atan2(along.x);
         let e = w.spawn_named("Gangplank", Transform { translation: (from + to) / 2.0, rotation: Quat::from_rotation_z(yaw) * Quat::from_rotation_y(-(along.z / along.truncate().length()).atan()), ..Transform::default() });
         w.insert(e, Model { mesh, material: Material { color: ink([176, 138, 96], 0.8), roughness: 0.85, ..Material::default() } });
-        self.parts.push(e);
+        self.planks.push(e);
         Ok(())
     }
 }

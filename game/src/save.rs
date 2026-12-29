@@ -2,7 +2,8 @@
 //! played game keeps one (pictures, films and tests don't).
 
 use crate::play::Play;
-use crate::ship::{Design, Ship};
+use crate::ship::{Design, Lies, Ship};
+use crate::story::Class;
 use hearth_kits::quests::State;
 use hearth_world::{Time, World};
 use std::path::PathBuf;
@@ -22,6 +23,16 @@ fn path() -> Option<PathBuf> {
 pub fn write(w: &World) -> String {
     let (Some(p), Some(s)) = (w.resource::<Play>(), w.resource::<Ship>()) else { return String::new() };
     let mut out = format!("driftwood 1\nisle {}\ncoins {}\nship {} {}\nhulls {}\n", p.isle, p.story.coins, s.owned as u8, s.design.write(), s.hulls.map(|h| (h as u8).to_string()).join(" "));
+    if let Some(c) = p.story.class {
+        out += &format!("class {}\n", c.name());
+    }
+    out += &format!("stock {}\n", p.story.stock.map(|n| n.to_string()).join(" "));
+    // where she's been left, and whether the captain's aboard out there
+    let aboard = s.helm.is_some() || matches!(s.lies, Lies::Sea { .. }) && w.get::<hearth_world::Transform>(p.captain).is_some_and(|t| s.aboard(t.translation));
+    out += &match s.lies {
+        Lies::Pier(n) => format!("lies pier {n}\n"),
+        Lies::Sea { at, yaw } => format!("lies {} {:.1} {:.1} {:.3}\n", if aboard { "sailing" } else { "sea" }, at.x, at.y, yaw),
+    };
     if let Some(t) = &p.story.tracked {
         out += &format!("track {t}\n");
     }
@@ -41,6 +52,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
     }
     let (Some(mut p), Some(mut s)) = (w.remove_resource::<Play>(), w.remove_resource::<Ship>()) else { return false };
     let mut isle = 0;
+    let (mut lies, mut aboard) = (None, false);
     for l in text.lines().skip(1) {
         let (what, rest) = l.split_once(' ').unwrap_or((l, ""));
         match what {
@@ -52,6 +64,20 @@ pub fn read(w: &mut World, text: &str) -> bool {
                 let (own, d) = rest.split_once(' ').unwrap_or((rest, ""));
                 (s.owned, s.design) = (own == "1", Design::read(d));
                 s.trial = s.design;
+            }
+            "class" => p.story.class = Class::read(rest),
+            "stock" => rest.split_whitespace().zip(&mut p.story.stock).for_each(|(v, n)| *n = v.parse().unwrap_or(0)),
+            "lies" => {
+                let words: Vec<&str> = rest.split_whitespace().collect();
+                let n: Vec<f32> = words.iter().skip(1).filter_map(|v| v.parse().ok()).filter(|v: &f32| v.is_finite()).collect();
+                lies = match (words.first(), n.as_slice()) {
+                    (Some(&"pier"), &[k]) if (k as usize) < p.docks.len() => Some(Lies::Pier(k as usize)),
+                    (Some(&("sea" | "sailing")), &[x, y, yaw]) => {
+                        aboard = words[0] == "sailing";
+                        Some(Lies::Sea { at: glam::Vec2::new(x, y), yaw })
+                    }
+                    _ => None,
+                };
             }
             "hulls" => rest.split_whitespace().zip(&mut s.hulls).for_each(|(v, h)| *h = v == "1"),
             "quest" => {
@@ -68,8 +94,15 @@ pub fn read(w: &mut World, text: &str) -> bool {
     let (dock, yaw) = p.docks[isle];
     p.go(w, dock, yaw);
     p.isle = isle;
-    w.insert_resource(p);
+    // (a game kept before she could be sailed: she's where the captain is)
+    s.lies = lies.unwrap_or(Lies::Pier(isle));
+    s.helm = None;
+    let aboard = aboard && s.owned;
     w.insert_resource(s);
+    if aboard {
+        crate::sail::take(&mut p, w);
+    }
+    w.insert_resource(p);
     true
 }
 
@@ -85,6 +118,10 @@ pub fn begin(w: &mut World) {
             // (kept, not written over: it's from some other version)
             let _ = std::fs::rename(&path, path.with_extension("old"));
         }
+    }
+    // (a new game, or one from before there were trades)
+    if let Some(p) = w.resource_mut::<Play>().filter(|p| p.story.class.is_none()) {
+        p.choosing = Some(0);
     }
     let last = write(w);
     w.insert_resource(Kept { path, last, since: 0.0 });
@@ -119,8 +156,9 @@ pub fn now(w: &mut World) {
 /// Starts all over: a fresh story, no ship.
 pub fn start_over(w: &mut World, p: &mut Play) {
     p.story = crate::story::Story::new();
+    p.choosing = Some(0);
     if let Some(s) = w.resource_mut::<Ship>() {
-        (s.owned, s.design, s.trial, s.hulls) = (false, Design::FIRST, Design::FIRST, [true, false, false]);
+        (s.owned, s.design, s.trial, s.hulls, s.helm, s.lies) = (false, Design::FIRST, Design::FIRST, [true, false, false], None, Lies::Pier(crate::ship::YARD));
     }
     let (dock, yaw) = p.docks[0];
     p.go(w, dock, yaw);

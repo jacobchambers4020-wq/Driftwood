@@ -1,5 +1,6 @@
 //! What there is to do on the island: who says what when, and the two quests, on Hearth's dialogue and quest kits.
 
+use crate::bench::{NEEDS, PILES};
 use hearth_kits::dialogue::{Dialogue, Say, Talk};
 use hearth_kits::quests::{Journal, Note, Quest, State};
 use std::collections::BTreeSet;
@@ -17,11 +18,43 @@ pub enum Who {
     Local(u8),
     /// Something lying about to be found (its number in `THINGS`).
     Thing(u8),
+    /// The shipwright's bench by each pier.
+    Bench,
+    /// Something for building with (its number in `PILES`).
+    Pile(u8),
+    /// The wheel of the captain's own ship.
+    Wheel,
     /// The bell for the ferry, at every pier.
     Ferry,
     /// The railway up the Great Wall: its foot, and its top.
     ClimbUp,
     ClimbDown,
+}
+
+/// What the captain was before they were a captain: chosen when a game's begun.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Class {
+    Shipwright,
+    Musician,
+    Fighter,
+    Marksman,
+}
+
+impl Class {
+    pub const ALL: [Class; 4] = [Class::Shipwright, Class::Musician, Class::Fighter, Class::Marksman];
+
+    pub fn name(self) -> &'static str {
+        ["Shipwright", "Musician", "Fighter", "Marksman"][self as usize]
+    }
+
+    /// What it does for them.
+    pub fn about(self) -> &'static str {
+        ["Builds ships at the workbench by any pier, from what's gathered", "Sets the pace with a song: your ship sails faster", "Strong as an ox: sprints and swims twice as long", "Sharp eyes: spots things to find from much further off"][self as usize]
+    }
+
+    pub fn read(s: &str) -> Option<Class> {
+        Class::ALL.into_iter().find(|c| c.name().eq_ignore_ascii_case(s))
+    }
 }
 
 /// What somebody is. Some isles are all human, some all fish folk, and on some they live side by side (`folk`).
@@ -187,6 +220,9 @@ impl Who {
         let s = match self {
             Who::Local(n) => return format!("Talk to {}", LOCALS[n as usize].name),
             Who::Thing(n) => return THINGS[n as usize].prompt.into(),
+            Who::Pile(n) => return format!("Gather the {}", crate::bench::STUFF[crate::bench::PILES[n as usize].0]),
+            Who::Bench => "Work at the shipwright's bench",
+            Who::Wheel => "Take the wheel",
             Who::Ferry => "Ring for the ferry",
             Who::ClimbUp => "Ride the Climb to the top",
             Who::ClimbDown => "Ride the Climb down to the quay",
@@ -216,6 +252,9 @@ pub struct Story {
     pub news: Option<(String, f32)>,
     /// The quest the compass points to, if one's been picked.
     pub tracked: Option<String>,
+    pub class: Option<Class>,
+    /// What's been gathered and not yet built with: timber, canvas, iron.
+    pub stock: [u32; 3],
 }
 
 impl Story {
@@ -234,12 +273,14 @@ impl Story {
             Quest::new("king", "The Drowned King").in_order().objective("Read the carved stones on Greenmantle", "stone", 3).objective("Tell Marrable what they say", "king_done", 1).reward("coins", 80),
             Quest::new("axle", "The Sawn Axle").in_order().after("cart").objective("Ask Barnaby Tack on Sawtooth about the saw", "saw", 1).objective("Find the man in the good boots at High Concord", "boots", 1).objective("Tell the dockmaster", "axle_done", 1),
             Quest::new("bottles", "Letters from Captain Marrow").in_order().objective("Find Captain Marrow's letters, one on every isle", "bottle", BOTTLES).objective("Dig on the black beach of Cinder Isle", "chest", 1).reward("coins", 200),
+            // (a shipwright's from the start)
+            Quest::new("bench", "The Shipwright's Own").objective("Gather timber", "got_timber", NEEDS[0][0]).objective("Gather canvas", "got_canvas", NEEDS[0][1]).objective("Gather iron", "got_iron", NEEDS[0][2]).objective("Build a ship at the bench by the pier", "built", 1).reward("coins", 20),
         ];
         for q in more {
             journal.add(q).expect("every quest has its own name");
         }
         journal.refresh();
-        Story { tracked: None, script, flags: BTreeSet::new(), journal, coins: 0, talk: None, with: None, line: Default::default(), choices: Vec::new(), news: None }
+        Story { tracked: None, class: None, stock: [0; 3], script, flags: BTreeSet::new(), journal, coins: 0, talk: None, with: None, line: Default::default(), choices: Vec::new(), news: None }
     }
 
     pub fn has(&self, f: &str) -> bool {
@@ -280,7 +321,8 @@ impl Story {
             Who::Marine => "marine",
             Who::Local(n) => self.local(LOCALS[n as usize].part),
             Who::Thing(n) => if THINGS[n as usize].wanted(self) { THINGS[n as usize].part } else { THINGS[n as usize].model },
-            Who::Ferry | Who::ClimbUp | Who::ClimbDown => "end",
+            Who::Bench => "bench_no",
+            Who::Ferry | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel => "end",
         }
     }
 
@@ -374,6 +416,12 @@ impl Story {
             self.coins += 60;
         }
         let mut notes = self.journal.happened(what, 1);
+        if flag == "built" {
+            // (a shipwright who's gone to Bess for her hull needn't gather for one)
+            for (f, n) in ["got_timber", "got_canvas", "got_iron"].into_iter().zip(NEEDS[0]) {
+                notes.extend(self.journal.happened(f, n));
+            }
+        }
         if flag == "hushed" {
             // the Commodore's silver ends it there
             self.coins += 120;
@@ -401,9 +449,40 @@ impl Story {
         }
     }
 
+    /// Takes up a trade.
+    pub fn become_a(&mut self, c: Class) {
+        self.class = Some(c);
+        if c == Class::Shipwright && !self.has("built") {
+            self.note("bench");
+        }
+        self.news = Some((format!("Fair winds, {}", c.name()), 0.0));
+    }
+
+    /// Whether there's something there for this captain to gather.
+    pub fn pile_there(&self, n: usize) -> bool {
+        self.class == Some(Class::Shipwright) && !self.has(&format!("pile{n}"))
+    }
+
+    /// Gathers what's there.
+    pub fn gather(&mut self, n: usize) {
+        if !self.pile_there(n) {
+            return;
+        }
+        let what = PILES[n].0;
+        self.flags.insert(format!("pile{n}"));
+        self.stock[what] += 1;
+        self.journal.happened(["got_timber", "got_canvas", "got_iron"][what], 1);
+        self.news = Some((format!("{} {}", self.stock[what], crate::bench::STUFF[what]), 0.0));
+    }
+
     /// The quests being done, in the order they're listed.
     pub fn active(&self) -> Vec<&Quest> {
         self.journal.quests.iter().filter(|q| q.state == State::Active).collect()
+    }
+
+    /// The first thing of a kind that's still lying about.
+    fn pile(&self, what: usize) -> Option<Who> {
+        PILES.iter().enumerate().position(|(n, p)| p.0 == what && self.pile_there(n)).map(|n| Who::Pile(n as u8))
     }
 
     /// Who to go to (or what to find) for the next thing in a quest.
@@ -417,7 +496,12 @@ impl Story {
             "timber" => local("fenn"),
             "cloth" => local("hettie"),
             "anchor" => local("keel"),
+            "built" if self.class == Some(Class::Shipwright) => Some(Who::Bench),
             "built" => local("bess"),
+            "got_timber" => self.pile(0),
+            "got_canvas" => self.pile(1),
+            "got_iron" => self.pile(2),
+            "aboard" => Some(Who::Wheel),
             "pearls" => local("shale"),
             "bread_done" => local("barley"),
             "wren_found" => thing("plate"),

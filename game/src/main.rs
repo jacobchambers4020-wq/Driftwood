@@ -3,6 +3,7 @@
 //! `driftwood` plays it. `DRIFTWOOD_SHOTS=folder driftwood` draws pictures of it there without opening a window.
 //! `DRIFTWOOD_LOW=1` draws less finely, for weak graphics cards.
 
+mod bench;
 mod body;
 mod craft;
 mod far;
@@ -12,6 +13,7 @@ mod land;
 mod laptop;
 mod place;
 mod play;
+mod sail;
 mod save;
 mod sea;
 mod settle;
@@ -211,6 +213,23 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("skull", 13, [-34.0, 92.0], 0.0, -38.0, -6.0, 9.0, ""),
         ("falls", 10, [0.0, 103.0], 0.0, 0.0, -8.0, 6.0, ""),
         ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
+        // choosing a trade (C), the workbench (G) and designing at it (V), at the wheel (H, and the way out from the pier), and
+        // coming alongside (N)
+        ("class", 0, [0.0, -101.0], 0.0, 158.0, 3.0, 4.0, "C"),
+        ("bench", 0, [0.0, 0.0], 0.0, 0.0, 14.0, 4.6, "G"),
+        ("bench6", 6, [0.0, 0.0], 0.0, 0.0, 14.0, 4.6, "G"),
+        ("timber", 0, [1.0, 0.0], 0.0, 0.0, 14.0, 3.6, "G"),
+        ("canvas", 0, [5.0, 0.0], 0.0, 0.0, 14.0, 3.6, "G"),
+        ("iron", 0, [7.0, 0.0], 0.0, 0.0, 14.0, 3.6, "G"),
+        ("design", 0, [0.0, pier.0], 0.0, 0.0, 8.0, 0.0, "V0"),
+        ("helm", 0, [0.0, -190.0], 0.0, 200.0, 13.0, 25.0, "H0"),
+        ("helm1", 0, [0.0, -190.0], 0.0, 150.0, 12.0, 42.0, "H1"),
+        ("helm2", 5, [0.0, -190.0], 0.0, 60.0, 10.0, 60.0, "H2"),
+        ("wheel", 0, [0.0, -190.0], 0.0, 190.0, 8.0, 14.0, "H1"),
+        ("wake", 2, [0.0, -190.0], 0.0, 176.0, 40.0, 60.0, "H1"),
+        ("crossing", 0, [0.0, -190.0], 0.0, 24.0, 7.0, 30.0, "H0"),
+        ("moor", 3, [0.0, -190.0], 0.0, 12.0, 14.0, 42.0, "N1"),
+        ("anchored", 0, [0.0, -190.0], 0.0, 120.0, 10.0, 6.0, "A1"),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("ferry", 0, [0.0, pier.0 - 30.0], 0.0, 8.0, 12.0, 5.0, "e"),
         ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
@@ -256,7 +275,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             let looks = [[0, 7, 4, 0, 2, 3, 2, 3, 1, 3, 0], [1, 1, 3, 3, 2, 0, 0, 1, 0, 2, 7], [2, 3, 0, 0, 3, 5, 1, 2, 0, 10, 3]];
             if let Some(s) = g.world.resource_mut::<ship::Ship>() {
                 (s.design, s.trial) = (ship::Design(looks[k]), ship::Design(looks[k]));
-                s.owned = keys.starts_with('B');
+                (s.owned, s.lies) = (keys.starts_with('B'), ship::Lies::Pier(n));
             }
             // (her decks have to be there before anybody stands on them)
             ship::system(&mut g.world);
@@ -278,6 +297,64 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             for (e, to) in row {
                 if let Some(t) = g.world.get_mut::<Transform>(e) { t.translation = to }
             }
+        }
+        if keys == "C" {
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.choosing = Some(0) }
+        }
+        if keys == "G" || keys.starts_with('V') {
+            // (stood before the bench, or whichever pile it's of)
+            let mut at = Vec3::ZERO;
+            if let Some(p) = g.world.resource_mut::<play::Play>() {
+                p.story.become_a(story::Class::Shipwright);
+                (p.story.stock, p.story.news) = ([4, 2, 1], None);
+                let mark = if name == "timber" { p.piles[0].0 } else if name == "canvas" { p.piles[4].0 } else if name == "iron" { p.piles[6].0 } else { p.benches[n] };
+                let back = if name.starts_with("bench") { let a = bench::turned(n); Vec3::new(a.sin(), -a.cos(), 0.0) } else { (p.docks[n].0 - mark).normalize_or(Vec3::Y) };
+                p.yaw = play::heading(-back.truncate());
+                at = mark + back * 1.9;
+                at.z = mark.z + 1.0;
+            }
+            if let Some(t) = g.world.get_mut::<Transform>(captain) { t.translation = at }
+            let turn = g.world.resource::<play::Play>().map_or(0.0, |p| p.yaw.to_degrees());
+            if let Some(o) = g.world.get_mut::<Orbit>(camera) { o.yaw = turn + 28.0 }
+        }
+        if let Some(k) = keys.strip_prefix(['V', 'H', 'N', 'A']).and_then(|k| k.parse::<usize>().ok()) {
+            let looks = [[0, 7, 4, 0, 2, 3, 2, 3, 1, 3, 0], [1, 1, 3, 3, 2, 0, 0, 1, 0, 2, 7], [2, 3, 0, 0, 3, 5, 1, 2, 0, 10, 3]];
+            if let Some(s) = g.world.resource_mut::<ship::Ship>() {
+                (s.design, s.trial, s.owned, s.lies) = (ship::Design(looks[k]), ship::Design(looks[k]), !keys.starts_with('V'), ship::Lies::Pier(n));
+            }
+            // (the isle has to be there before she's cast off from it)
+            for _ in 0..3 { g.tick(1.0 / 60.0) }
+            let mut p = g.world.remove_resource::<play::Play>().ok_or("no play")?;
+            p.isle = n;
+            if keys.starts_with('V') {
+                p.slip = (n, true);
+                p.enter_yard(&mut g.world);
+            } else {
+                sail::take(&mut p, &mut g.world);
+                p.dark = 0.0;
+                if let Some(s) = g.world.resource_mut::<ship::Ship>() {
+                    let b = s.berth(n, k);
+                    let h = s.helm.as_mut().ok_or("no helm")?;
+                    (h.set, h.speed) = if keys.starts_with('H') { (2, 9.0) } else { (1, 5.0) };
+                    // (nearer to Port Halcyon, so that's made ready and brought up as it would be under way)
+                    if name == "crossing" { (h.at, h.yaw, h.speed) = (isles::ISLES[0].at.lerp(isles::ISLES[6].at, 0.62), 0.1, 16.0) }
+                    if keys.starts_with('N') { h.at += (b.at.truncate() - h.at).normalize_or_zero() * 14.0 }
+                }
+                if keys.starts_with('A') { sail::leave(&mut p, &mut g.world, None) }
+            }
+            g.world.insert_resource(p);
+            for _ in 0..if keys.starts_with('H') { 330 } else { 30 } {
+                g.tick(1.0 / 60.0);
+                if name == "crossing" {
+                    std::thread::sleep(std::time::Duration::from_millis(12));
+                    let t = std::time::Instant::now();
+                    if let Some(mut jobs) = g.world.remove_resource::<hearth_game::RendererJobs>() { jobs.0.drain(..).for_each(|j| j(&mut g.world, &mut r)); }
+                    if t.elapsed().as_millis() > 8 { println!("  a job of {} ms", t.elapsed().as_millis()) }
+                }
+            }
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.news = None }
+            if !keys.starts_with('V') { if let Some(o) = g.world.get_mut::<Orbit>(camera) { o.yaw = look } }
+            if !keys.starts_with('V') { aim(&mut g) }
         }
         for _ in 0..40 {
             g.tick(1.0 / 60.0);
@@ -310,6 +387,11 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if let Some(mut jobs) = g.world.remove_resource::<hearth_game::RendererJobs>() {
             jobs.0.drain(..).for_each(|j| j(&mut g.world, &mut r));
         }
+        while g.world.resource::<place::Here>().is_some_and(|h| h.busy()) {
+            g.tick(0.001);
+            if let Some(mut jobs) = g.world.remove_resource::<hearth_game::RendererJobs>() { jobs.0.drain(..).for_each(|j| j(&mut g.world, &mut r)); }
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
         g.tick(0.001);
         let rgba = shooter.shoot(&mut g, &mut r, 7)?;
         hold(&mut g, false, "wsjem");
@@ -321,11 +403,17 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             p.story = story::Story::new();
             p.journal = false;
         }
-        if keys.contains('Y') {
+        if keys.contains(['Y', 'V']) {
             if let Some(mut p) = g.world.remove_resource::<play::Play>() {
                 p.leave_yard(&mut g.world);
                 g.world.insert_resource(p);
             }
+        }
+        if let Some(mut p) = g.world.remove_resource::<play::Play>() {
+            p.choosing = None;
+            sail::leave(&mut p, &mut g.world, None);
+            p.story.news = None;
+            g.world.insert_resource(p);
         }
         if let Some(s) = g.world.resource_mut::<ship::Ship>() { s.owned = false }
         g.tick(1.0 / 60.0);

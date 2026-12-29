@@ -24,20 +24,25 @@ On a weak graphics card: `DRIFTWOOD_LOW=1 cargo run --release`.
 | W A S D, mouse | move, look (wheel: closer or further) |
 | Shift, Alt | sprint, stroll |
 | Space | jump |
-| E, 1 to 4 | talk or search, pick an answer |
+| E, 1 to 4 | talk, search, gather, take the wheel; pick an answer |
 | Tab | map (again: the whole sea) |
 | J | quests: pick one for the compass to follow |
-| R | back to the pier |
+| R | back to the pier (at the wheel: the ship too) |
 | Esc, F10 | pause, save and quit |
+
+At the wheel: W and S set more sail or less, A and D steer, S with no sail backs her off, and E moors her when a pier's near or else
+drops anchor.
 
 A controller works for everything except picking answers.
 
 ## What's in it
 
-Fourteen isles of the East Sea, a ferry between them, people and six kinds of fish folk to talk to, and eight quests. A ship of your own:
-Bess Oakum at Port Halcyon builds a sloop, a brig or a galleon, and you choose her paint, sails, emblem, flag, figurehead and name. She
-lies at the pier of whichever isle you're on, and you can walk aboard. The game is saved by itself (`~/.local/share/driftwood/save.txt`).
-Not yet: sailing her, fighting, sound, going inside buildings.
+Fourteen isles of the East Sea, a ferry between them, people and six kinds of fish folk to talk to, and nine quests. A new captain is a shipwright, a
+musician, a fighter or a marksman. A ship of your own:
+Bess Oakum at Port Halcyon builds a sloop, a brig or a galleon, and you choose her paint, sails, emblem, flag, figurehead and name. A
+shipwright can build her instead at the workbench by any pier, from timber, canvas and iron found about the isles. Then sail her
+between the isles: there's wind, shallows that turn her aside, and a mooring at every pier. The game is saved by itself (`~/.local/share/driftwood/save.txt`).
+Not yet: fighting, sound, going inside buildings.
 
 ## The world's size
 
@@ -47,7 +52,8 @@ curves away. The one island is about 300 m across. The rest needs Hearth's world
 ## Files
 
 - `src/land.rs` the island's shape and colours, `src/place.rs` what stands on it, `src/play.rs` the player and camera,
-  `src/body.rs` people and how they move, `src/story.rs` quests, `src/hud.rs` what's on screen
+  `src/body.rs` people and how they move, `src/story.rs` quests, `src/hud.rs` what's on screen,
+  `src/ship.rs` the captain's ship, `src/sail.rs` sailing her, `src/bench.rs` the workbenches
 - `data/talk.txt` everything people say, `data/people.glb` the people (made by `../blender/people.py`)
 
 ## Checking it
