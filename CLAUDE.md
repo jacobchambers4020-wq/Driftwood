@@ -77,3 +77,6 @@ The archived source packages and art (some still pending GitHub upload) are prio
   Millers' Down. Fish folk: Lantern Ring, Sawtooth, Tanglefoot. Both: Driftwood, Greenmantle, Port Halcyon.
 - Six kinds of fish folk so far (reef, shark, angler, octopus, eel, puffer), made by `blender/fishfolk.py` (then `low.py fish`).
 - Fish folk stand taller and are built heavier than people (the owner, Dec 28, 2026): `stature()` in `play.rs`. Sharks are the biggest.
+- **Two pictures, picked by the graphics card** (`low()` in `main.rs`): built-in graphics get the laptop's, a card of its own gets the
+  average PC's (the owner, Dec 28, 2026: "just make it for a average decent computer"). `DRIFTWOOD_LOW=1` or `=0` overrides it. Both keep
+  only the isle you're on in full and lower their own sharpness to hold 60 frames a second. Never yet timed on a real separate card.
