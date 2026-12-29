@@ -46,11 +46,11 @@ pub enum Folk {
 /// Who lives on each isle.
 pub fn folk(isle: usize) -> Folk {
     match isle {
-        // Driftwood, Greenmantle, Port Halcyon
-        0 | 4 | 6 => Folk::Both,
-        // Lantern Ring, Sawtooth, Tanglefoot
-        3 | 8 | 9 => Folk::FishFolk,
-        // Gullrest, Cinder Isle, High Concord, Millers' Down
+        // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven
+        0 | 4 | 6 | 12 | 13 => Folk::Both,
+        // Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow
+        3 | 8 | 9 | 10 => Folk::FishFolk,
+        // Gullrest, Cinder Isle, High Concord, Millers' Down, Bellspire
         _ => Folk::Humans,
     }
 }
@@ -82,9 +82,9 @@ pub struct Thing {
     pub model: &'static str,
 }
 
-const BOTTLES: u32 = 10;
+const BOTTLES: u32 = 14;
 
-pub static THINGS: [Thing; 15] = [
+pub static THINGS: [Thing; 19] = [
     Thing { prompt: "Pick up the bottle", part: "letter1", isle: 0, at: [70.0, -108.0], z: None, yaw: 0.0, after: "", flag: "bottle1", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter2", isle: 1, at: [-60.0, -68.0], z: None, yaw: 0.7, after: "", flag: "bottle2", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter3", isle: 2, at: [-58.0, -304.0], z: None, yaw: 1.4, after: "", flag: "bottle3", model: "bottle" },
@@ -95,6 +95,10 @@ pub static THINGS: [Thing; 15] = [
     Thing { prompt: "Pick up the bottle", part: "letter8", isle: 7, at: [78.0, -244.0], z: None, yaw: 1.9, after: "", flag: "bottle8", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter9", isle: 8, at: [54.0, -132.0], z: None, yaw: 2.6, after: "", flag: "bottle9", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter10", isle: 9, at: [40.0, -190.0], z: None, yaw: 0.3, after: "", flag: "bottle10", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter11", isle: 10, at: [-54.0, -180.0], z: None, yaw: 1.0, after: "", flag: "bottle11", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter12", isle: 11, at: [52.0, -142.0], z: None, yaw: 1.7, after: "", flag: "bottle12", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter13", isle: 12, at: [-52.0, -226.0], z: None, yaw: 2.4, after: "", flag: "bottle13", model: "bottle" },
+    Thing { prompt: "Pick up the bottle", part: "letter14", isle: 13, at: [54.0, -200.0], z: None, yaw: 0.1, after: "", flag: "bottle14", model: "bottle" },
     Thing { prompt: "Read the carved stone", part: "stone1", isle: 4, at: [8.0, -176.0], z: None, yaw: 1.0, after: "king", flag: "stone1", model: "stone" },
     Thing { prompt: "Read the carved stone", part: "stone2", isle: 4, at: [64.0, -86.0], z: None, yaw: 1.7, after: "king", flag: "stone2", model: "stone" },
     Thing { prompt: "Read the carved stone", part: "stone3", isle: 4, at: [100.0, 12.0], z: None, yaw: 2.4, after: "king", flag: "stone3", model: "stone" },
@@ -118,7 +122,7 @@ impl Thing {
     }
 }
 
-pub static LOCALS: [Local; 36] = [
+pub static LOCALS: [Local; 48] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -155,6 +159,18 @@ pub static LOCALS: [Local; 36] = [
     Local { name: "Tamsin Reed", part: "tamsin", isle: 9, at: [1.7, 0.3], z: Some(crate::place::DECK), yaw: 2.5, like: Who::Fisher, kin: Kin::Reef },
     Local { name: "Old Mudlark", part: "mudlark", isle: 9, at: [2.7, -11.0], z: Some(crate::place::DECK), yaw: 2.3, like: Who::Dockmaster, kin: Kin::Octopus },
     Local { name: "Bess Oakum", part: "bess", isle: 6, at: [-8.0, -214.0], z: None, yaw: -2.6, like: Who::Fisher, kin: Kin::Reef },
+    Local { name: "Mother Nacre", part: "nacre", isle: 10, at: [2.6, 30.0], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Merchant, kin: Kin::Octopus },
+    Local { name: "Finn Scallop", part: "finn", isle: 10, at: [4.6, -116.0], z: None, yaw: 2.5, like: Who::Sailor, kin: Kin::Reef },
+    Local { name: "Old Barnacle", part: "barnacle", isle: 10, at: [-4.6, 101.0], z: None, yaw: -2.6, like: Who::Dockmaster, kin: Kin::Shark },
+    Local { name: "Tobias Clapper", part: "clapper", isle: 11, at: [4.6, -134.0], z: None, yaw: 2.6, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Marta Tolling", part: "tolling", isle: 11, at: [6.0, -30.0], z: None, yaw: -0.8, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Brother Hush", part: "hush", isle: 11, at: [68.0, 91.0], z: None, yaw: 2.2, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Wick Raker", part: "raker", isle: 12, at: [4.4, -168.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Sluice", part: "sluice", isle: 12, at: [3.4, -96.0], z: None, yaw: 2.5, like: Who::Fisher, kin: Kin::Eel },
+    Local { name: "Pinch", part: "pinch", isle: 12, at: [-4.2, 134.0], z: None, yaw: -2.6, like: Who::Merchant, kin: Kin::Puffer },
+    Local { name: "Osric Marrow", part: "marrow", isle: 13, at: [4.6, -152.0], z: None, yaw: 2.6, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Glim", part: "glim", isle: 13, at: [-1.0, 125.0], z: None, yaw: 2.9, like: Who::Dockmaster, kin: Kin::Angler },
+    Local { name: "Sal Dunnock", part: "sal", isle: 13, at: [4.6, 1.0], z: None, yaw: 1.7, like: Who::Fisher, kin: Kin::Human },
 ];
 
 impl Who {

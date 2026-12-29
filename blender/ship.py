@@ -69,6 +69,11 @@ def slab(g, thick):
 
 
 class Hull:
+    def stair(self, t, up):
+        """How far off the middle a stair to a raised deck stands: clear of her side, which leans in the higher it goes."""
+        z = float(self.main(t))
+        return min(float(self.at(t, z)) - 0.10, float(self.at(t, z + up + 1.3)) - 0.22) - 0.425 - 0.08
+
     def __init__(self, k, low):
         self.__dict__.update(k)
         self.low = low
@@ -110,7 +115,7 @@ class Hull:
         """Half how wide the hull is at `s` of the way up from keel to where the rail would be."""
         e = 0.42 + 0.75 * np.clip(np.abs(np.asarray(t) - 0.42) / 0.58, 0, 1) ** 1.6
         full = np.sin(np.clip(s / 0.62, 0, 1) ** e * math.pi / 2)
-        return self.half(t) * (full - 0.11 * np.clip((s - 0.62) / 0.38, 0, 2) ** 1.3)
+        return self.half(t) * (full - 0.075 * np.clip((s - 0.62) / 0.38, 0, 2) ** 1.3)
 
     def at(self, t, z):
         k, r = self.keel(t), self.main(t) + self.rail
@@ -218,16 +223,14 @@ def build(kind, low):
             put("deck", box((0, y0 + face * 0.06, z0 + h / 2), (0.80, 0.07, h)))
             put("gilt", box((0.30, y0 + face * 0.12, z0 + h * 0.5), (0.06, 0.08, 0.12)))
             for s in (-1, 1):
-                c = (s * (0.5 + (w - stair_w - 0.5) * 0.52), y0 + face * 0.04, z0 + up * 0.58)
+                c = (s * (0.5 + (k.stair(t, up) - stair_w / 2 - 0.5) * 0.52), y0 + face * 0.04, z0 + up * 0.58)
                 put("trim", box(c, (0.62, 0.06, 0.62)))
                 put("pane", box(A(c) + (0, face * 0.02, 0), (0.50, 0.05, 0.50)))
                 put("trim", box(A(c) + (0, face * 0.035, 0), (0.05, 0.05, 0.5)), box(A(c) + (0, face * 0.035, 0), (0.5, 0.05, 0.05)))
         n = max(3, int(round(up / 0.20)))
         run = n * 0.25
         for s in (-1, 1):
-            x = s * (w - stair_w / 2 - 0.10)
-            if t == k.tf:
-                x = s * (w - stair_w / 2 - 0.45)
+            x = s * (k.stair(t, up) - (0.30 if t == k.tf else 0))
             for i in range(n):
                 put("deck", box((x, y0 + face * (run - (i + 0.5) * 0.25), z0 + (i + 1) * up / n - 0.03), (stair_w, 0.29, 0.06)))
             for e in (-1, 1):
@@ -236,7 +239,7 @@ def build(kind, low):
             q = A([(x - stair_w / 2, y0 + face * (run + 0.05), z0), (x + stair_w / 2, y0 + face * (run + 0.05), z0), (x + stair_w / 2, y0 - face * 0.05, z0 + up + 0.03), (x - stair_w / 2, y0 - face * 0.05, z0 + up + 0.03)])
             walk.append((q, A([(0, 1, 2), (0, 2, 3)])))
         # turned balusters between the stairs
-        inside = w - stair_w - (0.16 if t == k.tq else 0.50)
+        inside = k.stair(t, up) - (0.30 if t == k.tf else 0) - stair_w / 2 - 0.06
         zt = z0 + up
         put("trim", tube([(-inside, y0 - face * 0.05, zt + 0.86), (inside, y0 - face * 0.05, zt + 0.86)], [0.06, 0.06], seg))
         for x in np.linspace(-inside, inside, max(4, int(inside * (3 if low else 6)))):
@@ -558,7 +561,7 @@ def solid_file(kind, k, walk, beak):
     side = float(k.at(k.tg, float(k.main(k.tg))))
     with open(os.path.join(HERE, f"../game/data/ship_{kind}.txt"), "w") as f:
         f.write(f"// What's solid aboard the {kind}, from blender/ship.py. m: long, half wide, the gate (y, deck height), the figure's place (y, z), the wheel (y, deck height), the stairs (x, y)\n")
-        f.write("m " + " ".join(f"{q:.3f}" for q in (k.L, side, k.y(k.tg), float(k.main(k.tg)), beak[1], beak[2], k.y(k.tq * 0.60) - 0.9, float(k.main(k.tq * 0.6)) + k.quarter + 0.05, float(k.at(k.tq, float(k.main(k.tq)))) - 0.10 - 0.85 / 2 - 0.10, k.y(k.tq))) + "\n")
+        f.write("m " + " ".join(f"{q:.3f}" for q in (k.L, side, k.y(k.tg), float(k.main(k.tg)), beak[1], beak[2], k.y(k.tq * 0.60) - 0.9, float(k.main(k.tq * 0.6)) + k.quarter + 0.05, k.stair(k.tq, k.quarter), k.y(k.tq))) + "\n")
         f.writelines(f"v {a:.3f} {b:.3f} {c:.3f}\n" for a, b, c in v)
         f.writelines(f"t {a} {b} {c}\n" for a, b, c in t)
 

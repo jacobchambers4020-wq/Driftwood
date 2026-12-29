@@ -33,7 +33,7 @@ const FILES: [&str; 3] = ["sloop", "brig", "galleon"];
 const FIGURES: [&str; 6] = ["", "serpent", "shark", "gull", "kraken", "ram"];
 
 const PAINT: [[u8; 3]; 8] = [[96, 62, 42], [42, 42, 46], [138, 34, 32], [36, 58, 104], [40, 104, 92], [222, 214, 196], [92, 48, 84], [168, 142, 112]];
-const STRIPE: [[u8; 3]; 7] = [[206, 154, 74], [230, 222, 202], [36, 36, 40], [156, 36, 34], [44, 140, 136], [226, 112, 84], [226, 178, 70]];
+const STRIPE: [[u8; 3]; 7] = [[206, 154, 74], [230, 222, 202], [36, 36, 40], [156, 36, 34], [48, 122, 118], [214, 110, 84], [226, 178, 70]];
 const CLOTH: [[u8; 3]; 7] = [[222, 206, 172], [240, 238, 230], [46, 46, 52], [158, 38, 36], [44, 64, 116], [70, 140, 122], [226, 160, 62]];
 const FLAG: [[u8; 3]; 6] = [[30, 30, 34], [156, 30, 32], [32, 50, 104], [236, 232, 220], [36, 112, 98], [88, 42, 88]];
 const FINISH: [[u8; 3]; 5] = [[240, 186, 82], [232, 226, 210], [150, 98, 58], [222, 104, 80], [44, 44, 48]];
@@ -294,10 +294,10 @@ impl Ship {
         let ink = |c: [u8; 3], k: f32| { let f = |v: u8| (v as f32 / 255.0).powf(2.2) * k; [f(c[0]), f(c[1]), f(c[2]), 1.0] };
         let paint = |name: &str, base: Material| match name {
             // (the pictures are about 0.6 where nothing shades them)
-            "hull" => Material { color: ink(PAINT[d.0[1]], 1.7), roughness: 0.62, ..base },
-            "stripe" => Material { color: ink(STRIPE[d.0[2]], 1.7), roughness: 0.55, ..base },
-            "trim" => Material { color: ink(PAINT[d.0[1]].map(|v| (v as f32 * 0.72 + 14.0) as u8), 1.7), roughness: 0.55, ..base },
-            "deck" => Material { color: ink([186, 150, 108], 1.7), roughness: 0.8, ..base },
+            "hull" => Material { color: ink(PAINT[d.0[1]], 1.35), roughness: 0.62, ..base },
+            "stripe" => Material { color: ink(STRIPE[d.0[2]], 1.25), roughness: 0.55, ..base },
+            "trim" => Material { color: ink(PAINT[d.0[1]].map(|v| (v as f32 * 0.72 + 14.0) as u8), 1.35), roughness: 0.55, ..base },
+            "deck" => Material { color: ink([172, 138, 100], 1.45), roughness: 0.8, ..base },
             "panel" => Material { color: ink([128, 84, 56], 1.7), roughness: 0.65, ..base },
             "mast" => Material { color: ink([150, 108, 72], 1.0), roughness: 0.65, ..base },
             "pane" => Material { color: [0.55, 0.36, 0.16, 1.0], emissive: [0.55, 0.32, 0.12], roughness: 0.15, ..base },

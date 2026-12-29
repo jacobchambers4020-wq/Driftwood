@@ -321,7 +321,7 @@ pub fn painted(n: usize) -> Option<(Vec<u8>, u32, u32)> {
 /// What all the isles are drawn with: each surface's look, what grows, the small things.
 pub struct Kit {
     pictures: Pictures,
-    made: std::collections::HashMap<(Surface, bool), Material>,
+    made: std::collections::HashMap<(Surface, Tint), Material>,
     shader: Option<hearth_render::MaterialShaderId>,
     cliff: Material,
     lava: Material,
@@ -330,6 +330,41 @@ pub struct Kit {
     little: Vec<(hearth_render::MeshId, Material, f32)>,
     bush: hearth_render::MeshId,
     tuft: hearth_render::MeshId,
+}
+
+/// The isles whose buildings have colours of their own.
+type Tint = Option<Kind>;
+
+fn tint(k: Kind) -> Tint {
+    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs).then_some(k)
+}
+
+/// A surface's colour on one of them, and how rough it is.
+fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
+    Some(match (k, s) {
+        // shell: rose, sea-green, pearl; sea-green crystal; coral
+        (Kind::Hollow | Kind::Brine, Surface::Plaster) => [1.02, 0.66, 0.66, 0.38],
+        (Kind::Hollow, Surface::Snow) => [0.52, 0.92, 0.84, 0.35],
+        (Kind::Hollow | Kind::Brine, Surface::Frame) => [0.98, 0.90, 1.02, 0.35],
+        (Kind::Hollow, Surface::Glass) => [0.30, 1.0, 0.95, 0.15],
+        (Kind::Hollow, Surface::Terracotta) => [1.35, 0.72, 0.78, 0.7],
+        (Kind::Hollow, Surface::Rock) => [0.62, 0.72, 0.76, 0.95],
+        (Kind::Hollow, Surface::Stone) => [0.92, 0.90, 0.84, 0.9],
+        // slate roofs the blue-green of old copper, grey rock
+        (Kind::Bells, Surface::Slate) => [0.62, 1.12, 0.98, 0.7],
+        (Kind::Bells, Surface::Rock) => [0.80, 0.78, 0.74, 0.95],
+        (Kind::Bells, Surface::Terracotta) => [1.2, 0.62, 0.52, 0.9],
+        // brine: from sea-blue through green and pink to salt
+        (Kind::Brine, Surface::Shutter) => [0.16, 0.62, 0.66, 0.10],
+        (Kind::Brine, Surface::Gold) => [0.24, 0.78, 1.7, 0.12],
+        (Kind::Brine, Surface::Snow) => [1.0, 0.98, 0.97, 0.8],
+        // old bone
+        (Kind::Ribs, Surface::Snow) => [0.60, 0.50, 0.35, 0.75],
+        (Kind::Ribs, Surface::Plaster) => [0.92, 0.74, 0.54, 0.95],
+        (Kind::Ribs, Surface::Rock) => [1.0, 0.86, 0.66, 0.95],
+        (Kind::Ribs, Surface::Awning) => [1.05, 0.50, 0.30, 0.95],
+        _ => return None,
+    })
 }
 
 type Boats = Vec<(Entity, Vec3, Quat, f32, usize)>;
@@ -390,14 +425,15 @@ impl Kit {
         Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, grown, near_trees, little, bush, tuft })
     }
 
-    /// (`blue`: the World Government's roofs)
-    fn surface(&mut self, r: &mut Renderer, s: Surface, blue: bool) -> Result<Material, String> {
-        if let Some(m) = self.made.get(&(s, blue)) {
+    /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
+    fn surface(&mut self, r: &mut Renderer, s: Surface, tint: Tint) -> Result<Material, String> {
+        if let Some(m) = self.made.get(&(s, tint)) {
             return Ok(*m);
         }
         let rgba = self.pictures.pictures.iter().find(|p| p.0 == s).map(|p| &p.1).ok_or("a surface has no picture")?;
         let texture = Some(r.add_texture(rgba, self.pictures.size, self.pictures.size)?);
-        let (color, roughness, metallic) = match s {
+        let own = tint.and_then(|k| tinted(k, s));
+        let (color, roughness, metallic) = own.map_or_else(|| match s {
             Surface::Glass => ([0.55, 0.75, 0.80, 1.0], 0.12, 0.0),
             Surface::Gold => ([1.0; 4], 0.35, 0.8),
             Surface::Iron => ([1.0; 4], 0.5, 0.6),
@@ -409,13 +445,14 @@ impl Kit {
             Surface::Brick => ([0.34, 0.30, 0.31, 1.0], 0.95, 0.0),
             Surface::Awning => ([1.15, 1.02, 0.86, 1.0], 0.95, 0.0),
             Surface::Shutter => ([0.30, 0.62, 0.62, 1.0], 0.8, 0.0),
-            Surface::Slate if blue => ([0.62, 0.86, 1.30, 1.0], 0.8, 0.0),
+            Surface::Slate if tint == Some(Kind::Concord) => ([0.62, 0.86, 1.30, 1.0], 0.8, 0.0),
             Surface::PaleStone => ([1.12, 1.10, 1.06, 1.0], 0.9, 0.0),
             _ => ([1.0; 4], 0.9, 0.0),
-        };
-        let glow = if s.glows() { [0.9, 0.55, 0.25] } else { [0.0; 3] };
+        }, |c| ([c[0], c[1], c[2], 1.0], c[3], 0.0));
+        // (Pearl Hollow's crystals and falling water shine a little)
+        let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else { [0.0; 3] };
         let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
-        self.made.insert((s, blue), m);
+        self.made.insert((s, tint), m);
         Ok(m)
     }
 
@@ -470,7 +507,7 @@ impl Kit {
         put(w, r, false, "Ground from afar", &flat, Material { shader: None, texture: small.or(ground.texture), ..ground })?;
         put(w, r, false, "Cliffs from afar", &steep, self.cliff)?;
         for (kind, m) in &p.parts {
-            let material = self.surface(r, *kind, isle.kind == Kind::Concord)?;
+            let material = self.surface(r, *kind, tint(isle.kind))?;
             // (in pieces on a small card, so what's behind you or behind the hill costs nothing)
             for m in pieces(m, (isle.size / 6.0).max(70.0)) {
                 put(w, r, true, &format!("Built {kind:?}"), &m, material)?;
@@ -478,7 +515,7 @@ impl Kit {
         }
         // from out at sea: roofs, walls and masts, not their trim
         for (kind, m) in &p.skyline {
-            let material = self.surface(r, *kind, isle.kind == Kind::Concord)?;
+            let material = self.surface(r, *kind, tint(isle.kind))?;
             put(w, r, false, &format!("Built {kind:?} from afar"), m, material)?;
         }
         if let Some((c, wide)) = p.lava {
@@ -525,7 +562,7 @@ impl Kit {
         let mut tufts = Vec::new();
         let across = isle.size * 0.72;
         let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
-        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else { 90.0 };
+        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
         for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
             // (cheapest questions first)
@@ -533,7 +570,7 @@ impl Kit {
                 continue;
             }
             let h = land.at(q);
-            if h > 2.3 && h < most && land.slope(q).length() < 0.6 && land.road(q).0 > 2.6 && (isle.kind == Kind::Driftwood && q.distance(VILLAGE) > 13.0 || isle.kind != Kind::Driftwood && land.plot(q) > if isle.kind == Kind::Halcyon { 1.0 } else { -8.0 }) && !(isle.kind == Kind::Driftwood && q.distance(FORT) < 40.0 && (q - FORT).abs().max_element() < 29.0) {
+            if h > 2.3 && h < most && land.slope(q).length() < 0.6 && land.road(q).0 > 2.6 && !(isle.kind == Kind::Brine && crate::far::pan(q).is_some()) && (isle.kind == Kind::Driftwood && q.distance(VILLAGE) > 13.0 || isle.kind != Kind::Driftwood && land.plot(q) > if isle.kind == Kind::Halcyon { 1.0 } else { -8.0 }) && !(isle.kind == Kind::Driftwood && q.distance(FORT) < 40.0 && (q - FORT).abs().max_element() < 29.0) {
                 let k = hash(i, 3, 50);
                 tufts.push(Mat4::from_translation(at) * Mat4::from_scale_rotation_translation(Vec3::new(1.0, 1.0, 0.7 + k * 0.7), Quat::from_rotation_z(k * TAU * 7.0), land.on(q)));
             }
@@ -559,7 +596,7 @@ impl Kit {
                 for (kind, m) in &b.parts {
                     let mesh = r.add_mesh(m)?;
                     s.held.0.push(mesh);
-                    let model = Model { mesh, material: self.surface(r, *kind, isle.kind == Kind::Concord)? };
+                    let model = Model { mesh, material: self.surface(r, *kind, tint(isle.kind))? };
                     let e = w.spawn();
                     w.insert(e, Transform::default());
                     w.set_parent(e, Some(root))?;
@@ -801,7 +838,7 @@ fn scattered(land: &Land, kind: usize) -> Vec<Mat4> {
         let h = land.at(q);
         let shore = kind >= 4;
         // (nothing grows in the cobbles or the corn)
-        if isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 {
+        if isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 || isle.kind == Kind::Brine && crate::far::pan(q).is_some() || isle.kind == Kind::Ribs && kind < 4 {
             continue;
         }
         if shore && !(0.12..1.7).contains(&h) || !shore && !(2.4..80.0).contains(&h) {

@@ -25,16 +25,19 @@ On a weak graphics card: `DRIFTWOOD_LOW=1 cargo run --release`.
 | Shift, Alt | sprint, stroll |
 | Space | jump |
 | E, 1 to 4 | talk or search, pick an answer |
-| Tab | map |
+| Tab | map (again: the whole sea) |
+| J | quests: pick one for the compass to follow |
 | R | back to the pier |
-| Esc, F10 | pause, quit |
+| Esc, F10 | pause, save and quit |
 
 A controller works for everything except picking answers.
 
 ## What's in it
 
-Driftwood Isle: pier, village, Marine fort, Red Pass, wreck. Walking, running, jumping, swimming, solid buildings, six people to
-talk to and two quests. Not yet: saving, fighting, sailing, sound, going inside buildings, other islands.
+Fourteen isles of the East Sea, a ferry between them, people and six kinds of fish folk to talk to, and eight quests. A ship of your own:
+Bess Oakum at Port Halcyon builds a sloop, a brig or a galleon, and you choose her paint, sails, emblem, flag, figurehead and name. She
+lies at the pier of whichever isle you're on, and you can walk aboard. The game is saved by itself (`~/.local/share/driftwood/save.txt`).
+Not yet: sailing her, fighting, sound, going inside buildings.
 
 ## The world's size
 

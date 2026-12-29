@@ -2,7 +2,7 @@
 
 use crate::isles::{Kind, ISLES};
 use crate::land::Land;
-use crate::play::{heading, where_is, Play};
+use crate::play::{heading, where_is, Play, PAGE};
 use crate::ship::{Ship, PRICES, ROWS};
 use crate::story::THINGS;
 use egui::{pos2, vec2, Align2, Color32, CornerRadius, FontId, Rect, Stroke};
@@ -41,8 +41,8 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
 }
 
 /// How far across the chart of the whole sea is, and its middle.
-const CHART: f32 = 5800.0;
-const CHART_MID: glam::Vec2 = glam::Vec2::new(1400.0, 350.0);
+const CHART: f32 = 6300.0;
+const CHART_MID: glam::Vec2 = glam::Vec2::new(1060.0, 60.0);
 
 /// The chart of this part of the sea: every isle where it lies, and the Great Wall.
 fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
@@ -68,6 +68,10 @@ fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
                     Kind::Downs => ink([176.0, 178.0, 96.0], light),
                     Kind::Sawtooth => ink([104.0, 104.0, 108.0], light),
                     Kind::Tangle => ink([104.0, 116.0, 78.0], light),
+                    Kind::Hollow => ink([126.0, 160.0, 146.0], light),
+                    Kind::Bells => ink([158.0, 150.0, 138.0], light),
+                    Kind::Brine => ink([232.0, 206.0, 200.0], light),
+                    Kind::Ribs => ink([220.0, 184.0, 128.0], light),
                     Kind::Lantern => ink([232.0, 214.0, 168.0], light),
                     _ if h > 2.2 => ink([158.0, 166.0, 98.0], light),
                     _ => ink([228.0, 208.0, 156.0], light),
@@ -203,7 +207,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     words(&g, on(i.at) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
                 words(&g, on(glam::Vec2::new(3330.0, 1900.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
-                words(&g, on(glam::Vec2::new(700.0, -2200.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                words(&g, on(glam::Vec2::new(2050.0, -2250.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
             } else {
                 for (n, q) in isle.places {
                     words(&g, on(isle.at + *q), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
@@ -215,10 +219,11 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             } else {
                 let x = b.left() - 280.0 * u;
                 words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, "Where to?", 26.0 * u, GOLD);
-                for (k, i) in ISLES.iter().enumerate() {
+                for (row, (k, i)) in ISLES.iter().enumerate().skip(p.page * PAGE).take(PAGE).enumerate() {
                     let here = k == p.isle;
-                    words(&g, pos2(x, r.center().y + (-144.0 + k as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", (k + 1) % 10, i.name, if here { "  (here)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
+                    words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", row + 1, i.name, if here { "  (here)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
                 }
+                words(&g, pos2(x, r.center().y + 150.0 * u), Align2::LEFT_CENTER, "0   More isles", 18.0 * u, GOLD);
                 words(&g, pos2(x, r.center().y + 196.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
             }
             if let Some(q) = goal.filter(|q| b.contains(on(q.truncate()))) {

@@ -1,5 +1,5 @@
 //! What stands on the isles round Driftwood: Gullrest's light, Ashmouth under the volcano, the walk of lanterns in the
-//! lagoon, Mossport and its temple, and High Concord, the World Government's citadel on the Great Wall.
+//! lagoon, Mossport and its temple (the outer isles are in far.rs), and High Concord, the World Government's citadel on the Great Wall.
 
 use crate::isles::{Kind, FOOT, LIP, QUAY, STAIR, TERRACE, TOP};
 use crate::land::{fbm, hash, Land};
@@ -23,21 +23,25 @@ pub fn settle(land: &Land) -> Place {
         Kind::Downs => downs(&mut p, land),
         Kind::Sawtooth => sawtooth(&mut p, land),
         Kind::Tangle => tangle(&mut p, land),
+        Kind::Hollow => crate::far::hollow(&mut p, land),
+        Kind::Bells => crate::far::bells(&mut p, land),
+        Kind::Brine => crate::far::brinefield(&mut p, land),
+        Kind::Ribs => crate::far::ribhaven(&mut p, land),
         Kind::Driftwood => {}
     }
     p
 }
 
-fn set(at: Vec3, turn: f32) -> Mat4 {
+pub fn set(at: Vec3, turn: f32) -> Mat4 {
     Mat4::from_rotation_translation(Quat::from_rotation_z(turn), at)
 }
 
-fn on(land: &Land, x: f32, y: f32, turn: f32) -> Mat4 {
+pub fn on(land: &Land, x: f32, y: f32, turn: f32) -> Mat4 {
     set(land.on(Vec2::new(x, y)), turn)
 }
 
 /// The turn that points a house's front (its -y side) from one place to another.
-fn facing(from: Vec2, to: Vec2) -> f32 {
+pub fn facing(from: Vec2, to: Vec2) -> f32 {
     let d = to - from;
     d.y.atan2(d.x) + FRAC_PI_2
 }
@@ -86,7 +90,7 @@ fn pier(p: &mut Place, land: &Land) {
     p.landing = (stand.extend(DECK), crate::play::heading(-way));
 }
 
-fn crate_box(b: &mut Builder, c: Vec3, s: f32, turn: f32) {
+pub fn crate_box(b: &mut Builder, c: Vec3, s: f32, turn: f32) {
     let q = Quat::from_rotation_z(turn);
     b.boxr(Surface::Door, c, Vec3::splat(s), q);
     for e in [-1.0f32, 1.0] {
@@ -94,7 +98,7 @@ fn crate_box(b: &mut Builder, c: Vec3, s: f32, turn: f32) {
     }
 }
 
-fn barrel(b: &mut Builder, c: Vec3) {
+pub fn barrel(b: &mut Builder, c: Vec3) {
     b.cyl(Surface::Door, c, 0.34, 0.92, 12, true);
     for z in [0.12f32, 0.68] {
         b.cyl(Surface::Iron, c + Vec3::Z * z, 0.355, 0.07, 12, false);
@@ -102,7 +106,7 @@ fn barrel(b: &mut Builder, c: Vec3) {
 }
 
 /// Boats lying at the isle's pier: how far out, which side, turned how much.
-fn boats(p: &mut Place, land: &Land, list: &[(f32, f32, f32, f32)]) {
+pub fn boats(p: &mut Place, land: &Land, list: &[(f32, f32, f32, f32)]) {
     let (from, way, _) = land.isle.pier;
     let side = Vec2::new(-way.y, way.x);
     let foot = from + way * p.pier.0;
@@ -113,7 +117,7 @@ fn boats(p: &mut Place, land: &Land, list: &[(f32, f32, f32, f32)]) {
 }
 
 /// Rocks: some in the shallows, some where it's steep.
-fn rocks(p: &mut Place, land: &Land, s: Surface, tries: i32, big: f32) {
+pub fn rocks(p: &mut Place, land: &Land, s: Surface, tries: i32, big: f32) {
     let mut b = Builder::new();
     let mut seed = 77u64 + land.isle.points as u64;
     for i in 0..tries {
@@ -137,11 +141,11 @@ fn rocks(p: &mut Place, land: &Land, s: Surface, tries: i32, big: f32) {
 }
 
 /// What grows: palms by the shore, trees further in. `palms` and `trees`: how thick (0 to 1).
-fn grow(p: &mut Place, land: &Land, tries: i32, palms: f32, trees: f32, highest: f32) {
+pub fn grow(p: &mut Place, land: &Land, tries: i32, palms: f32, trees: f32, highest: f32) {
     for i in 0..tries {
         let q = (Vec2::new(hash(i, 1, 30), hash(i, 2, 30)) - 0.5) * land.isle.size * 0.92;
         let (d, k) = (land.inland(q), hash(i, 3, 30));
-        if d < 5.0 || land.road(q).0 < 4.5 || land.plot(q) < 1.0 || land.slope(q).length() > 0.85 {
+        if d < 5.0 || land.road(q).0 < 4.5 || land.plot(q) < 1.0 || land.slope(q).length() > 0.85 || land.isle.kind == Kind::Brine && crate::far::pan(q).is_some() {
             continue;
         }
         let at = land.on(q);

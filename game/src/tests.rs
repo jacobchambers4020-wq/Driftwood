@@ -196,7 +196,10 @@ fn ferry(g: &mut Game, to: usize) {
     put(g, dock + Vec3::Z);
     wait(g, 0.5);
     talk_or(g, Who::Ferry);
-    tap(g, [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5, K::Digit6, K::Digit7, K::Digit8, K::Digit9, K::Digit0][to]);
+    for _ in 0..to / crate::play::PAGE {
+        tap(g, K::Digit0);
+    }
+    tap(g, [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5, K::Digit6, K::Digit7, K::Digit8, K::Digit9][to % crate::play::PAGE]);
     wait(g, 0.5);
     let p = g.world.resource::<Play>().unwrap();
     assert_eq!(p.isle, to);
@@ -211,7 +214,7 @@ fn talk_or(g: &mut Game, who: Who) {
 #[test]
 fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
     let (mut g, _) = new();
-    for n in [1, 2, 3, 4, 6, 7, 8, 9] {
+    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13] {
         ferry(&mut g, n);
         let isle = &crate::isles::ISLES[n];
         let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at).collect();
@@ -219,7 +222,15 @@ fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
         if n == 9 { way.extend([[0.0, -104.0], [-5.0, -66.0], [4.0, -30.0], [0.0, 16.0]].map(|p| Vec2::from(p) + isle.at)) }
         // (round the clock in the middle of the square)
         if n == 6 { way.splice(1..3, [Vec2::new(-9.0, -160.0) + isle.at, Vec2::new(-9.0, -140.0) + isle.at]); }
+        // (over both bridges, to the Great Bell)
+        if n == 11 { way.extend([crate::far::span(0, 1).0, crate::far::span(0, 1).1, (crate::far::SPIRES[1].0 + Vec2::new(18.0, -12.0)).extend(0.0), (crate::far::SPIRES[1].0 + Vec2::new(19.0, 4.0)).extend(0.0), crate::far::span(1, 2).0, crate::far::span(1, 2).1].map(|p| p.truncate() + isle.at)) }
         walk(&mut g, &way, 2.4);
+        if n == 11 { assert!((at(&g).z - 0.9 - crate::far::SPIRES[2].2).abs() < 1.5, "across: {:?}", at(&g)) }
+        // (and out along the boards to the moot)
+        if n == 10 {
+            put(&mut g, (isle.at + Vec2::new(0.0, -100.0)).extend(4.6));
+            walk(&mut g, &[isle.at + Vec2::new(0.0, -60.0), isle.at + Vec2::new(0.0, 28.0)], 1.5);
+        }
         assert!(at(&g).z > 1.5, "{}: {:?}", isle.name, at(&g));
     }
 }
@@ -353,7 +364,7 @@ fn board(g: &mut Game, isle: usize) {
     let on = |x: f32, y: f32| (b.at + turn * Vec3::new(x, y, 0.0)).truncate();
     let x = me.x.signum() * p.stair.x;
     let run = ((p.helm.y - p.deck) / 0.20).round().max(3.0) * 0.25;
-    walk(g, &[on(x * 0.45, me.y), on(x * 0.45, p.stair.y + run + 0.75), on(x, p.stair.y + run + 0.7), on(x * 0.89, p.stair.y - 0.5), on(x * 0.5, p.helm.x - 0.6)], 0.35);
+    walk(g, &[on(x * 0.45, me.y), on(x * 0.45, p.stair.y + run + 0.75), on(x, p.stair.y + run + 0.7), on(x, p.stair.y - 0.9), on(x * 0.5, p.helm.x - 0.6)], 0.35);
     assert!((at(g).z - 0.9 - p.helm.y).abs() < 0.3, "at the wheel at {name}: {:?}, {}", at(g), p.helm.y);
 }
 
@@ -363,7 +374,7 @@ fn every_hull_can_be_boarded_at_every_pier() {
         let (mut g, _) = new();
         let s = g.world.resource_mut::<crate::ship::Ship>().unwrap();
         (s.owned, s.design.0[0]) = (true, hull);
-        for n in 0..crate::isles::ISLES.len().min(10) {
+        for n in 0..crate::isles::ISLES.len() {
             if n > 0 { ferry(&mut g, n) }
             board(&mut g, n);
         }
@@ -410,7 +421,7 @@ fn every_quest_can_be_finished_and_the_game_is_kept() {
 #[test]
 fn what_theres_to_find_lies_on_the_ground() {
     let (mut g, _) = new();
-    for n in 0..10 {
+    for n in 0..crate::isles::ISLES.len() {
         if n > 0 { ferry(&mut g, n) }
         let all: Vec<Vec3> = g.world.resource::<Play>().unwrap().things.iter().map(|t| t.0).filter(|t| crate::isles::nearest(t.truncate()) == n).collect();
         for t in all {

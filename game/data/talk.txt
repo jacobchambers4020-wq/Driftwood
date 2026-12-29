@@ -513,11 +513,11 @@ Painted board: The board comes away in your hands. Ila will want to know. [set w
 
 == chest_open
 Black sand: Two feet down the spade hits wood. A sea chest, with an M burned in the lid.
-Captain Marrow: "If you're reading this you found all ten, and you're as stubborn as I am. Good. Buy a ship. Don't bury things. It's a silly way to keep them. - Y. Marrow" [set chest]
+Captain Marrow: "If you're reading this you found every one of them, and you're as stubborn as I am. Good. Buy a ship. Don't bury things. It's a silly way to keep them. - Y. Marrow" [set chest]
 -> end
 
 == letter1
-Captain Marrow: "To whoever walks this beach. I am Ysolde Marrow, and I have hidden something, and I've put ten letters in ten bottles, one for every isle in this sea." [set bottle1]
+Captain Marrow: "To whoever walks this beach. I am Ysolde Marrow, and I have hidden something, and I've put fourteen letters in fourteen bottles, one for every isle in this sea." [set bottle1]
 -> end
 
 == letter2
@@ -552,6 +552,87 @@ Captain Marrow: "Millers' Down. A farmer offered me a cottage and I nearly said 
 Captain Marrow: "Sawtooth. I know nine of these wrecks by name. I took my hat off for all of them." [set bottle9]
 -> end
 
+== letter11
+Captain Marrow: "Pearl Hollow. They put me up in a shell and wouldn't take a coin. I left my good compass on the sill. I hope somebody small is using it." [set bottle11]
+-> end
+
+== letter12
+Captain Marrow: "Bellspire. They cast a bell for my ship here, and it's still the best thing I ever paid for. You could hear us coming home from three isles off." [set bottle12]
+-> end
+
+== letter13
+Captain Marrow: "Brinefield. Everything is white and pink and nobody hurries. I tried it for a week. I'm no good at it." [set bottle13]
+-> end
+
+== letter14
+Captain Marrow: "Ribhaven, where I was born. My brother keeps a stall under the ribs and thinks I'm dead. I'm too old to go back for what I buried, so it's yours. Remember which sand stayed warm." [set bottle14]
+-> end
+
 == letter10
-Captain Marrow: "Tanglefoot. The last bottle. I'm too old to go back for it, so it's yours. Remember which sand was warm." [set bottle10]
+Captain Marrow: "Tanglefoot. I lost a boot here in the year of the big storm. If you find it, it's a left. Keep it." [set bottle10]
+-> end
+
+// ---- The outer isles ----
+
+== nacre
+Mother Nacre: Every shell on every roof was somebody's house before it was ours. We ask. Mostly they've finished with it.
+* And the big one? -> nacre_big
+* It's a beautiful town. -> end
+
+== nacre_big
+Mother Nacre: We didn't ask that one. We found it empty, and nobody's ever been sure how pleased to be about that.
+-> end
+
+== finn
+Finn Scallop: You can walk it all without getting your feet wet. We think that's a bit sad, but you're very welcome.
+-> end
+
+== barnacle
+Old Barnacle: The fall comes out of the rock sweet, and nobody's found where it goes in. I've been up there forty years with a cup.
+-> end
+
+== clapper
+Tobias Clapper: Bells for every harbour in the East Sea, and all of them carried down that path by somebody. Usually me.
+-> end
+
+== tolling
+Marta Tolling: If you hear a flat one, say so. Loudly. My husband cast it and he won't be told by me.
+* What's across the bridge? -> tolling_bridge
+* They all sound fine. -> end
+
+== tolling_bridge
+Marta Tolling: The foundry. Then the rope bridge, then the Great Bell. Don't look down on the second one. Or do. The view's the good part.
+-> end
+
+== hush
+Brother Hush: We ring it once a year. The rest of the time my whole work is making sure nobody leans on the rope.
+-> end
+
+== raker
+Wick Raker: Sea comes in blue, goes green, goes pink, and then it's money. Takes about a month. Don't lick your boots.
+-> end
+
+== sluice
+Sluice: They rake and I run the gates. I can taste when a pan's ready. They used to laugh at that, until I went on holiday.
+-> end
+
+== pinch
+Pinch: The whole hall's cut from salt. Every wet winter we lose a saint's nose. We've stopped putting them back.
+-> end
+
+== marrow
+Osric Marrow: Mind the ribs. The low ones have had more hats than I've sold. And I sell hats.
+* What was it? -> marrow_what
+* I'll duck. -> end
+
+== marrow_what
+Osric Marrow: Nobody knows. There's a bigger question, which is what it was running from.
+-> end
+
+== glim
+Glim: Somebody has to keep a light in its mouth. Ships see the teeth and turn round, otherwise. Very bad for trade.
+-> end
+
+== sal
+Sal Dunnock: Best shade in the East Sea, this street. It cost somebody a great deal, mind.
 -> end

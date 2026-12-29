@@ -4,6 +4,7 @@
 //! `DRIFTWOOD_LOW=1` draws less finely, for weak graphics cards.
 
 mod body;
+mod far;
 mod hud;
 mod isles;
 mod land;
@@ -183,13 +184,31 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("yard1", 6, [0.0, -262.0], 0.0, 0.0, 8.0, 0.0, "Y1"),
         ("yard2", 6, [0.0, -262.0], 0.0, 0.0, 8.0, 0.0, "Y2"),
         ("berth", 0, [0.0, pier.0 - 12.0], 180.0, 160.0, 3.0, 7.0, "B1"),
-        ("berth2", 3, [-1.0, -192.0], 180.0, 152.0, 5.0, 9.0, "B2"),
+        ("berth2", 3, [0.0, -196.0], 180.0, 168.0, 2.0, 8.0, "B2"),
         ("aboard", 0, [-6.2, pier.0 - 40.5], 0.0, 168.0, 10.0, 6.0, "B1"),
         ("quests", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "J"),
-        ("letter", 0, [68.5, -110.0], -40.0, -30.0, 24.0, 3.2, ""),
-        ("stone", 4, [62.6, -87.6], -40.0, -30.0, 14.0, 3.2, "K"),
-        ("wrenboard", 8, [-92.5, -105.6], 40.0, 40.0, 24.0, 3.2, "K"),
-        ("treasure", 2, [-128.4, -267.4], 40.0, 40.0, 22.0, 3.2, "K"),
+        ("letter", 0, [69.0, -109.8], -30.0, 10.0, 34.0, 2.4, ""),
+        ("stone", 4, [63.0, -87.8], -30.0, 6.0, 14.0, 3.2, "K"),
+        ("wrenboard", 8, [-93.0, -105.8], 30.0, -6.0, 26.0, 2.6, "K"),
+        ("treasure", 2, [-129.0, -267.8], 30.0, -8.0, 28.0, 2.6, "K"),
+        ("hollow", 10, [0.0, -40.0], 0.0, 10.0, 0.0, 7.0, ""),
+        ("shellrow", 10, [0.0, -150.0], 0.0, 0.0, 4.0, 5.0, ""),
+        ("ledge", 10, [-3.0, 96.0], 180.0, 180.0, 16.0, 7.0, ""),
+        ("moot", 10, [0.0, 8.0], 0.0, -20.0, 0.0, 6.0, ""),
+        ("bellfoot", 11, [0.0, -186.0], 0.0, 0.0, -8.0, 6.0, ""),
+        ("belltown", 11, [14.0, -24.0], 120.0, 130.0, 2.0, 6.0, ""),
+        ("bridge", 11, [-28.0, -8.0], 45.0, 62.0, 4.0, 8.0, ""),
+        ("ropes", 11, [-72.0, 72.0], -78.0, -78.0, 6.0, 6.0, ""),
+        ("greatbell", 11, [66.0, 84.0], -30.0, -30.0, -6.0, 9.0, ""),
+        ("rakers", 12, [0.0, -196.0], 0.0, 0.0, 2.0, 5.0, ""),
+        ("pans", 12, [0.0, -84.0], 0.0, 28.0, 20.0, 9.0, ""),
+        ("whitehall", 12, [0.0, 128.0], 180.0, 172.0, 22.0, 9.0, ""),
+        ("tail", 13, [0.0, -214.0], 0.0, 0.0, -4.0, 5.0, ""),
+        ("marrow", 13, [11.0, -76.0], 0.0, 4.0, -4.0, 6.0, ""),
+        ("jaws", 13, [-3.0, 88.0], 0.0, 4.0, -8.0, 7.0, ""),
+        ("skull", 13, [-34.0, 92.0], 0.0, -38.0, -6.0, 9.0, ""),
+        ("falls", 10, [0.0, 103.0], 0.0, 0.0, -8.0, 6.0, ""),
+        ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("ferry", 0, [0.0, pier.0 - 30.0], 0.0, 8.0, 12.0, 5.0, "e"),
         ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
@@ -208,7 +227,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
         let n = isles::nearest(at.into());
         let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at);
-        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "yard0", "yard1", "yard2"].contains(&name);
+        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
             t.translation = Vec3::new(at[0], at[1], if name == "aboard" { 3.2 } else { ground.max(-1.0) + 1.0 });
@@ -226,7 +245,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if keys.contains('K') || keys.contains('J') {
             if let Some(p) = g.world.resource_mut::<play::Play>() {
                 for f in ["manifest", "ship", "timber", "bread", "wren", "king", "stone1"] { p.story.note(f) }
-                (1..=10).for_each(|n| p.story.note(&format!("bottle{n}")));
+                (1..=14).for_each(|n| p.story.note(&format!("bottle{n}")));
                 p.story.news = None;
                 p.journal = keys.contains('J');
             }
