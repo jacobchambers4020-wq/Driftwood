@@ -636,3 +636,9 @@ Glim: Somebody has to keep a light in its mouth. Ships see the teeth and turn ro
 == sal
 Sal Dunnock: Best shade in the East Sea, this street. It cost somebody a great deal, mind.
 -> end
+
+// ---- The workbench, for anybody who isn't a shipwright ----
+
+== bench_no
+Workbench: Saws, chisels, and half a little ship. You know which end of a hammer to hold, and that's about all. Bess Oakum at Port Halcyon could build you a ship.
+-> end

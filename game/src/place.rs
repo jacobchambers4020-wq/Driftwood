@@ -248,15 +248,8 @@ impl Place {
         w.insert(g, Body::Fixed);
         w.insert(g, Shape::new(ShapeKind::Heights { columns: n, rows: n, heights: land.heights.clone(), size: Vec2::splat(land.isle.size) }));
         if !self.slim {
-            self.built(w, land);
+            solid(w, land.isle, self.solid.clone());
         }
-    }
-
-    fn built(&self, w: &mut World, land: &Land) -> Entity {
-        let b = w.spawn_named("Built", Transform::at(land.isle.at.extend(0.0)));
-        w.insert(b, Body::Fixed);
-        w.insert(b, Shape::new(ShapeKind::Mesh { vertices: self.solid.0.clone(), triangles: self.solid.1.clone() }));
-        b
     }
 
     /// Only what's needed of an isle you're not on: its skyline and its pier. (A small laptop hasn't the memory for them all.)
@@ -266,6 +259,57 @@ impl Place {
 
     pub fn triangles(&self) -> usize {
         self.parts.iter().map(|(_, m)| m.indices.len() / 3).sum()
+    }
+}
+
+/// Something to be put on the card in its turn: its name, its shape, and its surface or what it's made of.
+type Later = (String, MeshData, Result<Surface, Material>);
+
+/// The slow parts of drawing an isle, worked out beforehand (on the side, if there's time).
+struct Ready {
+    picture: (Vec<u8>, u32, u32),
+    /// The same, on the card already.
+    sent: Option<hearth_render::ReadyTexture>,
+    /// The ground (and the cliffs) and what's built, in pieces.
+    ground: [Vec<MeshData>; 2],
+    parts: Vec<(Surface, MeshData)>,
+    grass: Vec<Mat4>,
+    little: Vec<Vec<Mat4>>,
+    shore: Option<crate::sea::Shore>,
+}
+
+impl Ready {
+    fn new(land: &Land, p: &Place, n: usize, sender: Option<hearth_render::Uploader>) -> Ready {
+        let low = crate::low();
+        let isle = land.isle;
+        let at = isle.at.extend(0.0);
+        let picture = painted(n).filter(|_| low).unwrap_or_else(|| {
+            let fine = if low { 1024 } else if n == 0 { 3072 } else { 2048 };
+            (land.picture(fine), fine as u32, fine as u32)
+        });
+        let sent = sender.and_then(|s| s.texture(&picture.0, picture.1, picture.2, None).ok());
+        let (flat, steep) = land.mesh(if low { ((isle.size / 3.0) as usize).min(isle.points) } else { isle.points }, low);
+        let ground = [flat, steep].map(|m| pieces(&m, (isle.size / 7.0).max(62.0)));
+        // (in pieces on a small card, so what's behind you or behind the hill costs nothing)
+        let parts = p.parts.iter().flat_map(|(kind, m)| pieces(m, (isle.size / 6.0).max(70.0)).into_iter().map(move |m| (*kind, m))).collect();
+        // grass: tufts where the ground is green, thickest off the paths
+        let mut tufts = Vec::new();
+        let across = isle.size * 0.72;
+        let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
+        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
+        for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
+            let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
+            // (cheapest questions first)
+            if fbm(q / 12.0, 51) <= 0.30 {
+                continue;
+            }
+            let h = land.at(q);
+            if h > 2.3 && h < most && land.slope(q).length() < 0.6 && land.road(q).0 > 2.6 && !(isle.kind == Kind::Brine && crate::far::pan(q).is_some()) && (isle.kind == Kind::Driftwood && q.distance(VILLAGE) > 13.0 || isle.kind != Kind::Driftwood && land.plot(q) > if isle.kind == Kind::Halcyon { 1.0 } else { -8.0 }) && !(isle.kind == Kind::Driftwood && q.distance(FORT) < 40.0 && (q - FORT).abs().max_element() < 29.0) {
+                let k = hash(i, 3, 50);
+                tufts.push(Mat4::from_translation(at) * Mat4::from_scale_rotation_translation(Vec3::new(1.0, 1.0, 0.7 + k * 0.7), Quat::from_rotation_z(k * TAU * 7.0), land.on(q)));
+            }
+        }
+        Ready { picture, sent, ground, parts, grass: tufts, little: (0..if low { 0 } else { 7 }).map(|k| scattered(land, k).into_iter().map(|m| Mat4::from_translation(at) * m).collect()).collect(), shore: (!low).then(|| crate::sea::Shore::new(land, n)) }
     }
 }
 
@@ -290,10 +334,12 @@ pub struct Sights(Vec<Sight>);
 pub fn sights(w: &mut World) {
     let Some(mut s) = w.remove_resource::<Sights>() else { return };
     let eye = w.resource::<crate::play::Play>().and_then(|p| w.get::<Transform>(p.captain)).map_or(Vec2::ZERO, |t| t.translation.truncate());
+    // (one that's still being put on the card is seen as from afar till it's all there)
+    let part = w.resource::<Here>().filter(|h| !h.later.is_empty()).map(|h| h.isle);
     let mut changed = false;
-    for i in &mut s.0 {
+    for (n, i) in s.0.iter_mut().enumerate() {
         // (it has to be well past the line to change back, so it never flickers)
-        let close = i.loaded && eye.distance(i.at) < i.reach + if i.close == Some(true) { 60.0 } else { 0.0 };
+        let close = i.loaded && part != Some(n) && eye.distance(i.at) < i.reach + if i.close == Some(true) { 60.0 } else { 0.0 };
         if i.close == Some(close) {
             continue;
         }
@@ -330,6 +376,7 @@ pub struct Kit {
     little: Vec<(hearth_render::MeshId, Material, f32)>,
     bush: hearth_render::MeshId,
     tuft: hearth_render::MeshId,
+    sender: hearth_render::Uploader,
 }
 
 /// The isles whose buildings have colours of their own.
@@ -422,7 +469,7 @@ impl Kit {
     let little = if low { Vec::new() } else { little(r)? };
     let (bush, tuft) = (r.add_mesh(&bush())?, r.add_mesh(&tuft())?);
 
-        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, grown, near_trees, little, bush, tuft })
+        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, grown, near_trees, little, bush, tuft, sender: r.uploader() })
     }
 
     /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
@@ -458,7 +505,7 @@ impl Kit {
 
     /// Puts an isle on the card: close up, from afar, or both.
     #[allow(clippy::too_many_arguments)]
-    fn isle(&mut self, w: &mut World, r: &mut Renderer, n: usize, p: &Place, land: &Land, (near, far): (bool, bool), boats: &mut Boats, shores: &mut Vec<crate::sea::Shore>) -> Result<Sight, String> {
+    fn isle(&mut self, w: &mut World, r: &mut Renderer, n: usize, p: &Place, land: &Land, (near, far): (bool, bool), boats: &mut Boats, shores: &mut Vec<crate::sea::Shore>, ready: Option<Ready>, mut later: Option<&mut Vec<Later>>) -> Result<Sight, String> {
         let low = crate::low();
         let isle = land.isle;
         let at = isle.at.extend(0.0);
@@ -486,31 +533,33 @@ impl Kit {
         } else {
             None
         };
-        let texture = if !near { small } else { Some(match painted(n).filter(|_| low) {
-            Some((rgba, x, y)) => r.add_texture(&rgba, x, y)?,
-            None => {
-                let fine = if low { 1024 } else if n == 0 { 3072 } else { 2048 };
-                r.add_texture(&land.picture(fine), fine as u32, fine as u32)?
-            }
-        }) };
+        // (nothing of it's needed for one that's only seen from afar)
+        let mut ready = if near { Some(ready.unwrap_or_else(|| Ready::new(land, p, n, None))) } else { None };
+        let texture = match &mut ready {
+            Some(q) => Some(match q.sent.take() { Some(t) => r.add_ready_texture(t)?, None => r.add_texture(&q.picture.0, q.picture.1, q.picture.2)? }),
+            None => small,
+        };
         let ground = Material { color: [1.0; 4], roughness: 0.96, texture, shader: self.shader, ..Material::default() };
         s.held.1.extend(texture.filter(|_| near));
-        let size = (isle.size / 7.0).max(62.0);
-        let (flat, steep) = land.mesh(if !near { 2 } else if low { ((isle.size / 3.0) as usize).min(isle.points) } else { isle.points }, low);
-        for m in if !near { Vec::new() } else { pieces(&flat, size) } {
-            put(w, r, true, "Ground piece", &m, ground)?;
+        let grounds = ready.iter_mut().flat_map(|q| { let [a, b] = std::mem::take(&mut q.ground); [(a, "Ground piece", ground), (b, "Cliffs", self.cliff)] });
+        for (list, name, material) in grounds {
+            for m in list {
+                match &mut later { Some(l) => l.push((name.into(), m, Err(material))), None => put(w, r, true, name, &m, material)? }
+            }
         }
-        for m in if !near { Vec::new() } else { pieces(&steep, size) } {
-            put(w, r, true, "Cliffs", &m, self.cliff)?;
-        }
+        if far {
         let (flat, steep) = land.mesh((isle.size / 14.0).max(40.0) as usize, true);
         put(w, r, false, "Ground from afar", &flat, Material { shader: None, texture: small.or(ground.texture), ..ground })?;
         put(w, r, false, "Cliffs from afar", &steep, self.cliff)?;
-        for (kind, m) in &p.parts {
-            let material = self.surface(r, *kind, tint(isle.kind))?;
-            // (in pieces on a small card, so what's behind you or behind the hill costs nothing)
-            for m in pieces(m, (isle.size / 6.0).max(70.0)) {
-                put(w, r, true, &format!("Built {kind:?}"), &m, material)?;
+        }
+        for (kind, m) in ready.iter_mut().flat_map(|q| std::mem::take(&mut q.parts)) {
+            let name = format!("Built {kind:?}");
+            match &mut later {
+                Some(l) => l.push((name, m, Ok(kind))),
+                None => {
+                    let material = self.surface(r, kind, tint(isle.kind))?;
+                    put(w, r, true, &name, &m, material)?;
+                }
             }
         }
         // from out at sea: roofs, walls and masts, not their trim
@@ -526,9 +575,7 @@ impl Kit {
             put(w, r, true, "Lava", &m, self.lava)?;
         }
 
-        if !near {
-            return Ok(s);
-        }
+        let Some(ready) = ready else { return Ok(s) };
         let out = |list: &[Mat4]| list.iter().map(|m| Mat4::from_translation(at) * *m).collect::<Vec<_>>();
         for (k, list) in [&p.palms[0], &p.palms[1], &p.palms[2], &p.trees, &p.pines].into_iter().enumerate() {
             if list.is_empty() {
@@ -558,33 +605,16 @@ impl Kit {
             s.held.2.push(set);
             s.copies.push(Instanced { mesh: self.bush, material: Material { color: [0.09, 0.155, 0.030, 1.0], roughness: 1.0, double_sided: true, sway: 0.02, ..Material::default() }, set, max_distance: if low { 80.0 } else { 170.0 }, min_distance: 0.0, crowd: None });
         }
-        // grass: tufts where the ground is green, thickest off the paths
-        let mut tufts = Vec::new();
-        let across = isle.size * 0.72;
-        let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
-        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
-        for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
-            let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
-            // (cheapest questions first)
-            if fbm(q / 12.0, 51) <= 0.30 {
-                continue;
-            }
-            let h = land.at(q);
-            if h > 2.3 && h < most && land.slope(q).length() < 0.6 && land.road(q).0 > 2.6 && !(isle.kind == Kind::Brine && crate::far::pan(q).is_some()) && (isle.kind == Kind::Driftwood && q.distance(VILLAGE) > 13.0 || isle.kind != Kind::Driftwood && land.plot(q) > if isle.kind == Kind::Halcyon { 1.0 } else { -8.0 }) && !(isle.kind == Kind::Driftwood && q.distance(FORT) < 40.0 && (q - FORT).abs().max_element() < 29.0) {
-                let k = hash(i, 3, 50);
-                tufts.push(Mat4::from_translation(at) * Mat4::from_scale_rotation_translation(Vec3::new(1.0, 1.0, 0.7 + k * 0.7), Quat::from_rotation_z(k * TAU * 7.0), land.on(q)));
-            }
-        }
+        let tufts = ready.grass;
         if !tufts.is_empty() {
             let set = r.add_instances(&tufts)?;
             s.held.2.push(set);
             s.copies.push(Instanced { mesh: self.tuft, material: Material { color: if low { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if low { 24.0 } else { 70.0 }, min_distance: 0.0, crowd: None });
         }
         // flowers in the grass, ferns under trees, shells and stones along the tide's edge, driftwood
-        for (k, (mesh, material, far)) in self.little.iter().enumerate() {
-            let list: Vec<Mat4> = scattered(land, k).into_iter().map(|m| Mat4::from_translation(at) * m).collect();
+        for ((mesh, material, far), list) in self.little.iter().zip(&ready.little) {
             if !list.is_empty() {
-                let set = r.add_instances(&list)?;
+                let set = r.add_instances(list)?;
             s.held.2.push(set);
                 s.copies.push(Instanced { mesh: *mesh, material: *material, set, max_distance: *far, min_distance: 0.0, crowd: None });
             }
@@ -605,42 +635,110 @@ impl Kit {
                 }
                 boats.push((root, spot + at, turn, *long, n));
             }
-            let mut shore = crate::sea::Shore::new(land, n);
-            shore.upload(r)?;
-            shores.push(shore);
+            if let Some(mut shore) = ready.shore {
+                shore.upload(r)?;
+                shores.push(shore);
+            }
         }
         Ok(s)
     }
 }
 
+/// Points and triangles.
+type Solid = (Vec<Vec3>, Vec<[u32; 3]>);
+
+/// The same triangles in lots of no more than so many (what's solid takes a moment to take in: it's done a lot at a time).
+fn lots((points, faces): &Solid, most: usize) -> Vec<Solid> {
+    faces.chunks(most).map(|some| {
+        let (mut out, mut was) = (Solid::default(), std::collections::HashMap::new());
+        for f in some {
+            out.1.push(f.map(|k| *was.entry(k).or_insert_with(|| {
+                out.0.push(points[k as usize]);
+                out.0.len() as u32 - 1
+            })));
+        }
+        out
+    }).collect()
+}
+
+fn solid(w: &mut World, isle: &crate::isles::Isle, s: Solid) -> Entity {
+    let b = w.spawn_named("Built", Transform::at(isle.at.extend(0.0)));
+    w.insert(b, Body::Fixed);
+    w.insert(b, Shape::new(ShapeKind::Mesh { vertices: s.0, triangles: s.1 }));
+    b
+}
+
 /// One isle at a time: which is there, what's solid on it, and one that's made but not yet on the card.
 pub struct Here {
-    pub lands: Vec<Land>,
+    pub lands: std::sync::Arc<Vec<Land>>,
     pub isle: usize,
-    built: Option<Entity>,
-    fresh: Option<Place>,
+    built: Vec<Entity>,
+    /// What's solid of it that isn't there yet.
+    rest: Vec<Solid>,
+    /// What's to be drawn of it that isn't on the card yet.
+    later: Vec<Later>,
+    fresh: Option<(Place, Option<Ready>)>,
+    /// The next one, being made on the side while there's a sea between (so a ship under sail doesn't stop for it).
+    coming: Option<(usize, std::thread::JoinHandle<(Place, Ready)>)>,
 }
 
 impl Here {
+    /// Whether there's still some of an isle to come.
+    pub fn busy(&self) -> bool {
+        self.coming.is_some() || !self.rest.is_empty() || !self.later.is_empty()
+    }
+
     pub fn begin(w: &mut World, lands: &[Land]) {
-        let built = w.query::<hearth_world::Name>().into_iter().find(|(_, n)| n.0 == "Built").map(|(e, _)| e);
-        w.insert_resource(Here { lands: lands.to_vec(), isle: 0, built, fresh: None });
+        let built = w.query::<hearth_world::Name>().into_iter().filter(|(_, n)| n.0 == "Built").map(|(e, _)| e).collect();
+        w.insert_resource(Here { lands: std::sync::Arc::new(lands.to_vec()), isle: 0, built, rest: Vec::new(), later: Vec::new(), fresh: None, coming: None });
     }
 }
 
 /// When you've come to another isle: its walls and floors at once, and what's drawn of it as soon as the card can be used.
 pub fn arrive(w: &mut World) {
-    let Some(n) = w.resource::<crate::play::Play>().map(|p| p.isle) else { return };
-    if w.resource::<Here>().is_none_or(|h| h.isle == n) {
+    let Some((n, dark)) = w.resource::<crate::play::Play>().map(|p| (p.isle, p.dark > 0.0)) else { return };
+    let Some(mut h) = w.remove_resource::<Here>() else { return };
+    // (under sail there's time: nothing's to be stood on yet, and a stop would show)
+    let slowly = !dark && w.resource::<crate::ship::Ship>().is_some_and(|s| s.helm.is_some());
+    if h.isle == n {
+        for _ in 0..if slowly { 1 } else { h.rest.len() } {
+            let Some(s) = h.rest.pop() else { break };
+            h.built.push(solid(w, h.lands[n].isle, s));
+        }
+        if !h.later.is_empty() {
+            let mut jobs = w.remove_resource::<hearth_game::RendererJobs>().unwrap_or_default();
+            jobs.0.push(Box::new(move |w, r| {
+                if let Err(e) = more(w, r, slowly) {
+                    eprintln!("the isle can't be drawn: {e}");
+                }
+            }));
+            w.insert_resource(jobs);
+        }
+        w.insert_resource(h);
         return;
     }
-    let Some(mut h) = w.remove_resource::<Here>() else { return };
-    if let Some(e) = h.built.take() {
+    if slowly && h.coming.as_ref().is_none_or(|c| c.0 != n) {
+        let lands = h.lands.clone();
+        let sender = w.resource::<Kit>().map(|k| k.sender.clone());
+        h.coming = Some((n, std::thread::spawn(move || {
+            let p = Place::new(&lands[n]);
+            let q = Ready::new(&lands[n], &p, n, sender);
+            (p, q)
+        })));
+    }
+    if slowly && h.coming.as_ref().is_some_and(|c| !c.1.is_finished()) {
+        w.insert_resource(h);
+        return;
+    }
+    let (p, ready) = match h.coming.take().filter(|c| c.0 == n).and_then(|c| c.1.join().ok()) { Some((p, q)) => (p, Some(q)), None => (Place::new(&h.lands[n]), None) };
+    for e in h.built.drain(..) {
         w.despawn(e);
     }
-    let p = Place::new(&h.lands[n]);
-    h.built = Some(p.built(w, &h.lands[n]));
-    (h.isle, h.fresh) = (n, Some(p));
+    h.rest = lots(&p.solid, if slowly { 2500 } else { usize::MAX });
+    if !slowly {
+        h.built = h.rest.drain(..).map(|s| solid(w, h.lands[n].isle, s)).collect();
+    }
+    (h.isle, h.fresh) = (n, Some((p, ready)));
     w.insert_resource(h);
     let mut jobs = w.remove_resource::<hearth_game::RendererJobs>().unwrap_or_default();
     jobs.0.push(Box::new(|w, r| {
@@ -651,10 +749,43 @@ pub fn arrive(w: &mut World) {
     w.insert_resource(jobs);
 }
 
+/// Puts a little more of the isle on the card: as much as there's time for in a frame, or (`slowly` false) all that's left.
+fn more(w: &mut World, r: &mut Renderer, slowly: bool) -> Result<(), String> {
+    let from = std::time::Instant::now();
+    let (Some(mut kit), Some(mut sights), Some(mut h)) = (w.remove_resource::<Kit>(), w.remove_resource::<Sights>(), w.remove_resource::<Here>()) else { return Ok(()) };
+    let (s, isle) = (&mut sights.0[h.isle], h.lands[h.isle].isle);
+    let mut went = Ok(());
+    while let Some((name, m, look)) = h.later.pop() {
+        if m.indices.is_empty() {
+            continue;
+        }
+        let made = look.map_or_else(Ok, |kind| kit.surface(r, kind, tint(isle.kind))).and_then(|material| Ok((r.add_mesh(&m)?, material)));
+        match made {
+            Ok((mesh, material)) => {
+                let e = w.spawn_named(&name, Transform::at(isle.at.extend(0.0)));
+                w.insert(e, Model { mesh, material });
+                if s.close != Some(true) {
+                    w.insert(e, Hidden);
+                }
+                s.near.push(e);
+                s.held.0.push(mesh);
+            }
+            Err(e) => went = Err(e),
+        }
+        if slowly && from.elapsed().as_secs_f32() > 0.003 {
+            break;
+        }
+    }
+    w.insert_resource(kit);
+    w.insert_resource(sights);
+    w.insert_resource(h);
+    went
+}
+
 /// Takes the last isle off the card and puts on the one you've come to.
 pub fn bring(w: &mut World, r: &mut Renderer) -> Result<(), String> {
-    let Some((n, p)) = w.resource_mut::<Here>().and_then(|h| Some((h.isle, h.fresh.take()?))) else { return Ok(()) };
-    let (Some(mut kit), Some(mut sights), Some(h)) = (w.remove_resource::<Kit>(), w.remove_resource::<Sights>(), w.remove_resource::<Here>()) else { return Err("nothing's been drawn yet".into()) };
+    let Some((n, (p, ready))) = w.resource_mut::<Here>().and_then(|h| Some((h.isle, h.fresh.take()?))) else { return Ok(()) };
+    let (Some(mut kit), Some(mut sights), Some(mut h)) = (w.remove_resource::<Kit>(), w.remove_resource::<Sights>(), w.remove_resource::<Here>()) else { return Err("nothing's been drawn yet".into()) };
     w.insert_resource(MoreInstanced(Vec::new()));
     for s in sights.0.iter_mut().filter(|s| s.loaded) {
         for e in s.near.drain(..) {
@@ -666,6 +797,7 @@ pub fn bring(w: &mut World, r: &mut Renderer) -> Result<(), String> {
         s.copies.clear();
         (s.loaded, s.close) = (false, None);
     }
+    let (slowly, mut later) = (ready.is_some(), Vec::new());
     let (mut boats, mut shores) = (Vec::new(), Vec::new());
     if let Some(old) = w.remove_resource::<crate::sea::Sea>() {
         for b in &old.boats {
@@ -673,7 +805,8 @@ pub fn bring(w: &mut World, r: &mut Renderer) -> Result<(), String> {
         }
         old.shores.iter().filter_map(|s| s.map).for_each(|t| r.remove_texture(t));
     }
-    let made = kit.isle(w, r, n, &p, &h.lands[n], (true, false), &mut boats, &mut shores);
+    let made = kit.isle(w, r, n, &p, &h.lands[n], (true, false), &mut boats, &mut shores, ready, if slowly { Some(&mut later) } else { None });
+    h.later = later;
     if let Ok(mut s) = made {
         s.far = std::mem::take(&mut sights.0[n].far);
         sights.0[n] = s;
@@ -695,7 +828,7 @@ pub fn draw(places: Vec<Place>, w: &mut World, r: &mut Renderer, lands: &[Land])
     let (mut boats, mut shores) = (Vec::new(), Vec::new());
     let mut sights = Vec::new();
     for (n, (p, land)) in places.into_iter().zip(lands).enumerate() {
-        sights.push(kit.isle(w, r, n, &p, land, (!p.slim, true), &mut boats, &mut shores)?);
+        sights.push(kit.isle(w, r, n, &p, land, (!p.slim, true), &mut boats, &mut shores, None, None)?);
     }
 
     // the Great Wall, both ways from the citadel

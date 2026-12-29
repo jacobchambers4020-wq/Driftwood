@@ -6,17 +6,19 @@ use crate::body::{self, Doing, Look, Wardrobe};
 use crate::isles::{nearest, FOOT, ISLES, LIP, QUAY, TOP};
 use crate::land::{Land, VILLAGE};
 use crate::place::{Place, DECK};
-use crate::ship::{self, Ship};
-use crate::story::{Kin, Story, Who, LOCALS, THINGS};
+use crate::bench::{BENCHES, NEEDS, PILES};
+use crate::sail;
+use crate::ship::{self, Lies, Ship};
+use crate::story::{Class, Kin, Story, Who, LOCALS, THINGS};
 use glam::{Quat, Vec2, Vec3};
-use hearth_game::{Control, Game, Input, Orbit, SunLight, View, Walker};
+use hearth_game::{Control, Game, Input, Orbit, SunLight, View, Walker, PadButton};
 use hearth_physics::{Body, Shape, ShapeKind};
 use hearth_world::{Entity, Time, Transform, World};
 use std::f32::consts::{PI, TAU};
 use winit::keyboard::KeyCode;
 
 /// From the middle of somebody's solid shape down to their feet.
-const MIDDLE: f32 = 0.9;
+pub const MIDDLE: f32 = 0.9;
 const WALK: f32 = 2.0;
 const JOG: f32 = 4.6;
 const SPRINT: f32 = 7.2;
@@ -58,6 +60,15 @@ pub struct Play {
     pub journal: bool,
     /// At the shipyard: the row being chosen from.
     pub yard: Option<usize>,
+    /// Whose slip that is: the isle, and whether it's the captain's own bench (or Bess's yard).
+    pub slip: (usize, bool),
+    /// Choosing a trade, as a game begins: the row.
+    pub choosing: Option<usize>,
+    /// Each isle's bench, and what there is to gather, with what's drawn there.
+    pub benches: Vec<Vec3>,
+    pub piles: Vec<(Vec3, Vec<Entity>)>,
+    /// Frames the captain's held where they are, while something solid's put under them.
+    pub steady: u8,
     /// Asked to start all over (once more does it).
     pub sure: bool,
     /// Choosing where the ferry goes.
@@ -125,7 +136,7 @@ fn clothes_of(who: Who) -> Look {
             }
             Look { hair: [[196, 190, 184], [122, 70, 38], [70, 48, 36], [34, 26, 26], [172, 150, 120], [92, 44, 30]][k % 6], coat: [[70, 88, 104], [96, 74, 52], [74, 50, 44], [40, 96, 100], [92, 98, 58], [66, 98, 62]][k % 6], shirt: [[206, 190, 160], [150, 160, 170], [190, 176, 150], [226, 150, 84], [214, 204, 186], [200, 206, 180]][k % 6], ..l }
         }
-        Who::Cart | Who::Thing(_) | Who::Ferry | Who::ClimbUp | Who::ClimbDown => plain,
+        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Ferry | Who::ClimbUp | Who::ClimbDown => plain,
     }
 }
 
@@ -182,9 +193,17 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         let (p, isle) = (Vec2::from(t.at), &ISLES[t.isle]);
         (p.extend(t.z.unwrap_or_else(|| lands[t.isle].at(p))) + isle.at.extend(0.0), Vec::new())
     }).collect();
+    let on = |isle: usize, p: [f32; 2]| (Vec2::from(p) + ISLES[isle].at).extend(lands[isle].at(p.into()));
+    let benches: Vec<Vec3> = BENCHES.iter().enumerate().map(|(n, p)| on(n, *p)).collect();
+    for (n, at) in benches.iter().enumerate() {
+        let e = w.spawn_named("Workbench", Transform { translation: *at + Vec3::Z * 0.5, rotation: Quat::from_rotation_z(crate::bench::turned(n)), ..Transform::default() });
+        w.insert(e, Body::Fixed);
+        w.insert(e, Shape::new(ShapeKind::Box { half: Vec3::new(1.3, 0.48, 0.5) }));
+    }
+    let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at.extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, sure: false, map: 0, ferry: false, page: 0, isle: 0, docks, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, page: 0, isle: 0, docks, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -192,12 +211,17 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     input.bind("walk", Control::Key(KeyCode::AltLeft));
     input.bind("quit", Control::Key(KeyCode::F10));
     input.bind("journal", Control::Key(KeyCode::KeyJ));
+    input.bind("fetch", Control::Key(KeyCode::KeyQ));
     input.bind("over", Control::Key(KeyCode::Backspace));
     for (name, keys) in [("pick_up", [KeyCode::ArrowUp, KeyCode::KeyW]), ("pick_down", [KeyCode::ArrowDown, KeyCode::KeyS]), ("pick_left", [KeyCode::ArrowLeft, KeyCode::KeyA]), ("pick_right", [KeyCode::ArrowRight, KeyCode::KeyD])] {
         keys.into_iter().for_each(|k| input.bind(name, Control::Key(k)));
     }
+    for (name, b) in [("pick_up", PadButton::Up), ("pick_down", PadButton::Down), ("pick_left", PadButton::Left), ("pick_right", PadButton::Right)] {
+        input.bind(name, Control::Pad(b));
+    }
     g.update.add("play", system);
     g.update.add("ship", ship::system);
+    g.update.add("sail", sail::system);
 }
 
 /// Puts everybody's drawn shapes on.
@@ -219,29 +243,41 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
             w.insert(e, hearth_game::Model { mesh, material: hearth_render::Material { color: [0.02, 0.025, 0.035, 0.62], roughness: 1.0, texture, no_shadow: true, ..Default::default() } });
         }
     }
-    let (found, notes) = hearth_game::models::upload(r, hearth_assets::load(&body::data("things.glb"))?);
-    notes.iter().for_each(|n| eprintln!("things.glb: {n}"));
-    let mut drawn = Vec::new();
-    for (t, at) in THINGS.iter().zip(spots) {
+    let load = |r: &mut hearth_render::Renderer, name: &str| -> Result<hearth_game::models::Uploaded, String> {
+        let (up, notes) = hearth_game::models::upload(r, hearth_assets::load(&body::data(name))?);
+        notes.iter().for_each(|n| eprintln!("{name}: {n}"));
+        Ok(up)
+    };
+    let put = |w: &mut World, from: &hearth_game::models::Uploaded, model: &str, size: f32, yaw: f32, at: Vec3, hidden: bool| {
         let mut parts = Vec::new();
-        let size = if t.model == "bottle" { 1.35 } else { 1.0 };
-        let at = at - Vec3::Z * if t.model == "stone" { 0.16 } else { 0.0 };
-        for (part, m, node) in found.parts_with_nodes() {
-            if found.file.nodes[node].name == t.model {
-                let all = glam::Mat4::from_scale_rotation_translation(Vec3::splat(size), Quat::from_rotation_z(t.yaw), at) * m;
+        for (part, m, node) in from.parts_with_nodes() {
+            if from.file.nodes[node].name == model {
+                let all = glam::Mat4::from_scale_rotation_translation(Vec3::splat(size), Quat::from_rotation_z(yaw), at) * m;
                 let (scale, rotation, translation) = all.to_scale_rotation_translation();
                 let e = w.spawn();
                 w.insert(e, Transform { translation, rotation, scale });
                 w.insert(e, part);
-                w.insert(e, hearth_game::Hidden);
+                if hidden {
+                    w.insert(e, hearth_game::Hidden);
+                }
                 parts.push(e);
             }
         }
-        drawn.push(parts);
+        parts
+    };
+    let found = load(r, "things.glb")?;
+    let things: Vec<Vec<Entity>> = THINGS.iter().zip(spots).map(|(t, at)| put(w, &found, t.model, if t.model == "bottle" { 1.35 } else { 1.0 }, t.yaw, at - Vec3::Z * if t.model == "stone" { 0.16 } else { 0.0 }, true)).collect();
+    let (benches, heaps) = w.resource::<Play>().map(|p| (p.benches.clone(), p.piles.iter().map(|q| q.0).collect::<Vec<_>>())).unwrap_or_default();
+    let shop = load(r, "bench.glb")?;
+    for (n, at) in benches.into_iter().enumerate() {
+        put(w, &shop, "bench", 1.0, crate::bench::turned(n), at, false);
     }
+    let heaps: Vec<Vec<Entity>> = heaps.into_iter().enumerate().map(|(n, at)| put(w, &shop, crate::bench::STUFF[PILES[n].0], 1.0, n as f32 * 1.3, at, true)).collect();
     if let Some(p) = w.resource_mut::<Play>() {
-        p.things.iter_mut().zip(drawn).for_each(|(t, d)| t.1 = d);
+        p.things.iter_mut().zip(things).for_each(|(t, d)| t.1 = d);
+        p.piles.iter_mut().zip(heaps).for_each(|(t, d)| t.1 = d);
     }
+    sail::Wake::begin(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -270,9 +306,23 @@ fn frame(p: &mut Play, w: &mut World) {
     let (sprint, stroll, jump, act) = (i.held("sprint"), i.held("walk"), i.pressed("jump"), i.pressed("interact"));
     let (map, menu, rescue) = (i.pressed("map"), i.pressed("menu"), i.pressed("reload"));
     let (quit, journal, over) = (i.pressed("quit"), i.pressed("journal"), i.pressed("over"));
+    let fetch = i.pressed("fetch");
     let pick = [i.pressed("pick_down") as i32 - i.pressed("pick_up") as i32, i.pressed("pick_right") as i32 - i.pressed("pick_left") as i32];
     let answer = (1..=10).find(|n| i.pressed(&format!("answer{n}")));
     let wheel = i.wheel;
+    let steering = |w: &World| w.resource::<Ship>().is_some_and(|s| s.helm.is_some());
+    // (the key that picks a trade does nothing else)
+    let choosing = p.choosing.is_some();
+    if let Some(row) = p.choosing {
+        // nothing else till a trade's been picked
+        let row = (row as i32 + pick[0]).rem_euclid(4) as usize;
+        p.choosing = Some(row);
+        if let Some(n) = answer.filter(|n| *n <= 4).map(|n| n - 1).or(act.then_some(row)) {
+            p.choosing = None;
+            p.story.become_a(Class::ALL[n]);
+        }
+    }
+    let (act, answer, menu, map, journal, jump, rescue) = if choosing { (false, None, false, false, false, false, false) } else { (act, answer, menu, map, journal, jump, rescue) };
     if menu {
         p.sure = false;
         if p.yard.is_some() { p.leave_yard(w) } else if p.journal { p.journal = false } else if p.ferry { p.ferry = false } else if p.map > 0 { p.map = 0 } else { p.paused = !p.paused }
@@ -310,7 +360,17 @@ fn frame(p: &mut Play, w: &mut World) {
         crate::save::now(w);
         std::process::exit(0);
     }
-    let still = p.paused || p.map > 0 || p.ferry || p.journal || p.yard.is_some() || p.story.talking();
+    let mut act = act;
+    let reading = p.paused || p.map > 0 || p.journal;
+    if steering(w) {
+        if !reading {
+            sail::steer(p, w, &sail::Asked { sail: -pick[0], rudder: -motion.x, back: motion.y < -0.5, act, rescue }, dt);
+        }
+        // (letting go of the wheel isn't also taking hold of it)
+        act = false;
+    }
+    let sailing = steering(w);
+    let still = sailing || p.choosing.is_some() || p.paused || p.map > 0 || p.ferry || p.journal || p.yard.is_some() || p.story.talking();
     let Some(at) = w.get::<Transform>(p.captain).map(|t| t.translation) else { return };
     let look = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.yaw.to_radians());
     let grounded = w.get::<Walker>(p.captain).is_some_and(|k| k.grounded);
@@ -319,7 +379,8 @@ fn frame(p: &mut Play, w: &mut World) {
     p.swimming = if p.swimming { at.z < -0.24 + crate::sea::rise(w, at.truncate()).max(0.0) || !grounded && at.z < 0.1 } else { at.z < -0.30 };
     let moving = !still && motion.length() > 0.12;
     let running = sprint && moving && !p.swimming && !p.winded;
-    p.stamina = (p.stamina + if p.paused { 0.0 } else { dt } * if p.swimming { -4.0 } else if running { -9.0 } else { 16.0 }).clamp(0.0, 100.0);
+    let tough = if p.story.class == Some(Class::Fighter) { 0.5 } else { 1.0 };
+    p.stamina = (p.stamina + if p.paused { 0.0 } else { dt } * if p.swimming { -4.0 * tough } else if running { -9.0 * tough } else { 16.0 }).clamp(0.0, 100.0);
     // (once out of breath, no sprinting till it's a quarter back)
     p.winded = p.stamina < 1.0 || p.winded && p.stamina < 25.0;
     let speed = if p.swimming { SWIM } else if running { SPRINT } else if stroll { WALK } else { JOG };
@@ -327,7 +388,7 @@ fn frame(p: &mut Play, w: &mut World) {
     p.isle = nearest(at.truncate());
     let isle = &ISLES[p.isle];
     // (the current turns swimmers back)
-    if let Some(away) = isle.beyond(at.truncate() - isle.at) {
+    if let Some(away) = isle.beyond(at.truncate() - isle.at).filter(|_| p.swimming) {
         wish -= (away * (wish.truncate().dot(away).max(0.0) + 1.5)).extend(0.0);
     }
     if moving {
@@ -338,7 +399,10 @@ fn frame(p: &mut Play, w: &mut World) {
         // (starts and stops are quick, not instant)
         let quick = 1.0 - (-dt * if k.grounded || p.swimming { 14.0 } else { 3.0 }).exp();
         k.wish = k.wish.lerp(wish, quick);
-        if p.swimming {
+        if sailing || p.steady > 0 {
+            // (carried, or waiting for a deck to stand on)
+            (k.wish, k.gravity, k.fall, k.jump) = (Vec3::ZERO, 0.0, 0.0, false);
+        } else if p.swimming {
             k.gravity = 0.0;
             // (up and down with the waves)
             k.fall += ((-0.36 + rise - at.z) * 3.5 - k.fall) * (1.0 - (-dt * 6.0).exp());
@@ -348,7 +412,8 @@ fn frame(p: &mut Play, w: &mut World) {
             k.jump |= jump && !still;
         }
     }
-    p.since_ground = if grounded || p.swimming { 0.0 } else { p.since_ground + dt };
+    p.steady = p.steady.saturating_sub(1);
+    p.since_ground = if grounded || p.swimming || sailing || p.steady > 0 { 0.0 } else { p.since_ground + dt };
     // out of strength in the water, fallen out of the world, or asked for: back to the pier
     let washed = p.swimming && p.stamina <= 0.0;
     let mut now = at;
@@ -369,6 +434,16 @@ fn frame(p: &mut Play, w: &mut World) {
             p.story.news = Some((ISLES[n - 1].name.into(), 0.0));
         }
     }
+    // her crew bring the captain's ship round to this pier
+    if p.ferry && fetch && !p.paused {
+        let here = p.isle;
+        if let Some(s) = w.resource_mut::<Ship>().filter(|s| s.owned && s.lies != Lies::Pier(here)) {
+            s.lies = Lies::Pier(here);
+            p.ferry = false;
+            p.dark = 1.0;
+            p.story.news = Some((format!("Your crew bring the {} alongside", s.design.name()), 0.0));
+        }
+    }
     p.dark = (p.dark - dt * 0.8).max(0.0);
 
     // the drawn captain
@@ -380,7 +455,7 @@ fn frame(p: &mut Play, w: &mut World) {
     let lean = along * Quat::from_rotation_x(-p.tip);
     // (tipped about the chest, so a swimmer lies along the top of the water)
     let chest = Vec3::new(now.x, now.y, p.feet) + Vec3::Z * 1.25;
-    if let Some(t) = w.get_mut::<Transform>(p.figure) {
+    if let (Some(t), false) = (w.get_mut::<Transform>(p.figure), sailing) {
         t.rotation = lean;
         t.translation = chest - lean * (Vec3::Z * 1.25);
     }
@@ -388,19 +463,23 @@ fn frame(p: &mut Play, w: &mut World) {
     body::step(w, p.figure, Doing { speed: if p.swimming { 0.0 } else { shown }, airborne, swimming: p.swimming }, dt);
 
     // the camera: over the right shoulder, pulled back a little at a run; held still in a talk
-    let ship_long = w.resource::<Ship>().map_or(20.0, |s| ship::plan(s.trial.hull()).long);
+    let ship_long = w.resource::<Ship>().map_or(20.0, |s| ship::plan(if p.yard.is_some() { s.trial } else { s.design }.hull()).long);
     if let Some(o) = w.get_mut::<Orbit>(p.camera) {
         let side = 0.38 * (o.distance / 4.0).min(1.0);
         o.look_at = o.look_at.lerp(Quat::from_rotation_z(look) * (Vec3::X * side) + Vec3::Z * if p.swimming { 0.75 } else { 0.62 }, 1.0 - (-dt * 12.0).exp());
+        if sailing {
+            o.look_at = Vec3::Z * ship_long * 0.30;
+        }
         if p.yard.is_some() {
             o.yaw += dt * 5.0;
             // (she's seen to the right of the list)
             o.look_at = Quat::from_rotation_z(o.yaw.to_radians()) * (Vec3::X * -0.24 * ship_long) + Vec3::Z * ship_long * 0.36;
         }
-        if !still || p.yard.is_some() {
+        let free = !still || p.yard.is_some() || sailing && !reading;
+        if free {
             o.distance = (o.distance * (1.0 - wheel * 0.1)).clamp(o.min_distance, o.max_distance);
         }
-        o.turn = if still && (p.yard.is_none() || p.paused) { 0.0 } else { 1.0 };
+        o.turn = if !free || p.paused { 0.0 } else { 1.0 };
     }
     if let Some(v) = w.get_mut::<View>(p.camera) {
         v.fov += (if running { 67.0 } else { 62.0 } - v.fov) * (1.0 - (-dt * 4.0).exp());
@@ -408,11 +487,14 @@ fn frame(p: &mut Play, w: &mut World) {
 
     // who's near, and talking to them
     let found = p.things.iter().enumerate().filter(|(n, _)| THINGS[*n].there(&p.story)).map(|(n, t)| (Who::Thing(n as u8), t.0));
-    let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)));
-    p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0);
+    let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)))
+        .chain(p.benches.iter().map(|b| (Who::Bench, *b)))
+        .chain(p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(n, q)| (Who::Pile(n as u8), q.0)))
+        .chain(w.resource::<Ship>().and_then(|s| s.wheel()).map(|q| (Who::Wheel, q)));
+    p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0).filter(|_| !sailing);
     if p.yard.is_some() && !p.paused {
         p.choose_ship(w, pick, act);
-    } else if p.paused || p.map > 0 || p.ferry || p.journal {
+    } else if p.paused || p.map > 0 || p.ferry || p.journal || sailing || p.choosing.is_some() {
         // nothing
     } else if p.story.talking() {
         match answer {
@@ -423,6 +505,12 @@ fn frame(p: &mut Play, w: &mut World) {
     } else if let (true, Some(who), false) = (act, p.near, p.swimming) {
         match who {
             Who::Ferry => (p.ferry, p.page) = (true, 0),
+            Who::Pile(n) => p.story.gather(n as usize),
+            Who::Wheel => sail::take(p, w),
+            Who::Bench if p.story.class == Some(Class::Shipwright) => {
+                p.slip = (p.isle, true);
+                p.enter_yard(w);
+            }
             Who::ClimbUp | Who::ClimbDown => {
                 let up = who == Who::ClimbUp;
                 let (to, yaw) = if up { (CLIMB[1] + Vec3::X * 3.5, -PI / 2.0) } else { (CLIMB[0] - Vec3::X * 3.5, PI / 2.0) };
@@ -445,6 +533,7 @@ fn frame(p: &mut Play, w: &mut World) {
     // a talk that ends at the shipyard's gate
     if p.story.has("yard") && !p.story.talking() {
         p.story.flags.remove("yard");
+        p.slip = (ship::YARD, false);
         p.enter_yard(w);
     }
     if p.story.has("built") && !p.story.has("aboard") && w.resource::<Ship>().is_some_and(|s| s.aboard(now)) {
@@ -455,6 +544,14 @@ fn frame(p: &mut Play, w: &mut World) {
     for (n, (at, parts)) in p.things.iter().enumerate() {
         // (the chest's under the sand till it's dug up)
         let gone = at.distance(now) > 160.0 || !THINGS[n].there(&p.story) || THINGS[n].model == "chest" && !p.story.has("chest");
+        for &e in parts {
+            if w.has::<hearth_game::Hidden>(e) != gone {
+                if gone { w.insert(e, hearth_game::Hidden) } else { w.remove::<hearth_game::Hidden>(e); }
+            }
+        }
+    }
+    for (n, (at, parts)) in p.piles.iter().enumerate() {
+        let gone = at.distance(now) > if crate::low() { 70.0 } else { 160.0 } || !p.story.pile_there(n);
         for &e in parts {
             if w.has::<hearth_game::Hidden>(e) != gone {
                 if gone { w.insert(e, hearth_game::Hidden) } else { w.remove::<hearth_game::Hidden>(e); }
@@ -499,7 +596,7 @@ const ISLES_CONCORD: Vec2 = crate::isles::CONCORD;
 
 impl Play {
     /// Onto the shipyard's slip: the camera goes round the ship while she's designed.
-    fn enter_yard(&mut self, w: &mut World) {
+    pub fn enter_yard(&mut self, w: &mut World) {
         self.yard = Some(0);
         if let Some(s) = w.resource_mut::<Ship>() {
             s.trial = s.design;
@@ -508,7 +605,7 @@ impl Play {
     }
 
     fn look_at_ship(&self, w: &mut World, first: bool) {
-        let Some((d, yaw)) = w.resource::<Ship>().map(|s| (s.trial, s.berth(ship::YARD, s.trial.hull()).yaw)) else { return };
+        let Some((d, yaw)) = w.resource::<Ship>().map(|s| (s.trial, s.berth(self.slip.0, s.trial.hull()).yaw)) else { return };
         let long = ship::plan(d.hull()).long;
         if let Some(o) = w.get_mut::<Orbit>(self.camera) {
             (o.target, o.look_at, o.keep_clear) = ("My ship".into(), Vec3::Z * long * 0.36, false);
@@ -521,12 +618,24 @@ impl Play {
 
     pub fn leave_yard(&mut self, w: &mut World) {
         self.yard = None;
-        let bess = LOCALS.iter().position(|l| l.part == "bess").map_or(self.yaw, |n| heading((where_is(self, Who::Local(n as u8)) - self.docks[ship::YARD].0).truncate()));
+        // (facing Bess, or the bench)
+        let at = w.get::<Transform>(self.captain).map_or(self.docks[self.slip.0].0, |t| t.translation);
+        let to = if self.slip.1 { self.benches[self.slip.0] } else { LOCALS.iter().position(|l| l.part == "bess").map_or(at, |n| where_is(self, Who::Local(n as u8))) };
+        self.camera_behind(w, heading((to - at).truncate()));
+    }
+
+    /// The camera back over the captain's shoulder, looking along a heading.
+    pub fn camera_behind(&self, w: &mut World, yaw: f32) {
         if let Some(o) = w.get_mut::<Orbit>(self.camera) {
             (o.target, o.look_at, o.keep_clear) = ("Captain".into(), Vec3::Z * 0.62, true);
             (o.min_distance, o.max_distance, o.distance) = (1.6, 10.0, 4.0);
-            (o.yaw, o.pitch) = (bess.to_degrees(), 10.0);
+            (o.yaw, o.pitch) = (yaw.to_degrees(), 10.0);
         }
+    }
+
+    /// Standing at the wheel: feet there, facing so.
+    pub fn at_wheel(&mut self, feet: f32, yaw: f32) {
+        (self.feet, self.yaw, self.swimming, self.tip, self.stamina) = (feet, yaw, false, 0.0, 100.0);
     }
 
     /// The shipyard's list: up and down it, along a row, and having her built.
@@ -545,14 +654,29 @@ impl Play {
         if build {
             let Some(s) = w.resource_mut::<Ship>() else { return };
             let hull = s.trial.hull();
-            let price = if s.hulls[hull] { 0 } else { ship::PRICES[hull] };
-            if self.story.coins < price {
-                self.story.news = Some((format!("A {} costs {price} coins. You have {}", ship::ROWS[0].1[hull].to_lowercase(), self.story.coins), 0.0));
-                return;
+            let kind = ship::ROWS[0].1[hull].to_lowercase();
+            if self.slip.1 {
+                // at the bench: with what's been gathered
+                let need = if s.hulls[hull] && s.owned { [0; 3] } else { NEEDS[hull] };
+                if (0..3).any(|k| self.story.stock[k] < need[k]) {
+                    self.story.news = Some((format!("A {kind} takes {}", crate::bench::list(need)), 0.0));
+                    return;
+                }
+                (0..3).for_each(|k| self.story.stock[k] -= need[k]);
+            } else {
+                let price = if s.hulls[hull] { 0 } else { ship::PRICES[hull] };
+                if self.story.coins < price {
+                    self.story.news = Some((format!("A {kind} costs {price} coins. You have {}", self.story.coins), 0.0));
+                    return;
+                }
+                self.story.coins -= price;
             }
-            self.story.coins -= price;
-            (s.hulls[hull], s.design, s.owned) = (true, s.trial, true);
+            (s.hulls[hull], s.design, s.owned, s.lies) = (true, s.trial, true, Lies::Pier(self.slip.0));
             let name = s.design.name();
+            // (her first ship's the same quest whoever built her: nothing's left to be asked for)
+            if self.slip.1 && !self.story.has("built") {
+                ["ship", "timber", "cloth", "anchor"].iter().for_each(|f| self.story.note(f));
+            }
             self.story.note("built");
             self.story.news = Some((format!("The {name} is yours. She's at the pier"), 0.0));
             self.leave_yard(w);
@@ -576,10 +700,12 @@ impl Play {
     }
 }
 
-/// Where a goal is on the ground.
+/// Where a goal is on the ground (the wheel's isn't here: `Ship::wheel` knows).
 pub fn where_is(p: &Play, who: Who) -> Vec3 {
-    if let Who::Thing(n) = who {
-        return p.things[n as usize].0;
+    match who {
+        Who::Thing(n) => p.things[n as usize].0,
+        Who::Pile(n) => p.piles[n as usize].0,
+        Who::Bench => p.benches[p.isle],
+        _ => p.people.iter().find(|q| q.who == who).map_or(p.cart, |q| q.at),
     }
-    p.people.iter().find(|q| q.who == who).map_or(p.cart, |q| q.at)
 }

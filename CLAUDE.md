@@ -68,7 +68,7 @@ The archived source packages and art (some still pending GitHub upload) are prio
   Greenmantle, High Concord (the World Government's citadel on the Great Wall), Port Halcyon, Millers' Down, Sawtooth, Tanglefoot.
 - `settle.rs`: what's built on each. `place.rs`: Driftwood's own, and drawing them all (the near isle in full, the rest as their skyline).
 - `sea.rs`: the strong card's ocean (shore maps, breakers, boats that ride the waves). The laptop's sea is flat.
-- The ferry (a bell at every pier) and the Climb (the railway up the Wall) are ways to get about until there's sailing.
+- The ferry (a bell at every pier) and the Climb (the railway up the Wall) are ways to get about besides sailing.
 - After changing an isle's ground or buildings, paint its laptop ground again: `BAKE_ISLE=n DRIFTWOOD_BAKE=x.png DRIFTWOOD_LOW=1 driftwood`,
   saved as `game/data/ground_low_n.jpg`.
 - Names and designs are Driftwood's own. The sea is the East Sea.
@@ -87,6 +87,16 @@ The archived source packages and art (some still pending GitHub upload) are prio
   time; 0 turns the page. New isles go at the end of `ISLES`: their numbers are used all over.
 - **Your own ship** (the owner, Dec 28, 2026: "designing your own pirate ship"): `ship.rs` (designs, berths, drawing), the models and
   what's solid aboard from `blender/ship.py` (`--solid` for only the last). Each pier's west side is kept clear for her. A test walks every
-  hull at every isle from the pier to the wheel. Next: sailing her.
+  hull at every isle from the pier to the wheel. She stays where she's left (`Ship.lies`); the ferry's list has [Q] to send for her.
+- **Sailing** (the owner, Dec 28, 2026: "do sailing"): `sail.rs`. At the wheel nothing of her is solid and the captain's carried; let go and
+  she's at anchor with solid decks. `touches` feels for anything under her from the ground, the Wall and what's solid; she turns from it by
+  herself and is eased off if she touches. The sails that are lowered are the model's parts called `sail` and `sail_main`: keep those names.
+  Under sail the next isle is made on another thread and put on the card a few milliseconds at a time (`place.rs`: `arrive`, `more`).
+- **Trades** (`Class` in `story.rs`; the shipwright is the craftsman of the role list): picked once, when a game begins. Shipwright: the
+  workbenches. Musician: the ship sails 15% faster. Fighter: twice the sprinting and swimming. Marksman: glints on things to find from 60 m,
+  not 26. There's no fighting yet, so nothing says there is.
+- **The workbench** (the owner, Dec 28, 2026: only the shipwright can work on them): `bench.rs` has where each isle's stands, what lies about
+  to be gathered and what each hull takes; models from `blender/bench.py`. Bess Oakum's yard is still every trade's way to a ship. A new isle
+  needs a bench and piles there.
 - **Quests** are in `story.rs`, what's said in `data/talk.txt`, things to find in `THINGS`. A new isle needs a letter from Captain Marrow
   (`BOTTLES`). `save.rs` keeps the game; a change to flags or quest names must still read old saves.

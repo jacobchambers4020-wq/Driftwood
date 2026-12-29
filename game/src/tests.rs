@@ -342,6 +342,7 @@ fn a_ship_can_be_earned_designed_and_boarded() {
     assert!(s.owned && s.design.0[0] == 0 && s.design.0[3] == 6 && s.design.0[7] == 2, "{:?}", s.design);
     assert!(g.world.resource::<Play>().unwrap().yard.is_none() && !done(&g, "ship"));
     ferry(&mut g, 0);
+    send(&mut g, 0);
     board(&mut g, 0);
     assert!(done(&g, "ship"));
 }
@@ -371,11 +372,12 @@ fn board(g: &mut Game, isle: usize) {
 #[test]
 fn every_hull_can_be_boarded_at_every_pier() {
     for hull in 0..3 {
-        let (mut g, _) = new();
-        let s = g.world.resource_mut::<crate::ship::Ship>().unwrap();
-        (s.owned, s.design.0[0]) = (true, hull);
+        let mut g = with_ship(hull);
         for n in 0..crate::isles::ISLES.len() {
-            if n > 0 { ferry(&mut g, n) }
+            if n > 0 {
+                ferry(&mut g, n);
+                send(&mut g, n);
+            }
             board(&mut g, n);
         }
     }
@@ -429,4 +431,366 @@ fn what_theres_to_find_lies_on_the_ground() {
             assert!((hit.distance - 9.0).abs() < 0.3, "isle {n}, {t:?}: {}", hit.distance - 9.0);
         }
     }
+}
+
+use crate::isles::ISLES;
+use crate::sail::Helm;
+use crate::ship::{Lies, Ship};
+use crate::story::Class;
+
+fn with_ship(hull: usize) -> Game {
+    let (mut g, _) = new();
+    let s = g.world.resource_mut::<Ship>().unwrap();
+    (s.owned, s.design.0[0], s.lies) = (true, hull, Lies::Pier(0));
+    g
+}
+
+/// Has the ship brought round to the pier the captain's at, from the ferry's list.
+fn send(g: &mut Game, n: usize) {
+    let dock = g.world.resource::<Play>().unwrap().docks[n].0;
+    put(g, dock + Vec3::Z);
+    wait(g, 0.5);
+    talk_or(g, Who::Ferry);
+    tap(g, K::KeyQ);
+    assert_eq!(g.world.resource::<Ship>().unwrap().lies, Lies::Pier(n));
+    wait(g, 0.5);
+}
+
+fn play(g: &Game) -> &Play {
+    g.world.resource::<Play>().unwrap()
+}
+
+fn helm(g: &Game) -> Helm {
+    g.world.resource::<Ship>().unwrap().helm.clone().expect("nobody's at the wheel")
+}
+
+/// Stands the captain at the wheel (wherever she lies) and takes it.
+fn take_wheel(g: &mut Game) {
+    wait(g, 0.2);
+    let q = g.world.resource::<Ship>().unwrap().wheel().unwrap();
+    put(g, q + Vec3::Z * 0.95);
+    wait(g, 0.3);
+    talk_or(g, Who::Wheel);
+    wait(g, 0.2);
+    helm(g);
+}
+
+/// Sails her with the keys to an isle's pier, and moors.
+fn sail_to(g: &mut Game, to: usize) {
+    let long = ISLES[to].pier.2;
+    let (way, end) = (ISLES[to].pier.1, crate::sail::off_pier(to));
+    let clear = end + way * 90.0;
+    let (mut near, mut spent, mut slowest, mut rubbed) = (false, 0.0, 0.0f32, 0);
+    while helm(g).set < 2 { tap(g, K::KeyW) }
+    loop {
+        let h = helm(g);
+        if h.offer == Some(to) { break }
+        near |= h.at.distance(clear) < 60.0;
+        // round the outside of any isle that's in the way
+        let mut aim = if near { end - way * long * 0.5 } else { clear };
+        for (n, i) in ISLES.iter().enumerate() {
+            let (d, m) = (aim - h.at, i.at - h.at);
+            let r = i.size * if n == to { 0.42 } else { 0.52 };
+            let along = m.dot(d.normalize_or_zero());
+            let off = m - d.normalize_or_zero() * along;
+            if !near && along > 0.0 && along < d.length() && off.length() < r && m.length() > 30.0 {
+                aim = i.at - off.normalize_or(Vec2::Y) * (r + 60.0);
+                break;
+            }
+        }
+        let turn = (heading(aim - h.at) - h.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
+        key(g, K::KeyA, turn > 0.06);
+        key(g, K::KeyD, turn < -0.06);
+        let t = std::time::Instant::now();
+        g.tick(DT);
+        let t = t.elapsed().as_secs_f32();
+        if t > 0.03 { println!("  slow {:.0} ms at {:?}, isle {}", t * 1000.0, helm(g).at, play(g).isle) }
+        slowest = slowest.max(t);
+        spent += DT;
+        // the captain's at the wheel the whole way
+        let s = g.world.resource::<Ship>().unwrap();
+        let q = s.wheel().unwrap();
+        assert!((at(g) - q).truncate().length() < 2.5 && (at(g).z - 0.9 - q.z).abs() < 2.5, "adrift at {:?}, the wheel's at {q:?}", at(g));
+        rubbed += crate::sail::touches(&g.world, h.at, h.yaw, s.design.hull(), 0.0).is_some() as u32;
+        assert!(spent < 700.0, "never got to {}: {h:?}", ISLES[to].name);
+    }
+    key(g, K::KeyA, false);
+    key(g, K::KeyD, false);
+    println!("{} in {spent:.0} s, the slowest frame {:.0} ms, touching something for {rubbed} frames", ISLES[to].name, slowest * 1000.0);
+    tap(g, K::KeyE);
+    wait(g, 0.6);
+    let s = g.world.resource::<Ship>().unwrap();
+    assert!(s.helm.is_none() && s.lies == Lies::Pier(to) && s.aboard(at(g)), "moored at {}: {:?}", ISLES[to].name, at(g));
+    let deck = s.wheel().unwrap().z;
+    assert!((at(g).z - 0.9 - deck).abs() < 0.3, "stood on deck at {}: {:?}, {deck}", ISLES[to].name, at(g));
+}
+
+#[test]
+fn a_captain_picks_a_trade_and_only_then_sets_off() {
+    for (n, c) in Class::ALL.into_iter().enumerate() {
+        let (mut g, _) = new();
+        g.world.resource_mut::<Play>().unwrap().choosing = Some(0);
+        let from = at(&g);
+        key(&mut g, K::KeyA, true);
+        wait(&mut g, 0.4);
+        key(&mut g, K::KeyA, false);
+        assert!(at(&g).distance(from) < 0.1 && play(&g).story.class.is_none());
+        if n == 2 { tap(&mut g, K::Digit3) } else {
+            for _ in 0..n { tap(&mut g, K::ArrowDown) }
+            tap(&mut g, K::KeyE);
+        }
+        assert_eq!(play(&g).story.class, Some(c));
+        assert!(play(&g).choosing.is_none() && !play(&g).story.talking());
+        key(&mut g, K::KeyW, true);
+        wait(&mut g, 1.0);
+        key(&mut g, K::KeyW, false);
+        assert!(at(&g).distance(from) > 1.5, "{c:?} can walk: {from:?} to {:?}", at(&g));
+        // sprinting: the fighter's got twice the wind
+        put(&mut g, Land::new(0).on(Vec2::new(0.0, -100.0)) + Vec3::Z);
+        look(&mut g, Vec2::Y);
+        key(&mut g, K::ShiftLeft, true);
+        key(&mut g, K::KeyW, true);
+        wait(&mut g, 3.0);
+        let left = play(&g).stamina;
+        assert_eq!(left > 82.0, c == Class::Fighter, "{c:?} has {left} left");
+    }
+}
+
+#[test]
+fn only_a_shipwright_can_work_at_the_bench() {
+    for c in [Class::Musician, Class::Fighter, Class::Marksman] {
+        let (mut g, _) = new();
+        let s = &mut g.world.resource_mut::<Play>().unwrap().story;
+        s.become_a(c);
+        s.stock = [50; 3];
+        visit(&mut g, Who::Bench);
+        assert!(play(&g).yard.is_none() && !play(&g).story.has("built"));
+        assert!((0..crate::bench::PILES.len()).all(|n| !play(&g).story.pile_there(n)));
+    }
+}
+
+/// Gathers everything there is on an isle.
+fn gather(g: &mut Game, isle: usize) {
+    for n in (0..crate::bench::PILES.len()).filter(|n| crate::bench::PILES[*n].1 == isle) {
+        visit(g, Who::Pile(n as u8));
+        assert!(!play(g).story.pile_there(n), "gathered {n}");
+    }
+}
+
+#[test]
+fn a_shipwright_builds_on_the_first_isle_and_then_bigger() {
+    let (mut g, _) = new();
+    g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Shipwright);
+    visit(&mut g, Who::Bench);
+    assert_eq!(play(&g).slip, (0, true));
+    tap(&mut g, K::KeyE);
+    assert!(!has(&g, "built") && play(&g).yard.is_some(), "nothing to build with yet");
+    tap(&mut g, K::Escape);
+    assert!(play(&g).yard.is_none());
+    gather(&mut g, 0);
+    assert_eq!(play(&g).story.stock, [4, 2, 1]);
+    visit(&mut g, Who::Bench);
+    tap(&mut g, K::KeyE);
+    assert_eq!(play(&g).story.stock, [0; 3]);
+    let s = g.world.resource::<Ship>().unwrap();
+    assert!(s.owned && s.lies == Lies::Pier(0) && done(&g, "bench"));
+    board(&mut g, 0);
+    assert!(done(&g, "ship"));
+    // Bess has something to say to somebody who's built their own
+    visit(&mut g, local("bess"));
+    if play(&g).yard.is_some() { tap(&mut g, K::Escape) }
+    // everything there is makes the other two
+    for n in 1..ISLES.len() {
+        ferry(&mut g, n);
+        gather(&mut g, n);
+    }
+    let coins = play(&g).story.coins;
+    for hull in [1, 2] {
+        visit(&mut g, Who::Bench);
+        while g.world.resource::<Ship>().unwrap().trial.hull() != hull { tap(&mut g, K::ArrowRight) }
+        tap(&mut g, K::KeyE);
+        assert_eq!(g.world.resource::<Ship>().unwrap().design.hull(), hull, "{:?}", play(&g).story.stock);
+    }
+    assert_eq!(play(&g).story.coins, coins);
+}
+
+#[test]
+fn she_sails_to_every_isle_and_moors() {
+    let mut g = with_ship(0);
+    let mut from = 0;
+    for to in [1, 2, 3, 4, 6, 5, 7, 8, 9, 10, 11, 12, 13, 0] {
+        take_wheel(&mut g);
+        let h = helm(&g);
+        assert!(h.offer.is_none() || h.at.distance(ISLES[from].at) > 40.0);
+        sail_to(&mut g, to);
+        from = to;
+        assert_eq!(play(&g).isle, to);
+    }
+    // and ashore over the plank
+    let b = { let s = g.world.resource::<Ship>().unwrap(); s.berth(0, 0) };
+    board(&mut g, 0);
+    walk(&mut g, &[b.plank[1].truncate()], 3.0);
+    // (what's solid of an isle come to by sea is all there)
+    take_wheel(&mut g);
+    sail_to(&mut g, 1);
+    let dock = play(&g).docks[1].0;
+    put(&mut g, dock + Vec3::Z);
+    wait(&mut g, 0.4);
+    let way: Vec<Vec2> = ISLES[1].roads[0].iter().map(|p| p.truncate() + ISLES[1].at).collect();
+    walk(&mut g, &way, 2.4);
+}
+
+#[test]
+fn she_leaves_every_pier_cleanly_with_nobody_steering() {
+    for hull in 0..3 {
+        let mut g = with_ship(hull);
+        for n in 0..ISLES.len() {
+            if n > 0 {
+                ferry(&mut g, n);
+                send(&mut g, n);
+            }
+            take_wheel(&mut g);
+            tap(&mut g, K::KeyW);
+            for k in 0..600 {
+                g.tick(DT);
+                let h = helm(&g);
+                assert!(crate::sail::touches(&g.world, h.at, h.yaw, hull, 0.0).is_none(), "hull {hull} ran into something {k} frames out of {}: {h:?}", ISLES[n].name);
+            }
+            assert!(helm(&g).speed > 6.0, "hull {hull}, {}: {:?}", ISLES[n].name, helm(&g));
+            tap(&mut g, K::KeyE);
+            wait(&mut g, 0.3);
+        }
+    }
+}
+
+#[test]
+fn the_big_hulls_sail_too() {
+    for hull in [1, 2] {
+        let mut g = with_ship(hull);
+        for to in [1, 9, 5] {
+            take_wheel(&mut g);
+            sail_to(&mut g, to);
+        }
+    }
+}
+
+#[test]
+fn the_shallows_turn_her_aside_and_never_hold_her() {
+    // full sail at the shore from all round, hands off the wheel: she's never aground, and always gets away again
+    for n in [0, 5, 6, 11] {
+        let mut g = with_ship(1);
+        if n > 0 { ferry(&mut g, n) }
+        for k in 0..6 {
+            let d = Vec2::from_angle(k as f32 * 1.047 + 0.3);
+            let from = ISLES[n].at + d * (ISLES[n].size * 0.5 + 160.0);
+            if (from - Vec2::new(1060.0, 60.0)).abs().max_element() > 2900.0 || crate::isles::wall_height(from) > -20.0 { continue }
+            { let s = g.world.resource_mut::<Ship>().unwrap(); (s.lies, s.helm) = (Lies::Sea { at: from, yaw: heading(-d) }, None); }
+            take_wheel(&mut g);
+            tap(&mut g, K::KeyW);
+            tap(&mut g, K::KeyW);
+            let mut best = 0.0f32;
+            for k in 0..(110.0 / DT) as usize {
+                g.tick(DT);
+                let h = helm(&g);
+                let l = &g.world.resource::<crate::place::Here>().unwrap().lands[n];
+                let q = h.at - ISLES[n].at;
+                let deep = if q.abs().max_element() < ISLES[n].size * 0.5 { l.at(q) } else { -9.0 };
+                assert!(deep < 0.0, "aground at {q:?} on {}", ISLES[n].name);
+                // (long after she's met it, she's sailing freely again)
+                if k as f32 * DT > 60.0 { best = best.max(h.speed) }
+            }
+            let h = helm(&g);
+            assert!(best > 7.0, "still held at {:?} on {}: {h:?}", h.at - ISLES[n].at, ISLES[n].name);
+            tap(&mut g, K::KeyE);
+        }
+    }
+}
+
+#[test]
+fn the_wheel_can_be_left_at_sea_and_taken_again() {
+    for hull in 0..3 {
+        let mut g = with_ship(hull);
+        take_wheel(&mut g);
+        tap(&mut g, K::KeyW);
+        wait(&mut g, 20.0);
+        let h = helm(&g);
+        assert!(h.speed > 9.0 && h.at.distance(Vec2::ZERO) > 200.0, "{h:?}");
+        tap(&mut g, K::KeyE);
+        wait(&mut g, 1.0);
+        let on = |g: &Game| g.world.resource::<Ship>().unwrap().aboard(at(g)) && !play(g).swimming;
+        assert!(on(&g) && g.world.resource::<Ship>().unwrap().helm.is_none());
+        // about the deck, a jump, and she's stayed where she was
+        key(&mut g, K::KeyS, true);
+        wait(&mut g, 0.25);
+        key(&mut g, K::KeyS, false);
+        tap(&mut g, K::Space);
+        wait(&mut g, 1.5);
+        assert!(on(&g), "{:?}", at(&g));
+        take_wheel(&mut g);
+        assert!(helm(&g).at.distance(h.at) < 3.0 && helm(&g).set == 0);
+        // over the side: R brings captain and ship back
+        tap(&mut g, K::KeyE);
+        wait(&mut g, 0.3);
+        put(&mut g, (h.at + Vec2::new(40.0, 0.0)).extend(0.0));
+        wait(&mut g, 1.0);
+        assert!(play(&g).swimming);
+        wait(&mut g, 30.0);
+        assert!(!play(&g).swimming && at(&g).z > 1.0, "saved from drowning: {:?}", at(&g));
+        // at the wheel, R brings them both back
+        take_wheel(&mut g);
+        tap(&mut g, K::KeyR);
+        wait(&mut g, 0.6);
+        assert!(matches!(g.world.resource::<Ship>().unwrap().lies, Lies::Pier(_)) && g.world.resource::<Ship>().unwrap().helm.is_none());
+        assert!((at(&g).z - 0.9 - DECK).abs() < 0.2, "{:?}", at(&g));
+    }
+}
+
+#[test]
+fn quitting_at_sea_comes_back_at_sea() {
+    let mut g = with_ship(1);
+    g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Musician);
+    take_wheel(&mut g);
+    tap(&mut g, K::KeyW);
+    wait(&mut g, 25.0);
+    let there = helm(&g).at;
+    // at the wheel, then at anchor walking the deck: either way they're back at the wheel, sails furled
+    for k in 0..2 {
+        if k == 1 { tap(&mut g, K::KeyE); wait(&mut g, 0.5); }
+        let text = crate::save::write(&g.world);
+        let (mut h, _) = new();
+        assert!(crate::save::read(&mut h.world, &text));
+        wait(&mut h, 1.0);
+        let q = helm(&h);
+        assert!(q.at.distance(there) < 12.0 && q.set == 0, "{:?} {there:?}", q);
+        assert_eq!(play(&h).story.class, Some(Class::Musician));
+        tap(&mut h, K::KeyE);
+        wait(&mut h, 1.0);
+        assert!(h.world.resource::<Ship>().unwrap().aboard(at(&h)));
+    }
+    // left at anchor with the captain ashore
+    let dock = play(&g).docks[0].0;
+    put(&mut g, dock + Vec3::Z);
+    wait(&mut g, 0.5);
+    let text = crate::save::write(&g.world);
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    wait(&mut h, 0.5);
+    let s = h.world.resource::<Ship>().unwrap();
+    assert!(s.helm.is_none() && matches!(s.lies, Lies::Sea { .. }));
+    assert!((at(&h).z - 0.9 - DECK).abs() < 0.2);
+    assert_eq!(crate::save::write(&h.world), text);
+    send(&mut h, 0);
+}
+
+#[test]
+fn a_game_kept_before_there_were_trades_still_loads() {
+    let mut g = with_ship(2);
+    ferry(&mut g, 3);
+    let text: String = crate::save::write(&g.world).lines().filter(|l| !["class", "stock", "lies"].iter().any(|k| l.starts_with(k))).map(|l| format!("{l}\n")).collect();
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    wait(&mut h, 0.5);
+    let s = h.world.resource::<Ship>().unwrap();
+    assert!(s.owned && s.lies == Lies::Pier(3) && play(&h).story.class.is_none());
+    board(&mut h, 3);
 }
