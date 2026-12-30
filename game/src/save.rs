@@ -33,6 +33,9 @@ pub fn write(w: &World) -> String {
     if s.hurt > 0.0 {
         out += &format!("hurt {:.2}\n", s.hurt);
     }
+    if p.story.creel != Default::default() {
+        out += &p.story.creel.write();
+    }
     // where she's been left, and whether the captain's aboard out there
     let aboard = s.helm.is_some() || matches!(s.lies, Lies::Sea { .. }) && w.get::<hearth_world::Transform>(p.captain).is_some_and(|t| s.aboard(t.translation));
     out += &match s.lies {
@@ -75,6 +78,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
             "table" => (s.table, s.course) = (true, rest.parse().ok().filter(|n| *n < p.docks.len())),
             "hurt" => s.hurt = rest.parse::<f32>().unwrap_or(0.0).clamp(0.0, 0.95),
             "stock" => rest.split_whitespace().zip(&mut p.story.stock).for_each(|(v, n)| *n = v.parse().unwrap_or(0)),
+            "creel" => p.story.creel = crate::fish::Creel::read(rest),
             "lies" => {
                 let words: Vec<&str> = rest.split_whitespace().collect();
                 let n: Vec<f32> = words.iter().skip(1).filter_map(|v| v.parse().ok()).filter(|v: &f32| v.is_finite()).collect();

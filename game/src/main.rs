@@ -9,6 +9,7 @@ mod craft;
 mod beasts;
 mod weather;
 mod far;
+mod fish;
 mod hud;
 mod isles;
 mod land;
@@ -246,6 +247,14 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("fogbank", 0, [0.0, -190.0], 0.0, 150.0, 7.0, 50.0, "H1"),
         ("moor", 3, [0.0, -190.0], 0.0, 12.0, 14.0, 42.0, "N1"),
         ("anchored", 0, [0.0, -190.0], 0.0, 120.0, 10.0, 6.0, "A1"),
+        // fishing: waiting, a bite, winding it in, what's caught (F), and a shark (Q)
+        ("cast", 0, [0.0, pier.0], 0.0, 34.0, 12.0, 4.4, "F0"),
+        ("bite", 3, [0.0, -190.0], 0.0, 12.0, 14.0, 3.0, "F1"),
+        ("reel", 6, [0.0, -250.0], 0.0, 40.0, 8.0, 4.4, "F2"),
+        ("caught", 10, [0.0, -170.0], 0.0, 128.0, 2.0, 3.6, "F3"),
+        ("caught2", 0, [0.0, pier.0], 0.0, 128.0, 2.0, 4.4, "F4"),
+        ("shoal", 10, [0.0, -170.0], 0.0, 10.0, 34.0, 3.4, "F5"),
+        ("shark", 0, [168.0, -128.0], -90.0, -78.0, 9.0, 3.6, "Q"),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("ferry", 0, [0.0, pier.0 - 30.0], 0.0, 8.0, 12.0, 5.0, "e"),
         ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
@@ -275,7 +284,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let aim = |g: &mut Game| if let Some(o) = g.world.get_mut::<Orbit>(camera) { (o.yaw, o.pitch, o.distance) = (look, pitch, far) };
         if !keys.contains('Y') { aim(&mut g) }
         let hold = |g: &mut Game, on: bool, what: &str| {
-            for (c, k) in [('w', K::KeyW), ('s', K::ShiftLeft), ('j', K::Space), ('e', K::KeyE), ('m', K::Tab)] {
+            for (c, k) in [('w', K::KeyW), ('s', K::ShiftLeft), ('j', K::Space), ('e', K::KeyE), ('m', K::Tab), ('f', K::KeyF)] {
                 if what.contains(c) { g.input_mut().set(Key(k), on) }
             }
         };
@@ -313,6 +322,45 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             for (e, to) in row {
                 if let Some(t) = g.world.get_mut::<Transform>(e) { t.translation = to }
             }
+        }
+        if let Some(k) = keys.strip_prefix('F').and_then(|k| k.parse::<usize>().ok()) {
+            let face = |g: &mut Game| {
+                for _ in 0..20 { g.tick(1.0 / 60.0) }
+                // (what's solid is only lent to the world while its systems run)
+                g.world.insert_resource(std::mem::take(&mut g.physics));
+                let spot = fish::stand(&g.world, n, k == 5);
+                if let Some(p) = g.world.remove_resource() { g.physics = p }
+                let Some((feet, turn)) = spot else { return println!("nowhere to fish") };
+                if let Some(t) = g.world.get_mut::<Transform>(captain) { t.translation = feet + Vec3::Z * play::MIDDLE }
+                if let Some(o) = g.world.get_mut::<Orbit>(camera) { o.yaw = turn.to_degrees() }
+                for _ in 0..20 { g.tick(1.0 / 60.0) }
+            };
+            face(&mut g);
+            face(&mut g);
+            let turn = g.world.get::<Orbit>(camera).map_or(0.0, |o| o.yaw);
+            if k == 5 {
+                if let Some(p) = g.world.resource_mut::<play::Play>() { p.yaw = turn.to_radians() }
+            } else {
+                hold(&mut g, true, "f");
+                g.tick(1.0 / 60.0);
+                hold(&mut g, false, "f");
+                for _ in 0..90 { g.tick(1.0 / 60.0) }
+                let line = match k {
+                    0 => fish::Line::Wait { left: 90.0, nudge: 90.0 },
+                    1 => fish::Line::Bite { left: 9.0 },
+                    2 => fish::Line::Reel { kind: 2, kg: 2.8, off: 0.62, strain: 0.3, runs: false, turn: 9.0 },
+                    3 => fish::Line::Show { kind: 2, kg: 3.1, best: false, t: 0.6 },
+                    _ => fish::Line::Show { kind: 5, kg: 47.0, best: false, t: 0.6 },
+                };
+                fish::stage(&mut g.world, line);
+                for _ in 0..24 { g.tick(1.0 / 60.0) }
+            }
+            // (`look` is measured from the way they're facing)
+            if let Some(o) = g.world.get_mut::<Orbit>(camera) { o.yaw = turn + look }
+        }
+        if keys == "Q" {
+            for _ in 0..4 { g.tick(1.0 / 60.0) }
+            fish::bring_shark(&mut g.world, glam::Vec2::new(at[0] + 5.0, at[1] - 1.0), 0.5);
         }
         if keys == "C" {
             if let Some(p) = g.world.resource_mut::<play::Play>() { p.choosing = Some(0) }

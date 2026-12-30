@@ -259,6 +259,7 @@ pub struct Story {
     pub class: Option<Class>,
     /// What's been gathered and not yet built with: timber, canvas, iron.
     pub stock: [u32; 3],
+    pub creel: crate::fish::Creel,
 }
 
 impl Story {
@@ -284,7 +285,7 @@ impl Story {
             journal.add(q).expect("every quest has its own name");
         }
         journal.refresh();
-        Story { tracked: None, class: None, stock: [0; 3], script, flags: BTreeSet::new(), journal, coins: 0, talk: None, with: None, line: Default::default(), choices: Vec::new(), news: None }
+        Story { tracked: None, class: None, stock: [0; 3], creel: Default::default(), script, flags: BTreeSet::new(), journal, coins: 0, talk: None, with: None, line: Default::default(), choices: Vec::new(), news: None }
     }
 
     pub fn has(&self, f: &str) -> bool {

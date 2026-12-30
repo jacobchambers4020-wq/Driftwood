@@ -111,6 +111,12 @@ The archived source packages and art (some still pending GitHub upload) are prio
   (the parts whose materials are called `some_...` are had or not). Joints are moved in code from `data/beasts.txt`; a beast's name for a
   joint is what ties the two together. At no hull left (`Ship.hurt`) you wash up at the nearest pier with her mended. There's no way
   to fight back yet.
+- **Fish, sharks and fishing** (Jacob, Dec 29, 2026: "regular sharks and the smaller fish and stuff like that", "go fishing too"): `fish.rs`;
+  models from `blender/fish.py` (`catch.glb`; `fish.glb` is the fish folk's). For every trade, from a pier, a shore or a deck at anchor.
+  `KINDS` are the fish, `WATERS` how common each is by each isle (a new isle needs a line there and somebody in `BUYERS`), `Line` is how a
+  cast is going, `Story.creel` what's been caught (saved as `creel`). Shoals keep to the pier's shallows, or round the ship out at sea.
+  Sharks are only animals: they stay where it's over 4.5 m deep, swim alongside ships, and have a go at a swimmer a long way out (it costs
+  strength, no more), never by a pier or a beach; a musician they leave alone. The monsters are somewhere else.
 - **The workbench** (the owner, Dec 28, 2026: only the shipwright can work on them): `bench.rs` has where each isle's stands, what lies about
   to be gathered and what each hull takes; models from `blender/bench.py`. Bess Oakum's yard is still every trade's way to a ship. A new isle
   needs a bench and piles there.

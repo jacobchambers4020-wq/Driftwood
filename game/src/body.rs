@@ -190,8 +190,18 @@ pub struct Figure {
     air: f32,
     swim: f32,
     clock: f32,
+    /// Holding a rod out in both hands, and how far into that they are.
+    pub holds: bool,
+    hold: f32,
     /// Where the head looks, away from straight ahead (radians: left, up).
     pub look: [f32; 2],
+}
+
+/// Where somebody's right hand is, in the world.
+pub fn hand(w: &World, root: Entity) -> Option<Vec3> {
+    let f = w.get::<Figure>(root)?;
+    let m = [root, f.torso, f.arms[1], f.fores[1]].iter().filter_map(|e| w.get::<Transform>(*e)).fold(Mat4::IDENTITY, |m, t| m * Mat4::from_scale_rotation_translation(t.scale, t.rotation, t.translation));
+    Some(m.transform_point3(Vec3::Z * -0.31))
 }
 
 /// What a body is doing, given each frame.
@@ -216,7 +226,7 @@ pub fn joints(w: &mut World, root: Entity, seed: f32) {
     let fores = arms.map(|a| joint(a, Vec3::Z * -0.30));
     let thighs = [-1.0f32, 1.0].map(|s| joint(root, Vec3::new(s * 0.088, 0.0, 0.93)));
     let shins = thighs.map(|t| joint(t, Vec3::Z * -0.46));
-    w.insert(root, Figure { torso, head, parts: Vec::new(), arms, fores, thighs, shins, stride: 0.0, speed: 0.0, air: 0.0, swim: 0.0, clock: seed, look: [0.0; 2] });
+    w.insert(root, Figure { torso, head, parts: Vec::new(), arms, fores, thighs, shins, stride: 0.0, speed: 0.0, air: 0.0, swim: 0.0, clock: seed, holds: false, hold: 0.0, look: [0.0; 2] });
 }
 
 /// Moves somebody's joints on by `dt` seconds.
@@ -227,6 +237,7 @@ pub fn step(w: &mut World, root: Entity, d: Doing, dt: f32) {
     f.speed = ease(f.speed, d.speed, 10.0);
     f.air = ease(f.air, d.airborne as u8 as f32, 12.0);
     f.swim = ease(f.swim, d.swimming as u8 as f32, 6.0);
+    f.hold = ease(f.hold, f.holds as u8 as f32, 9.0);
     let v = f.speed;
     // a stride's length grows with speed, so the feet keep up with the ground
     let length = 1.15 + v * 0.26;
@@ -254,6 +265,8 @@ pub fn step(w: &mut World, root: Entity, d: Doing, dt: f32) {
         let arm = mix(mix(-swing * mix(0.40, 0.88, run) * walk, -0.35, f.air), 2.35 + reach.sin() * 0.65, f.swim);
         let out = mix(mix(0.17 + 0.02 * breath + 0.05 * run, 0.75, f.air), 0.38 - reach.cos() * 0.42, f.swim);
         let elbow = mix(mix(0.22 + 0.16 * walk + 1.15 * run, 0.75, f.air), 0.35, f.swim);
+        // (the right hand's forward on the rod, the left at its butt)
+        let (arm, out, elbow) = (mix(arm, if k == 1 { 0.62 } else { 0.10 }, f.hold), mix(out, if k == 1 { 0.02 } else { -0.10 }, f.hold), mix(elbow, if k == 1 { 0.95 } else { 1.45 }, f.hold));
         turns.push((f.thighs[k], Quat::from_rotation_y(-side * 0.035) * Quat::from_rotation_x(thigh)));
         turns.push((f.shins[k], Quat::from_rotation_x(knee)));
         turns.push((f.arms[k], Quat::from_rotation_y(-side * out) * Quat::from_rotation_x(arm)));

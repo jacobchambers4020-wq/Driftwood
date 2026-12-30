@@ -137,7 +137,20 @@ Old Tam: You don't want my ship anyway. You want your own. Bess Oakum builds the
 == fisher
 Edda: Swim out past the pier and mind your strength. You've no gills, so when it goes, it goes all at once. I've fished three of you out this month.
 * Do many fish folk live here? -> fisher_folk
+* What's biting? -> fisher_fish
 * I'll be careful. -> end
+
+== fisher_fish
+Edda: Silverlings off the pier, mostly. A Sunfin if you're patient. Stand by the water with a rod and watch the float. When it goes under, strike.
+Edda: When it runs, let it run. When it tires, wind. Everybody who's ever lost a fish did those the wrong way round.
+Edda: Bring me what you catch and I'll pay you for it. There's somebody on every isle who will.
+* Is there anything bigger? -> fisher_king
+* I'll bring you some. -> end
+
+== fisher_king
+Edda: There's an Old King under every pier, if you believe the old men. I hooked one once. I had it an hour, and then I had half a rod.
+Edda: And there's sharks past the drop, where the water goes dark. Fish for them from something you're standing on.
+-> end
 
 == fisher_folk
 Edda: A few of us. We like the company. Want a town with nobody dry in it, try the Lantern Ring. Want one with nobody wet in it, try the Downs.

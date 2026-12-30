@@ -12,11 +12,11 @@ use hearth_game::Orbit;
 use hearth_world::{Transform, World};
 use std::f32::consts::{PI, TAU};
 
-const CREAM: Color32 = Color32::from_rgb(244, 232, 206);
-const GOLD: Color32 = Color32::from_rgb(232, 190, 104);
-const INK: Color32 = Color32::from_rgba_premultiplied(10, 16, 20, 205);
+pub const CREAM: Color32 = Color32::from_rgb(244, 232, 206);
+pub const GOLD: Color32 = Color32::from_rgb(232, 190, 104);
+pub const INK: Color32 = Color32::from_rgba_premultiplied(10, 16, 20, 205);
 
-fn words(p: &egui::Painter, at: egui::Pos2, a: Align2, s: &str, size: f32, c: Color32) {
+pub fn words(p: &egui::Painter, at: egui::Pos2, a: Align2, s: &str, size: f32, c: Color32) {
     p.text(at + vec2(1.0, 1.5), a, s, FontId::proportional(size), Color32::from_black_alpha(190));
     p.text(at, a, s, FontId::proportional(size), c);
 }
@@ -221,9 +221,11 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             if p.story.choices.is_empty() {
                 g.text(b.right_bottom() - vec2(20.0, 12.0) * u, Align2::RIGHT_BOTTOM, "[E] continue", FontId::proportional(13.0 * u), CREAM.gamma_multiply(0.7));
             }
-        } else if let Some(who) = p.near.filter(|_| !p.swimming && p.map == 0 && !p.ferry && !p.paused && !p.journal) {
+        } else if let Some(who) = p.near.filter(|_| !p.angling && !p.swimming && p.map == 0 && !p.ferry && !p.paused && !p.journal) {
             words(&g, pos2(r.center().x, r.bottom() - r.height() * 0.24), Align2::CENTER_CENTER, &format!("[E]  {}", who.prompt()), 18.0 * u, CREAM);
         }
+
+        crate::fish::hud(&g, r, u, w, p);
 
         if p.map > 0 || p.ferry {
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(170));
@@ -306,7 +308,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(165));
             let c = r.center() - vec2(0.0, 130.0 * u);
             words(&g, c, Align2::CENTER_CENTER, "Driftwood Isle", 44.0 * u, GOLD);
-            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search, take the wheel"), ("Tab", "Map (a navigator's; again: the whole sea)"), ("J", "Quests"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Save and quit"), ("Backspace", if p.sure { "Again to lose everything and start over" } else { "Start a new game" })].into_iter().enumerate() {
+            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search, take the wheel"), ("Tab", "Map (a navigator's; again: the whole sea)"), ("J", "Quests"), ("F", "Fish, by the water (G: sell them)"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Save and quit"), ("Backspace", if p.sure { "Again to lose everything and start over" } else { "Start a new game" })].into_iter().enumerate() {
                 let y = c.y + (52.0 + k as f32 * 26.0) * u;
                 words(&g, pos2(c.x - 18.0 * u, y), Align2::RIGHT_CENTER, key, 16.0 * u, GOLD);
                 words(&g, pos2(c.x + 18.0 * u, y), Align2::LEFT_CENTER, what, 16.0 * u, CREAM);
