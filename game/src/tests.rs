@@ -693,6 +693,8 @@ fn the_shallows_turn_her_aside_and_never_hold_her() {
             let mut best = 0.0f32;
             for k in 0..(110.0 / DT) as usize {
                 g.tick(DT);
+                // (a beast can have her in that time, and that has a test of its own)
+                if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
                 let h = helm(&g);
                 let l = &g.world.resource::<crate::place::Here>().unwrap().lands[n];
                 let q = h.at - ISLES[n].at;

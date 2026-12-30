@@ -341,7 +341,7 @@ pub fn system(w: &mut World) {
             if let Some(t) = w.get_mut::<Transform>(e) {
                 (t.translation, t.scale) = (table_at(hull), Vec3::splat(table_size(hull)));
                 // (worked at from the wheel's side)
-                t.rotation = Quat::from_rotation_z(PI);
+                t.rotation = Quat::from_rotation_z(PI) * hearth_assets::ModelFile::UP_FIX;
             }
         }
         // as many of her sails as are set (all of them at a pier, to be looked at; none at anchor)
