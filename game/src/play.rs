@@ -79,6 +79,8 @@ pub struct Play {
     pub isle: usize,
     /// Where you stand at each isle's pier, and the way you face.
     pub docks: Vec<(Vec3, f32)>,
+    /// With a rod in hand (`fish.rs`): stood still, but free to look about.
+    pub angling: bool,
     pub paused: bool,
     pub dark: f32,
 }
@@ -203,7 +205,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at.extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, page: 0, isle: 0, docks, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -212,6 +214,10 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     input.bind("quit", Control::Key(KeyCode::F10));
     input.bind("journal", Control::Key(KeyCode::KeyJ));
     input.bind("fetch", Control::Key(KeyCode::KeyQ));
+    input.bind("fish", Control::Key(KeyCode::KeyF));
+    input.bind("fish", Control::Pad(PadButton::East));
+    input.bind("sell", Control::Key(KeyCode::KeyG));
+    input.bind("sell", Control::Pad(PadButton::LeftBumper));
     input.bind("over", Control::Key(KeyCode::Backspace));
     for (name, keys) in [("pick_up", [KeyCode::ArrowUp, KeyCode::KeyW]), ("pick_down", [KeyCode::ArrowDown, KeyCode::KeyS]), ("pick_left", [KeyCode::ArrowLeft, KeyCode::KeyA]), ("pick_right", [KeyCode::ArrowRight, KeyCode::KeyD])] {
         keys.into_iter().for_each(|k| input.bind(name, Control::Key(k)));
@@ -222,6 +228,8 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     g.update.add("play", system);
     g.update.add("ship", ship::system);
     g.update.add("sail", sail::system);
+    crate::fish::Fish::begin(&mut g.world);
+    g.update.add("fish", crate::fish::system);
 }
 
 /// Puts everybody's drawn shapes on.
@@ -278,6 +286,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
         p.piles.iter_mut().zip(heaps).for_each(|(t, d)| t.1 = d);
     }
     sail::Wake::begin(w, r)?;
+    crate::fish::dress(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -374,7 +383,7 @@ fn frame(p: &mut Play, w: &mut World) {
         act = false;
     }
     let sailing = steering(w);
-    let still = sailing || p.choosing.is_some() || p.paused || p.map > 0 || p.ferry || p.journal || p.yard.is_some() || p.story.talking();
+    let still = sailing || p.choosing.is_some() || p.paused || p.map > 0 || p.ferry || p.journal || p.yard.is_some() || p.angling || p.story.talking();
     let Some(at) = w.get::<Transform>(p.captain).map(|t| t.translation) else { return };
     let look = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.yaw.to_radians());
     let grounded = w.get::<Walker>(p.captain).is_some_and(|k| k.grounded);
@@ -479,7 +488,7 @@ fn frame(p: &mut Play, w: &mut World) {
             // (she's seen to the right of the list)
             o.look_at = Quat::from_rotation_z(o.yaw.to_radians()) * (Vec3::X * -0.24 * ship_long) + Vec3::Z * ship_long * 0.36;
         }
-        let free = !still || p.yard.is_some() || sailing && !reading;
+        let free = !still || p.yard.is_some() || sailing && !reading || p.angling;
         if free {
             o.distance = (o.distance * (1.0 - wheel * 0.1)).clamp(o.min_distance, o.max_distance);
         }
@@ -498,7 +507,7 @@ fn frame(p: &mut Play, w: &mut World) {
     p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0).filter(|_| !sailing);
     if p.yard.is_some() && !p.paused {
         p.choose_ship(w, pick, act);
-    } else if p.paused || p.map > 0 || p.ferry || p.journal || sailing || p.choosing.is_some() {
+    } else if p.paused || p.map > 0 || p.ferry || p.journal || sailing || p.angling || p.choosing.is_some() {
         // nothing
     } else if p.story.talking() {
         match answer {

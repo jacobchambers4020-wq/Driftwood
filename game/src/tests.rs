@@ -794,3 +794,190 @@ fn a_game_kept_before_there_were_trades_still_loads() {
     assert!(s.owned && s.lies == Lies::Pier(3) && play(&h).story.class.is_none());
     board(&mut h, 3);
 }
+
+// ---- fish, and fishing ----
+
+use crate::fish::{Fish, Line, KINDS};
+
+fn line(g: &Game) -> Line {
+    g.world.resource::<Fish>().unwrap().line.clone()
+}
+
+/// Stands on an isle's pier where there's water to cast into, looking at it.
+fn by_the_water(g: &mut Game, n: usize) {
+    let (dock, yaw) = play(g).docks[n];
+    let out = -Vec2::new(-yaw.sin(), yaw.cos());
+    for k in 0..90 {
+        for s in [1.0f32, -1.0] {
+            put(g, dock + (out * (k as f32 * 1.5 - 24.0)).extend(1.0));
+            look(g, Vec2::new(out.y, -out.x) * s);
+            wait(g, 0.35);
+            if g.world.resource::<Fish>().unwrap().offer.is_some() && !play(g).swimming && at(g).z > 1.2 { return }
+        }
+    }
+    panic!("nowhere to fish from {}'s pier", ISLES[n].name);
+}
+
+/// Casts, waits for a bite, strikes, and winds it in the way Edda says: not while it runs.
+fn catch(g: &mut Game) {
+    let before: u32 = play(g).story.creel.ever.iter().sum();
+    for _ in 0..12 {
+        wait(g, 0.3);
+        tap(g, K::KeyF);
+        assert!(line(g) != Line::Away && play(g).angling);
+        let mut left = 60.0 * 90.0;
+        while !matches!(line(g), Line::Bite { .. }) {
+            g.tick(DT);
+            left -= 1.0;
+            assert!(left > 0.0, "nothing ever bites");
+        }
+        tap(g, K::KeyF);
+        while let Line::Reel { runs, .. } = line(g) {
+            key(g, K::KeyF, !runs);
+            g.tick(DT);
+            left -= 1.0;
+            assert!(left > 0.0, "it's never landed: {:?}", line(g));
+        }
+        key(g, K::KeyF, false);
+        if matches!(line(g), Line::Show { .. }) {
+            assert_eq!(play(g).story.creel.ever.iter().sum::<u32>(), before + 1);
+            wait(g, 6.5);
+            assert!(line(g) == Line::Away && !play(g).angling);
+            return;
+        }
+    }
+    panic!("twelve casts and nothing landed");
+}
+
+#[test]
+fn fish_can_be_caught_kept_and_sold() {
+    let (mut g, _) = new();
+    by_the_water(&mut g, 0);
+    let stood = at(&g);
+    for _ in 0..3 { catch(&mut g) }
+    assert!(at(&g).distance(stood) < 0.1);
+    let c = play(&g).story.creel.clone();
+    assert!(c.count() == 3 && c.worth >= 3);
+    // kept with the game
+    let text = crate::save::write(&g.world);
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    let d = &play(&h).story.creel;
+    assert!((d.has, d.ever, d.worth) == (c.has, c.ever, c.worth) && d.best.iter().zip(c.best).all(|(a, b)| (a - b).abs() < 0.01));
+    // and a game from before there was any fishing still loads, with an empty creel
+    let old: String = text.lines().filter(|l| !l.starts_with("creel")).map(|l| format!("{l}\n")).collect();
+    assert!(crate::save::read(&mut h.world, &old));
+    // to Edda
+    let before = play(&g).story.coins;
+    let to = where_is(play(&g), Who::Fisher);
+    for k in 0..12 {
+        put(&mut g, to + (Vec2::from_angle(k as f32 * 2.4) * 1.3).extend(1.05));
+        wait(&mut g, 0.3);
+        if play(&g).near == Some(Who::Fisher) { break }
+    }
+    assert_eq!(play(&g).near, Some(Who::Fisher));
+    tap(&mut g, K::KeyG);
+    assert_eq!((play(&g).story.coins, play(&g).story.creel.count(), play(&g).story.creel.worth), (before + c.worth, 0, 0));
+    tap(&mut g, K::KeyG);
+    assert_eq!(play(&g).story.coins, before + c.worth);
+}
+
+#[test]
+fn there_is_fishing_at_every_pier_and_aboard_at_anchor() {
+    let (mut g, _) = new();
+    for n in 0..ISLES.len() {
+        if n > 0 { ferry(&mut g, n) }
+        by_the_water(&mut g, n);
+        wait(&mut g, 0.5);
+        let near = g.world.resource::<Fish>().unwrap().shoals_at().iter().filter(|s| s.0.distance(at(&g).truncate()) < 150.0 && s.1 < -0.8).count();
+        assert!(near >= 2, "{}: {near} shoals", ISLES[n].name);
+        // walking off puts the rod away
+        tap(&mut g, K::KeyF);
+        wait(&mut g, 1.5);
+        assert!(play(&g).angling, "{}: {:?} at {:?}, {:?}", ISLES[n].name, line(&g), at(&g), play(&g).story.news);
+        key(&mut g, K::KeyS, true);
+        wait(&mut g, 0.2);
+        key(&mut g, K::KeyS, false);
+        assert!(!play(&g).angling);
+    }
+    let mut g = with_ship(1);
+    take_wheel(&mut g);
+    wait(&mut g, 20.0);
+    tap(&mut g, K::KeyE);
+    wait(&mut g, 1.0);
+    let s = g.world.resource::<Ship>().unwrap();
+    let (mid, yaw) = s.spot(1, s.lies);
+    let on = Vec2::new(-yaw.sin(), yaw.cos());
+    let mut ok = false;
+    for k in 0..60 {
+        let side = Vec2::new(on.y, -on.x) * if k % 2 == 0 { 1.0 } else { -1.0 };
+        put(&mut g, mid + (on * (k as f32 * 0.4 - 12.0) + side * 2.2).extend(6.0));
+        look(&mut g, side);
+        wait(&mut g, 1.2);
+        if g.world.resource::<Fish>().unwrap().offer.is_some() { ok = true; break }
+    }
+    assert!(ok, "nowhere to fish from her deck");
+    assert!(g.world.resource::<Ship>().unwrap().aboard(at(&g)));
+    catch(&mut g);
+}
+
+#[test]
+fn no_fishing_inland_or_in_the_water_and_a_line_can_break() {
+    let (mut g, _) = new();
+    put(&mut g, Land::new(0).on(Vec2::new(0.0, -80.0)) + Vec3::Z);
+    wait(&mut g, 0.8);
+    tap(&mut g, K::KeyF);
+    assert!(!play(&g).angling && g.world.resource::<Fish>().unwrap().offer.is_none());
+    by_the_water(&mut g, 0);
+    tap(&mut g, K::KeyF);
+    wait(&mut g, 1.2);
+    // a king that's running, held on to
+    crate::fish::stage(&mut g.world, Line::Reel { kind: 5, kg: 50.0, off: 0.9, strain: 0.2, runs: true, turn: 3.0 });
+    key(&mut g, K::KeyF, true);
+    wait(&mut g, 2.0);
+    key(&mut g, K::KeyF, false);
+    assert!(line(&g) == Line::Away && play(&g).story.creel.count() == 0);
+    // every isle has somebody who buys
+    assert!(KINDS.iter().all(|k| !k.name.is_empty()));
+    assert!((0..ISLES.len()).all(crate::fish::sold_at));
+}
+
+#[test]
+fn sharks_keep_to_the_deep_and_only_come_for_a_swimmer_far_out() {
+    let (mut g, _) = new();
+    let l = Land::new(0);
+    // swimming beside the pier: never troubled
+    by_the_water(&mut g, 0);
+    let d = { let c = play(&g).camera; let y = g.world.get::<Orbit>(c).unwrap().yaw.to_radians(); Vec2::new(-y.sin(), y.cos()) };
+    let spot = at(&g) + (d * 9.0).extend(-1.6);
+    put(&mut g, spot);
+    for _ in 0..60 * 40 {
+        g.world.resource_mut::<Play>().unwrap().stamina = 100.0;
+        g.tick(DT);
+        assert!(!play(&g).story.news.as_ref().is_some_and(|n| n.0.contains("shark") || n.0.contains("fin!")), "troubled by the pier");
+        for s in g.world.resource::<Fish>().unwrap().sharks_at() {
+            let n = crate::isles::nearest(s.truncate());
+            let q = s.truncate() - ISLES[n].at;
+            assert!(s.x > 9e4 || q.abs().max_element() > ISLES[n].size * 0.5 || n != 0 || l.at(q) < s.z + 0.1, "aground at {s:?}");
+            assert!(s.x > 9e4 || s.distance(at(&g)) > 5.0, "too near the pier: {s:?}");
+        }
+        if g.world.resource::<Fish>().unwrap().sharks_at().is_empty() { break }
+    }
+    // far out over the deep
+    let far = (0..60).map(|k| Vec2::from_angle(k as f32 * 0.7) * (150.0 + k as f32)).find(|q| q.length() < ISLES[0].size * 0.5 - 20.0 && l.at(*q) < -6.0 && (*q - play(&g).docks[0].0.truncate()).length() > 120.0).expect("deep water");
+    put(&mut g, far.extend(-0.4));
+    let (mut warned, mut bitten) = (false, false);
+    for _ in 0..60 * 80 {
+        let p = g.world.resource_mut::<Play>().unwrap();
+        bitten |= p.stamina < 80.0;
+        p.stamina = 100.0;
+        g.tick(DT);
+        let z = at(&g).z;
+        put(&mut g, far.extend(z));
+        let news = play(&g).story.news.as_ref().map(|n| n.0.clone()).unwrap_or_default();
+        warned |= news.contains("fin!");
+        assert!(!bitten || warned);
+        if bitten { break }
+    }
+    assert!(warned && bitten, "warned {warned}, bitten {bitten}");
+}

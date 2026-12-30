@@ -26,12 +26,17 @@ On a weak graphics card: `DRIFTWOOD_LOW=1 cargo run --release`.
 | Space | jump |
 | E, 1 to 4 | talk, search, gather, take the wheel; pick an answer |
 | Tab | map (again: the whole sea) |
+| F | fish, anywhere dry with water in front of you (G: sell what you've caught, to somebody who buys) |
 | J | quests: pick one for the compass to follow |
 | R | back to the pier (at the wheel: the ship too) |
 | Esc, F10 | pause, save and quit |
 
 At the wheel: W and S set more sail or less, A and D steer, S with no sail backs her off, and E moors her when a pier's near or else
 drops anchor.
+
+Fishing: F casts. Watch the float; when it goes under, F again strikes. Hold F to wind the fish in, and let go while it runs or the line
+snaps. There are six kinds, different ones by each isle and out at sea, and once in a while an Old King. Somebody on every isle buys them
+(Edda on Driftwood).
 
 A controller works for everything except picking answers.
 
@@ -53,7 +58,8 @@ curves away. The one island is about 300 m across. The rest needs Hearth's world
 
 - `src/land.rs` the island's shape and colours, `src/place.rs` what stands on it, `src/play.rs` the player and camera,
   `src/body.rs` people and how they move, `src/story.rs` quests, `src/hud.rs` what's on screen,
-  `src/ship.rs` the captain's ship, `src/sail.rs` sailing her, `src/bench.rs` the workbenches
+  `src/ship.rs` the captain's ship, `src/sail.rs` sailing her, `src/bench.rs` the workbenches,
+  `src/fish.rs` shoals, sharks and fishing
 - `data/talk.txt` everything people say, `data/people.glb` the people (made by `../blender/people.py`)
 
 ## Checking it

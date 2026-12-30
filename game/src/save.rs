@@ -27,6 +27,9 @@ pub fn write(w: &World) -> String {
         out += &format!("class {}\n", c.name());
     }
     out += &format!("stock {}\n", p.story.stock.map(|n| n.to_string()).join(" "));
+    if p.story.creel != Default::default() {
+        out += &p.story.creel.write();
+    }
     // where she's been left, and whether the captain's aboard out there
     let aboard = s.helm.is_some() || matches!(s.lies, Lies::Sea { .. }) && w.get::<hearth_world::Transform>(p.captain).is_some_and(|t| s.aboard(t.translation));
     out += &match s.lies {
@@ -67,6 +70,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
             }
             "class" => p.story.class = Class::read(rest),
             "stock" => rest.split_whitespace().zip(&mut p.story.stock).for_each(|(v, n)| *n = v.parse().unwrap_or(0)),
+            "creel" => p.story.creel = crate::fish::Creel::read(rest),
             "lies" => {
                 let words: Vec<&str> = rest.split_whitespace().collect();
                 let n: Vec<f32> = words.iter().skip(1).filter_map(|v| v.parse().ok()).filter(|v: &f32| v.is_finite()).collect();
