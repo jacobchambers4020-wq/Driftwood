@@ -73,6 +73,8 @@ pub struct Play {
     pub sure: bool,
     /// Choosing where the ferry goes.
     pub ferry: bool,
+    /// Whether the list of isles is the chart table's (a course to lay), not the ferryman's.
+    pub laying: bool,
     /// Which page of the ferry's list is up.
     pub page: usize,
     /// The isle you're at (the last one, out at sea).
@@ -136,7 +138,7 @@ fn clothes_of(who: Who) -> Look {
             }
             Look { hair: [[196, 190, 184], [122, 70, 38], [70, 48, 36], [34, 26, 26], [172, 150, 120], [92, 44, 30]][k % 6], coat: [[70, 88, 104], [96, 74, 52], [74, 50, 44], [40, 96, 100], [92, 98, 58], [66, 98, 62]][k % 6], shirt: [[206, 190, 160], [150, 160, 170], [190, 176, 150], [226, 150, 84], [214, 204, 186], [200, 206, 180]][k % 6], ..l }
         }
-        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Ferry | Who::ClimbUp | Who::ClimbDown => plain,
+        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Charts | Who::Ferry | Who::ClimbUp | Who::ClimbDown => plain,
     }
 }
 
@@ -203,7 +205,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at.extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, page: 0, isle: 0, docks, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, page: 0, isle: 0, docks, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -212,6 +214,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     input.bind("quit", Control::Key(KeyCode::F10));
     input.bind("journal", Control::Key(KeyCode::KeyJ));
     input.bind("fetch", Control::Key(KeyCode::KeyQ));
+    input.bind("table", Control::Key(KeyCode::KeyT));
     input.bind("over", Control::Key(KeyCode::Backspace));
     for (name, keys) in [("pick_up", [KeyCode::ArrowUp, KeyCode::KeyW]), ("pick_down", [KeyCode::ArrowDown, KeyCode::KeyS]), ("pick_left", [KeyCode::ArrowLeft, KeyCode::KeyA]), ("pick_right", [KeyCode::ArrowRight, KeyCode::KeyD])] {
         keys.into_iter().for_each(|k| input.bind(name, Control::Key(k)));
@@ -221,6 +224,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     }
     g.update.add("play", system);
     g.update.add("ship", ship::system);
+    g.update.add("beasts", crate::beasts::system);
     g.update.add("sail", sail::system);
 }
 
@@ -269,6 +273,15 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     let things: Vec<Vec<Entity>> = THINGS.iter().zip(spots).map(|(t, at)| put(w, &found, t.model, if t.model == "bottle" { 1.35 } else { 1.0 }, t.yaw, at - Vec3::Z * if t.model == "stone" { 0.16 } else { 0.0 }, true)).collect();
     let (benches, heaps) = w.resource::<Play>().map(|p| (p.benches.clone(), p.piles.iter().map(|q| q.0).collect::<Vec<_>>())).unwrap_or_default();
     let shop = load(r, "bench.glb")?;
+    let table = put(w, &shop, "charts", 1.0, 0.0, Vec3::ZERO, true);
+    if let Some(root) = w.resource::<Ship>().map(|s| s.root) {
+        for &e in &table {
+            w.set_parent(e, Some(root))?;
+        }
+    }
+    if let Some(s) = w.resource_mut::<Ship>() {
+        s.table_parts = table;
+    }
     for (n, at) in benches.into_iter().enumerate() {
         put(w, &shop, "bench", 1.0, crate::bench::turned(n), at, false);
     }
@@ -278,6 +291,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
         p.piles.iter_mut().zip(heaps).for_each(|(t, d)| t.1 = d);
     }
     sail::Wake::begin(w, r)?;
+    crate::weather::Skies::begin(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -307,6 +321,7 @@ fn frame(p: &mut Play, w: &mut World) {
     let (map, menu, rescue) = (i.pressed("map"), i.pressed("menu"), i.pressed("reload"));
     let (quit, journal, over) = (i.pressed("quit"), i.pressed("journal"), i.pressed("over"));
     let fetch = i.pressed("fetch");
+    let table = i.pressed("table");
     let pick = [i.pressed("pick_down") as i32 - i.pressed("pick_up") as i32, i.pressed("pick_right") as i32 - i.pressed("pick_left") as i32];
     let answer = (1..=10).find(|n| i.pressed(&format!("answer{n}")));
     let wheel = i.wheel;
@@ -431,7 +446,13 @@ fn frame(p: &mut Play, w: &mut World) {
         p.page = (p.page + 1) % ISLES.len().div_ceil(PAGE);
     } else if let (true, Some(n), false) = (p.ferry, answer.map(|n| n + p.page * PAGE).filter(|n| *n <= ISLES.len()), p.paused) {
         p.ferry = false;
-        if n - 1 != p.isle {
+        if p.laying {
+            // a course for her to hold
+            if let Some(s) = w.resource_mut::<Ship>() {
+                s.course = Some(n - 1);
+            }
+            p.story.news = Some((format!("Course laid for {}. At the wheel, she'll hold it", ISLES[n - 1].name), 0.0));
+        } else if n - 1 != p.isle {
             let (dock, yaw) = p.docks[n - 1];
             now = p.go(w, dock, yaw);
             p.isle = n - 1;
@@ -439,7 +460,7 @@ fn frame(p: &mut Play, w: &mut World) {
         }
     }
     // her crew bring the captain's ship round to this pier
-    if p.ferry && fetch && !p.paused {
+    if p.ferry && !p.laying && fetch && !p.paused {
         let here = p.isle;
         if let Some(s) = w.resource_mut::<Ship>().filter(|s| s.owned && s.lies != Lies::Pier(here)) {
             s.lies = Lies::Pier(here);
@@ -494,9 +515,13 @@ fn frame(p: &mut Play, w: &mut World) {
     let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)))
         .chain(p.benches.iter().map(|b| (Who::Bench, *b)))
         .chain(p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(n, q)| (Who::Pile(n as u8), q.0)))
-        .chain(w.resource::<Ship>().and_then(|s| s.wheel()).map(|q| (Who::Wheel, q)));
+        .chain(w.resource::<Ship>().and_then(|s| s.wheel()).map(|q| (Who::Wheel, q)))
+        .chain(w.resource::<Ship>().and_then(|s| s.charts()).map(|q| (Who::Charts, q)));
     p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0).filter(|_| !sailing);
     if p.yard.is_some() && !p.paused {
+        if table {
+            p.fit_table(w);
+        }
         p.choose_ship(w, pick, act);
     } else if p.paused || p.map > 0 || p.ferry || p.journal || sailing || p.choosing.is_some() {
         // nothing
@@ -508,9 +533,11 @@ fn frame(p: &mut Play, w: &mut World) {
         }
     } else if let (true, Some(who), false) = (act, p.near, p.swimming) {
         match who {
-            Who::Ferry => (p.ferry, p.page) = (true, 0),
+            Who::Ferry => (p.ferry, p.page, p.laying) = (true, 0, false),
             Who::Pile(n) => p.story.gather(n as usize),
             Who::Wheel => sail::take(p, w),
+            Who::Charts if p.story.class == Some(Class::Navigator) => (p.ferry, p.page, p.laying) = (true, 0, true),
+            Who::Charts => p.story.news = Some(("Only a navigator can make sense of these".into(), 0.0)),
             Who::Bench if p.story.class == Some(Class::Shipwright) => {
                 p.slip = (p.isle, true);
                 p.enter_yard(w);
@@ -643,6 +670,26 @@ impl Play {
     }
 
     /// The shipyard's list: up and down it, along a row, and having her built.
+    /// Has the navigator's table fitted, while she's on the slip.
+    fn fit_table(&mut self, w: &mut World) {
+        let Some(s) = w.resource_mut::<Ship>() else { return };
+        let (price, need) = ship::TABLE;
+        let news = if s.table {
+            "She's got a chart table already".to_string()
+        } else if !s.owned {
+            "Build her first, then the table".to_string()
+        } else if self.slip.1 && (0..3).any(|k| self.story.stock[k] < need[k]) {
+            format!("A chart table takes {}", crate::bench::list(need))
+        } else if !self.slip.1 && self.story.coins < price {
+            format!("A chart table costs {price} coins. You have {}", self.story.coins)
+        } else {
+            if self.slip.1 { (0..3).for_each(|k| self.story.stock[k] -= need[k]) } else { self.story.coins -= price }
+            s.table = true;
+            "The chart table's fitted, by the wheel".to_string()
+        };
+        self.story.news = Some((news, 0.0));
+    }
+
     fn choose_ship(&mut self, w: &mut World, pick: [i32; 2], build: bool) {
         let Some(row) = self.yard else { return };
         let row = (row as i32 + pick[0]).rem_euclid(ship::ROWS.len() as i32) as usize;

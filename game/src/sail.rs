@@ -23,7 +23,7 @@ const SHOVE: f32 = 0.085;
 /// How near her berth she has to be to be brought alongside.
 pub const ALONGSIDE: f32 = 75.0;
 /// The part of the sea there's a chart of: its middle, and how far it goes each way.
-const EDGE: (Vec2, Vec2) = (Vec2::new(1060.0, -500.0), Vec2::new(3000.0, 3560.0));
+const EDGE: (Vec2, Vec2) = (Vec2::new(1060.0, -1145.0), Vec2::new(3000.0, 4205.0));
 
 /// At the wheel.
 #[derive(Clone, Debug)]
@@ -56,6 +56,11 @@ pub fn wind(t: f32) -> (f32, f32) {
 /// The wind where somebody is: none in the Calm Belt.
 pub fn wind_at(p: Vec2, t: f32) -> (f32, f32) {
     let (blows, hard) = wind(t);
+    let k = crate::weather::wild(p);
+    if k > 0.5 {
+        let n = crate::weather::at(p, t);
+        return (n.blows, n.hard * k);
+    }
     (blows, hard * (1.0 - crate::sea::belt(p)))
 }
 
@@ -119,7 +124,7 @@ pub fn pose(w: &World, hull: usize, at: Vec2, yaw: f32, speed: f32, rudder: f32,
     let (on, side, half) = (ahead(yaw), Vec2::new(yaw.cos(), yaw.sin()), p.long * 0.42);
     let k = 17.0 / p.long;
     let fast = speed / TOP[hull];
-    let high = (crate::sea::swell(w) / crate::sea::MILD).clamp(0.25, 2.3);
+    let high = (crate::sea::swell(w) / crate::sea::MILD).clamp(0.25, 3.6);
     let (mut up, mut pitch, mut roll) = ((t * 0.8).sin() * 0.16 * k * high, (t * 0.8 + 1.0).sin() * 0.016 * k * high + 0.012 * fast, (t * 0.62).sin() * 0.030 * k * high);
     if w.resource::<crate::sea::Sea>().is_some() {
         let z = |d: Vec2| crate::sea::rise(w, at + d);
@@ -128,13 +133,17 @@ pub fn pose(w: &World, hull: usize, at: Vec2, yaw: f32, speed: f32, rudder: f32,
         pitch += ((b - s) / (half * 2.0)).clamp(-0.12, 0.12) * 0.8;
         roll += ((l - r) / (p.side() * 2.0)).clamp(-0.12, 0.12) * 0.35;
     }
+    if let Some(s) = w.resource::<Ship>() {
+        roll += s.shake * s.shake * 0.17 * (t * 13.0).sin();
+        pitch += s.shake * s.shake * 0.05 * (t * 17.0).sin() + s.held * 0.03 * (t * 2.3).sin();
+    }
     // over away from the wind, and out of a turn
     let (blows, hard) = wind_at(at, t);
     if sails(w) {
         // (a navigator takes every wave the right way)
         (up, pitch, roll) = (up * 0.7, pitch * 0.40, roll * 0.40);
     }
-    roll += 0.055 * (set as f32 / 2.0) * hard * (yaw - blows).sin() + 0.075 * rudder * fast;
+    roll += 0.055 * (set as f32 / 2.0) * hard.min(1.4) * (yaw - blows).sin() + 0.075 * rudder * fast;
     Transform { translation: at.extend(up), rotation: Quat::from_rotation_z(yaw) * Quat::from_rotation_y(roll) * Quat::from_rotation_x(pitch), ..Transform::default() }
 }
 
@@ -207,6 +216,10 @@ fn carry(p: &mut Play, w: &mut World) {
 pub fn leave(p: &mut Play, w: &mut World, alongside: Option<usize>) {
     let Some(s) = w.resource_mut::<Ship>() else { return };
     let Some(h) = s.helm.take() else { return };
+    if alongside.is_some() {
+        s.hurt = 0.0; // (they see to her at the pier)
+    }
+    (s.held, s.shake) = (0.0, 0.0);
     s.lies = alongside.map_or(Lies::Sea { at: h.at, yaw: h.yaw }, Lies::Pier);
     let hull = s.design.hull();
     let (at, yaw) = match alongside { Some(n) => { let b = s.berth(n, hull); (b.at.truncate(), b.yaw) } None => (h.at, h.yaw) };
@@ -219,6 +232,31 @@ pub fn leave(p: &mut Play, w: &mut World, alongside: Option<usize>) {
     }
     p.story.news = Some((alongside.map_or("At anchor".into(), |n| format!("Moored at {}. The plank's out", ISLES[n].name)), 0.0));
     p.camera_behind(w, yaw);
+}
+
+/// The wheel, to bring her round to an isle's pier: round the outside of any isle that's in the way, and in along the pier.
+fn holds(h: &Helm, to: usize) -> f32 {
+    let i = &ISLES[to];
+    let (way, long) = (i.pier.1, if i.kind == crate::isles::Kind::Driftwood { 62.0 } else { i.pier.2 });
+    let end = i.at + i.pier.0 + way * (long + 60.0);
+    // (from outside, first to a spot well off the pier's end; then in)
+    let off = h.at - end;
+    let lined = off.dot(way) > 0.0 && off.perp_dot(way).abs() < 45.0 + off.dot(way) * 0.35;
+    let mut aim = if lined { end - way * long * 0.5 } else { end + way * 90.0 };
+    let mut nearest_in_way = f32::MAX;
+    for (n, o) in ISLES.iter().enumerate() {
+        let (d, m) = (aim - h.at, o.at - h.at);
+        let r = o.size * if n == to { 0.42 } else { 0.52 };
+        let on = d.normalize_or_zero();
+        let along = m.dot(on);
+        let beside = m - on * along;
+        if !lined && along > 0.0 && along < d.length() && beside.length() < r && m.length() > 30.0 && along < nearest_in_way {
+            nearest_in_way = along;
+            aim = o.at - beside.normalize_or(Vec2::Y) * (r + 60.0);
+        }
+    }
+    let turn = (heading(aim - h.at) - h.yaw + PI).rem_euclid(TAU) - PI;
+    (turn * 2.2).clamp(-1.0, 1.0)
 }
 
 /// One frame at the wheel.
@@ -251,7 +289,24 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
     if h.set == 0 && a.back && h.speed < 1.5 {
         want = -2.6;
     }
-    h.rudder += (a.rudder.clamp(-1.0, 1.0) - h.rudder) * (1.0 - (-dt * 1.7).exp());
+    if w.resource::<Ship>().is_some_and(|s| s.held > 0.0) {
+        want = 0.0;
+    }
+    // a course laid at the chart table: with a navigator and nobody's hand on the wheel, she holds it by herself
+    let mut asked = a.rudder.clamp(-1.0, 1.0);
+    let course = w.resource::<Ship>().and_then(|s| s.course);
+    if let (true, Some(to), true) = (navigator, course, asked.abs() < 0.1) {
+        if h.offer == Some(to) {
+            h.set = 0;
+            p.story.news = Some((format!("{}. Bring her in", ISLES[to].name), 0.0));
+            if let Some(s) = w.resource_mut::<Ship>() {
+                s.course = None;
+            }
+        } else {
+            asked = holds(&h, to);
+        }
+    }
+    h.rudder += (asked - h.rudder) * (1.0 - (-dt * 1.7).exp());
 
     // what's in the way: she slows and comes round before it, and is set off it if she touches
     let look = (h.speed.max(0.0) * 2.4).max(20.0);
@@ -382,10 +437,7 @@ pub fn system(w: &mut World) {
     let still = crate::sea::belt(here);
     let way = ahead(blows);
     if let Some(e) = w.resource_mut::<Environment>() {
-        // (a haze lies on the dead water)
-        if let Some(f) = &mut e.fog {
-            f.density = 0.00030 + 0.0010 * still;
-        }
+
         e.wind = (way * (1.6 + 1.2 * hard) * (1.0 - 0.85 * still)).extend(0.0).into();
     }
     let Some(mut k) = w.remove_resource::<Wake>() else { return };

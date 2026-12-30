@@ -96,9 +96,9 @@ pub fn swell(w: &World) -> f32 {
     w.resource::<Swell>().map_or(MILD, |s| s.0)
 }
 
-/// 0 by the isles, 1 the worst there is.
+/// 0 by the isles, 1 the worst there is in the East Sea (and near twice that in the Wild Water).
 pub fn rough(w: &World) -> f32 {
-    ((swell(w) - MILD) / MORE).clamp(0.0, 1.0)
+    ((swell(w) - MILD) / MORE).clamp(0.0, 1.8)
 }
 
 /// How far out in the open a place is (0 by any isle, 1 well out).
@@ -107,10 +107,7 @@ pub fn out(p: Vec2) -> f32 {
     crate::land::smooth(90.0, 330.0, off)
 }
 
-/// How far into the Calm Belt a place is (0 out of it, 1 well in): the band of dead water south of the isles where no wind blows.
-pub fn belt(p: Vec2) -> f32 {
-    crate::land::smooth(-2480.0, -2700.0, p.y + 60.0 * (p.x / 310.0).sin())
-}
+pub use crate::weather::belt;
 
 /// The sea gets up out between the isles, and lies down by them and for a musician. (Only under sail: at anchor her decks are
 /// still, so the waves have to be too.)
@@ -123,11 +120,12 @@ fn settle(w: &mut World) {
     let want = match (p.story.class, helm) {
         (_, Some(at)) if belt(at) > 0.5 => 0.05,
         (Some(crate::story::Class::Musician), _) if aboard => SUNG,
+        (_, Some(at)) if crate::weather::wild(at) > 0.0 => { let k = crate::weather::wild(at); MILD + (crate::weather::at(at, t).high - MILD) * k }
         (_, Some(at)) => MILD + MORE * out(at) * (0.45 + 0.55 * crate::land::smooth(0.44, 0.85, crate::sail::wind(t).1)),
         _ => MILD,
     };
     let now = swell(w);
-    w.insert_resource(Swell(now + (want - now) * (1.0 - (-dt / if want < MILD || helm.is_none() { 1.6 } else { 4.0 }).exp())));
+    w.insert_resource(Swell(now + (want - now) * (1.0 - (-dt / if want < MILD || helm.is_some_and(|h| crate::weather::wild(h) > 0.0) || helm.is_none() { 1.6 } else { 4.0 }).exp())));
 }
 
 /// The water with its waves as they are just now.

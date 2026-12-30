@@ -93,10 +93,24 @@ The archived source packages and art (some still pending GitHub upload) are prio
   herself and is eased off if she touches. The sails that are lowered are the model's parts called `sail` and `sail_main`: keep those names.
   Under sail the next isle is made on another thread and put on the card a few milliseconds at a time (`place.rs`: `arrive`, `more`).
 - **Trades** (`Class` in `story.rs`; the shipwright is the craftsman of the role list): picked once, when a game begins. Shipwright: the
-  workbenches. Musician (Jacob, Dec 29, 2026: "doesn't make the ship go fast", "calms the sea ... or calms the creatures that try to attack
-  you"): at sea on their own ship the waves lie down (`sea.rs`: `settle`). For everybody else it's rough out between the isles and shoves
-  her off her heading. There are no sea creatures yet; when there are, a musician's song calms them too. Fighter: twice the sprinting and swimming. Marksman: glints on things to find from 60 m,
-  not 26. There's no fighting yet, so nothing says there is.
+  workbenches. Fighter: twice the sprinting and swimming. Marksman: glints on things to find from 60 m, not 26. Musician (Jacob, Dec 29, 2026:
+  "calms the sea ... or calms the creatures that try to attack you", and "doesn't make the ship go fast"): at sea the waves lie down
+  (`sea.rs`: `settle`) and the beasts swim along. Navigator (same day: "the one to make the ship go the fastest and the smoothest", "the
+  only one who can use the map"): 22% faster, less thrown about, less slowed in the Calm Belt, and nobody else can open the map (the ferry's
+  list shows them no chart). There's no fighting yet, so nothing says there is.
+- **Smaller ships are faster** (Jacob, Dec 29, 2026): `TOP` in `sail.rs`.
+- **The chart table** (same day: "a navigation workbench where you can put on your ship"): [T] while she's on the slip, 40 coins at Bess
+  Oakum's or timber, canvas and iron at a bench. It stands aft of the wheel (`ship.rs`: `table_at`); a navigator lays a course at it, and at
+  the wheel, hands off, she holds it (`sail.rs`: `holds`).
+- **The waters** (`weather.rs`; Jacob, Dec 29, 2026: "make two sides of it, the top and the bottom of it, the calm belt, and the middle of it
+  just a crazy sea ... weather can go sideways in an instant"): south of the isles a windless strip, then the Wild Water, whose weather turns
+  every 24 seconds within 3 (squall, storm with lightning, fog, lull, fair), then another windless strip. In the East Sea it's rough
+  only out between the isles. The world map in `world/` still shows a plain belt.
+- **The beasts** (`beasts.rs`, `blender/beasts.py`; same day): megalodon, kraken, sea snake, giant crab, most of them in the Calm Belt, a few in
+  the Wild Water, seldom elsewhere. They go only for a ship under sail. No two alike: colours, size, and what grows on them come from `look`
+  (the parts whose materials are called `some_...` are had or not). Joints are moved in code from `data/beasts.txt`; a beast's name for a
+  joint is what ties the two together. At no hull left (`Ship.hurt`) you wash up at the nearest pier with her mended. There's no way
+  to fight back yet.
 - **The workbench** (the owner, Dec 28, 2026: only the shipwright can work on them): `bench.rs` has where each isle's stands, what lies about
   to be gathered and what each hull takes; models from `blender/bench.py`. Bess Oakum's yard is still every trade's way to a ship. A new isle
   needs a bench and piles there.

@@ -43,8 +43,8 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
 }
 
 /// How far across the chart of the whole sea is, and its middle.
-const CHART: f32 = 7400.0;
-const CHART_MID: glam::Vec2 = glam::Vec2::new(1060.0, -500.0);
+const CHART: f32 = 8900.0;
+const CHART_MID: glam::Vec2 = glam::Vec2::new(1060.0, -1150.0);
 
 /// The chart of this part of the sea: every isle where it lies, and the Great Wall.
 fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
@@ -83,8 +83,11 @@ fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
                 let near = if within { (1.0 + h / 22.0).clamp(0.0, 1.0) } else { 0.0 };
                 // the Calm Belt: pale, in long still bands
                 let k = crate::sea::belt(q) * (0.62 + 0.13 * (q.y / 46.0 + 3.0 * crate::land::fbm(q / 400.0, 901)).sin());
-                let mix = |a: f32, b: f32| a + (b - a) * k;
-                ink([mix(58.0 + 74.0 * near, 124.0), mix(118.0 + 62.0 * near, 196.0), mix(138.0 + 38.0 * near, 184.0)], paper)
+                // and between its two sides the Wild Water: dark, all swirls
+                let f = crate::weather::wild(q) * 0.92;
+                let swirl = (crate::land::fbm(q / 210.0, 902) * 26.0).sin() * 0.5 + 0.5;
+                let mix = |a: f32, calm: f32, wild: f32| { let a = a + (calm - a) * k; a + (wild - a) * f };
+                ink([mix(58.0 + 74.0 * near, 124.0, 26.0 + 34.0 * swirl), mix(118.0 + 62.0 * near, 196.0, 48.0 + 46.0 * swirl), mix(138.0 + 38.0 * near, 184.0, 78.0 + 44.0 * swirl)], paper)
             });
         }
     }
@@ -163,6 +166,16 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             words(&g, mid + vec2(0.0, 25.0 * u), Align2::CENTER_CENTER, &format!("{:.0} m", away.length()), 12.0 * u, GOLD);
         }
 
+        // the course that's laid
+        let course = ship.filter(|_| p.story.class == Some(Class::Navigator)).and_then(|s| s.course);
+        if let (Some(n), Some(h)) = (course, helm) {
+            let away = ISLES[n].at - h.at;
+            let d = ((look - heading(away) + PI).rem_euclid(TAU) - PI).clamp(-1.2, 1.2);
+            let c = mid + vec2(d / 1.2 * half, 15.0 * u);
+            g.add(egui::Shape::convex_polygon(vec![c, c + vec2(7.0, 11.0) * u, c + vec2(-7.0, 11.0) * u], Color32::from_rgb(120, 220, 210), Stroke::new(1.0 * u, Color32::from_black_alpha(180))));
+            words(&g, mid + vec2(0.0, 44.0 * u), Align2::CENTER_CENTER, &format!("Course: {}, {:.0} m", ISLES[n].name, away.length()), 13.0 * u, Color32::from_rgb(150, 230, 220));
+        }
+
         // the quest and coins
         let tl = r.left_top() + vec2(24.0, 22.0) * u;
         words(&g, tl, Align2::LEFT_TOP, &quest, 19.0 * u, GOLD);
@@ -234,8 +247,10 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     words(&g, on(i.at) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
                 words(&g, on(glam::Vec2::new(3330.0, 1900.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
-                words(&g, on(glam::Vec2::new(2050.0, -2250.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
-                words(&g, on(glam::Vec2::new(500.0, -3350.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 20.0 * u, Color32::from_rgb(20, 66, 70));
+                words(&g, on(glam::Vec2::new(-1500.0, 2850.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                words(&g, on(glam::Vec2::new(500.0, -2830.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
+                words(&g, on(glam::Vec2::new(500.0, -4960.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
+                words(&g, on(glam::Vec2::new(500.0, -3880.0)), Align2::CENTER_CENTER, "T H E   W I L D   W A T E R", 20.0 * u, CREAM);
             } else {
                 for (n, q) in isle.places {
                     words(&g, on(isle.at + *q), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
@@ -246,13 +261,13 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                 words(&g, pos2(b.center().x, b.bottom() + 20.0 * u), Align2::CENTER_CENTER, if whole { "[Tab] put it away" } else { "[Tab] the whole sea" }, 13.0 * u, CREAM);
             } else {
                 let x = b.left() - 280.0 * u;
-                words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, "Where to?", 26.0 * u, GOLD);
+                words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, if p.laying { "Lay a course" } else { "Where to?" }, 26.0 * u, GOLD);
                 for (row, (k, i)) in ISLES.iter().enumerate().skip(p.page * PAGE).take(PAGE).enumerate() {
                     let here = k == p.isle;
                     words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", row + 1, i.name, if here { "  (here)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
                 }
                 words(&g, pos2(x, r.center().y + 150.0 * u), Align2::LEFT_CENTER, "0   More isles", 18.0 * u, GOLD);
-                if ship.is_some_and(|s| s.owned && s.lies != Lies::Pier(p.isle)) {
+                if !p.laying && ship.is_some_and(|s| s.owned && s.lies != Lies::Pier(p.isle)) {
                     words(&g, pos2(x, r.center().y + 182.0 * u), Align2::LEFT_CENTER, "Q   Send for your ship", 18.0 * u, GOLD);
                 }
                 words(&g, pos2(x, r.center().y + 218.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
@@ -264,6 +279,14 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     let hull = [vec2(-9.0, -1.0), vec2(9.0, -1.0), vec2(6.0, 6.0), vec2(-6.0, 6.0)].map(|v| c + v * u).to_vec();
                     g.add(egui::Shape::convex_polygon(hull, Color32::from_rgb(92, 56, 30), Stroke::new(1.0 * u, CREAM)));
                     g.add(egui::Shape::convex_polygon(vec![c + vec2(-1.0, -14.0) * u, c + vec2(8.0, -3.0) * u, c + vec2(-1.0, -3.0) * u], CREAM, Stroke::new(1.0 * u, Color32::from_black_alpha(160))));
+                }
+            }
+            if let (Some(n), true, Some(s)) = (course, whole && reads, ship) {
+                let (a, z) = (on(s.spot(s.design.hull(), s.lies).0.truncate()), on(ISLES[n].at));
+                let steps = ((z - a).length() / (9.0 * u)).max(1.0) as i32;
+                for k in (0..steps).step_by(2) {
+                    let f = |k: i32| a + (z - a) * (k as f32 / steps as f32);
+                    g.line_segment([f(k), f(k + 1)], Stroke::new(2.0 * u, Color32::from_rgb(190, 40, 34)));
                 }
             }
             if let Some(q) = goal.filter(|q| reads && b.contains(on(q.truncate()))) {
@@ -339,8 +362,19 @@ fn sailing(g: &egui::Painter, r: Rect, u: f32, p: &Play, s: &Ship, h: &sail::Hel
     words(g, x, Align2::LEFT_CENTER, &format!("The {}", s.design.name()), 20.0 * u, GOLD);
     words(g, x + vec2(0.0, 26.0 * u), Align2::LEFT_CENTER, ["Sails furled", "Mainsail set", "Full sail"][h.set as usize], 15.0 * u, CREAM);
     words(g, x + vec2(0.0, 48.0 * u), Align2::LEFT_CENTER, &format!("{:.0} knots, heading {}", h.speed.abs() * 1.94, sail::point(h.yaw)), 15.0 * u, CREAM);
-    let (sea, c) = if still > 0.5 { ("The Calm Belt: dead water", Color32::from_rgb(170, 236, 222)) } else if p.story.class == Some(Class::Musician) { ("Your song calms the sea", GOLD) } else if rough > 0.45 { ("Rough sea", Color32::from_rgb(240, 150, 110)) } else if rough > 0.12 { ("The sea's getting up", CREAM) } else { ("Easy sea", CREAM) };
+    let (sea, c) = if still > 0.5 { ("The Calm Belt: dead water", Color32::from_rgb(170, 236, 222)) } else if crate::weather::wild(h.at) > 0.5 {
+        let k = crate::weather::turned(t).1;
+        (k.name(), if k == crate::weather::Kind::Storm { Color32::from_rgb(240, 130, 96) } else { CREAM })
+    } else if p.story.class == Some(Class::Musician) { ("Your song calms the sea", GOLD) } else if rough > 0.45 { ("Rough sea", Color32::from_rgb(240, 150, 110)) } else if rough > 0.12 { ("The sea's getting up", CREAM) } else { ("Easy sea", CREAM) };
     words(g, x + vec2(0.0, 70.0 * u), Align2::LEFT_CENTER, sea, 15.0 * u, c);
+    // how she's bearing up, once something's had a go at her
+    if s.hurt > 0.0 {
+        let b = Rect::from_min_size(x + vec2(0.0, -34.0 * u), vec2(170.0, 8.0) * u);
+        g.rect_filled(b.expand(2.0 * u), CornerRadius::same(5), Color32::from_black_alpha(150));
+        let k = (1.0 - s.hurt).clamp(0.0, 1.0);
+        g.rect_filled(Rect::from_min_size(b.min, vec2(b.width() * k, b.height())), CornerRadius::same(4), if k < 0.35 { Color32::from_rgb(224, 92, 66) } else { Color32::from_rgb(214, 170, 92) });
+        words(g, b.right_center() + vec2(8.0 * u, 0.0), Align2::LEFT_CENTER, "Hull", 12.0 * u, CREAM);
+    }
 }
 
 /// The list of quests: what's being done (pick one to follow), and what's been finished.
@@ -428,7 +462,12 @@ fn shipyard(g: &egui::Painter, r: Rect, u: f32, p: &Play, s: &Ship, row: usize) 
         (n, _) => format!("{n} coins for the {}. You have {}", ROWS[0].1[hull].to_lowercase(), p.story.coins),
     };
     words(g, low + vec2(0.0, 28.0 * u), Align2::CENTER_CENTER, &cost, 15.0 * u, if short { Color32::from_rgb(232, 120, 92) } else { CREAM });
-    words(g, low + vec2(0.0, 52.0 * u), Align2::CENTER_CENTER, "[W S] choose    [A D] change    [Mouse] look round    [E] build her    [Esc] not yet", 13.0 * u, CREAM.gamma_multiply(0.85));
+    if s.owned && !s.table {
+        let (coins, need) = crate::ship::TABLE;
+        let what = if p.slip.1 { list(need) } else { format!("{coins} coins") };
+        words(g, low - vec2(0.0, 34.0 * u), Align2::CENTER_CENTER, &format!("[T] fit a navigator's chart table: {what}"), 14.0 * u, CREAM);
+    }
+    words(g, low + vec2(0.0, 52.0 * u), Align2::CENTER_CENTER, "[W S] choose    [A D] change    [Mouse] look round    [E] build her    [T] chart table    [Esc] not yet", 13.0 * u, CREAM.gamma_multiply(0.85));
     if let Some((t, age)) = &p.story.news {
         words(g, pos2(r.center().x, r.top() + 40.0 * u), Align2::CENTER_CENTER, t, 20.0 * u, GOLD.gamma_multiply(((5.0 - age) * 1.5).clamp(0.0, 1.0)));
     }

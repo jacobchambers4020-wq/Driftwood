@@ -6,6 +6,8 @@
 mod bench;
 mod body;
 mod craft;
+mod beasts;
+mod weather;
 mod far;
 mod hud;
 mod isles;
@@ -75,6 +77,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
         g.update.add("arrive", place::arrive);
     }
     g.update.add("sights", place::sights);
+    g.update.add("weather", weather::system);
     g.update.add("sea", sea::system);
     g.world.insert_resource(Environment {
         sky: Some(Sky { physical: true, clouds: 0.42, ground: [0.40, 0.42, 0.42], ..Sky::default() }),
@@ -230,6 +233,17 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("crossing", 0, [0.0, -190.0], 0.0, 24.0, 7.0, 30.0, "H0"),
         ("rough", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
         ("calmed", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
+        ("megalodon", 0, [0.0, -190.0], 0.0, 25.0, 6.0, 40.0, "H1"),
+        ("kraken", 0, [0.0, -190.0], 0.0, 35.0, 8.0, 46.0, "H1"),
+        ("snake", 0, [0.0, -190.0], 0.0, 130.0, 5.0, 26.0, "H1"),
+        ("crab", 0, [0.0, -190.0], 0.0, 40.0, 8.0, 44.0, "H1"),
+        ("charmed", 0, [0.0, -190.0], 0.0, -50.0, 9.0, 56.0, "H1"),
+        ("charttable", 6, [0.0, -190.0], 0.0, 30.0, 24.0, 4.4, "A1"),
+        ("belt", 0, [0.0, -190.0], 0.0, 40.0, 7.0, 50.0, "H1"),
+        ("wildfair", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
+        ("squall", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
+        ("storm", 0, [0.0, -190.0], 0.0, 150.0, 7.0, 50.0, "H1"),
+        ("fogbank", 0, [0.0, -190.0], 0.0, 150.0, 7.0, 50.0, "H1"),
         ("moor", 3, [0.0, -190.0], 0.0, 12.0, 14.0, 42.0, "N1"),
         ("anchored", 0, [0.0, -190.0], 0.0, 120.0, 10.0, 6.0, "A1"),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
@@ -340,20 +354,42 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                     (h.set, h.speed) = if keys.starts_with('H') { (2, 9.0) } else { (1, 5.0) };
                     // (nearer to Port Halcyon, so that's made ready and brought up as it would be under way)
                     if name == "crossing" { (h.at, h.yaw, h.speed) = (isles::ISLES[0].at.lerp(isles::ISLES[6].at, 0.62), 0.1, 16.0) }
-                    if name == "rough" || name == "calmed" { (h.at, h.yaw, h.speed) = (glam::Vec2::new(-1150.0, -1050.0), 0.1, 14.0) }
+                    if let Some(at) = OUT.iter().find(|o| o.0 == name) { (h.at, h.yaw, h.speed) = (at.1.into(), 0.1, 14.0) }
                     if keys.starts_with('N') { h.at += (b.at.truncate() - h.at).normalize_or_zero() * 14.0 }
                 }
+                if name == "charttable" { p.story.become_a(story::Class::Navigator); if let Some(s) = g.world.resource_mut::<ship::Ship>() { s.table = true } }
                 if keys.starts_with('A') { sail::leave(&mut p, &mut g.world, None) }
             }
             if name == "calmed" { p.story.become_a(story::Class::Musician) }
             g.world.insert_resource(p);
-            for _ in 0..if name == "rough" || name == "calmed" { 1000 } else if keys.starts_with('H') { 330 } else { 30 } {
+            for _ in 0..if let Some(o) = OUT.iter().find(|o| o.0 == name) { o.2 } else if keys.starts_with('H') { 330 } else { 30 } {
                 g.tick(1.0 / 60.0);
                 if name == "crossing" {
                     std::thread::sleep(std::time::Duration::from_millis(12));
                     let t = std::time::Instant::now();
                     if let Some(mut jobs) = g.world.remove_resource::<hearth_game::RendererJobs>() { jobs.0.drain(..).for_each(|j| j(&mut g.world, &mut r)); }
                     if t.elapsed().as_millis() > 8 { println!("  a job of {} ms", t.elapsed().as_millis()) }
+                }
+            }
+            if let Some(&(_, kind, mood, off, up, since, on)) = BEASTS.iter().find(|b| b.0 == name) {
+                if name == "charmed" { if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.class = Some(story::Class::Musician) } }
+                beasts::stage(&mut g.world, kind, mood, off.into(), up, since);
+                // (the camera's on the beast, not the ship)
+                if let Some(o) = g.world.get_mut::<Orbit>(camera) { (o.target, o.look_at, o.min_distance, o.max_distance) = ("Beast".into(), Vec3::ZERO, 5.0, 90.0) }
+                for n in 0..4000 {
+                    if n >= on && beasts::drawn(&g.world) { break }
+                    g.tick(if n < on { 1.0 / 60.0 } else { 0.0 });
+                    if let Some(mut jobs) = g.world.remove_resource::<hearth_game::RendererJobs>() { jobs.0.drain(..).for_each(|j| j(&mut g.world, &mut r)); }
+                    if n >= on { std::thread::sleep(std::time::Duration::from_millis(4)) }
+                }
+            }
+            // (till it's that kind of weather, well settled)
+            if let Some(k) = [("wildfair", weather::Kind::Fair), ("squall", weather::Kind::Squall), ("storm", weather::Kind::Storm), ("fogbank", weather::Kind::Fog)].iter().find(|k| k.0 == name).map(|k| k.1) {
+                for _ in 0..30_000 {
+                    g.tick(1.0 / 60.0);
+                    let t = g.world.resource::<hearth_world::Time>().map_or(0.0, |t| t.elapsed as f32);
+                    let there = glam::Vec2::new(300.0, -3900.0);
+                    if weather::turned(t).1 == k && t % 24.0 > 9.0 && (name != "storm" || weather::flash(there, t + 0.7).0 > 0.6) { break }
                 }
             }
             if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.news = None }
@@ -560,6 +596,19 @@ fn bench(size: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// Pictures out at sea: where, and how many frames after setting off.
+const OUT: [(&str, [f32; 2], usize); 12] = [("megalodon", [300.0, -2850.0], 260), ("kraken", [300.0, -2850.0], 260), ("snake", [300.0, -2850.0], 260), ("crab", [300.0, -2850.0], 260), ("charmed", [300.0, -2850.0], 260), ("rough", [-1150.0, -1050.0], 1000), ("calmed", [-1150.0, -1050.0], 1000), ("belt", [300.0, -2850.0], 700), ("wildfair", [300.0, -3900.0], 1), ("squall", [300.0, -3900.0], 1), ("storm", [300.0, -3900.0], 1), ("fogbank", [300.0, -3900.0], 1)];
+
+/// And with the beasts: which, doing what, how far off her beam and ahead, how far up, how long at it, and how many frames more.
+type Staged = (&'static str, beasts::Kind, beasts::Mood, [f32; 2], f32, f32, usize);
+const BEASTS: [Staged; 5] = [
+    ("megalodon", beasts::Kind::Megalodon, beasts::Mood::Strikes, [-44.0, 16.0], 0.7, 0.0, 48),
+    ("kraken", beasts::Kind::Kraken, beasts::Mood::Holds, [-18.0, 2.0], 0.92, 0.4, 150),
+    ("snake", beasts::Kind::Serpent, beasts::Mood::Stalks, [-30.0, 6.0], 0.6, 0.0, 330),
+    ("crab", beasts::Kind::Crab, beasts::Mood::Strikes, [-25.0, 5.0], 1.0, 0.0, 26),
+    ("charmed", beasts::Kind::Megalodon, beasts::Mood::Charmed, [-22.0, 2.0], 0.85, 0.0, 300),
+];
+
 fn main() -> Result<(), String> {
     if let Some(file) = std::env::var_os("DRIFTWOOD_BAKE") {
         // paints the small laptops' ground, one isle (`BAKE_ISLE`): a PNG, to be made data/ground_low_<isle>.jpg
@@ -581,6 +630,7 @@ fn main() -> Result<(), String> {
         return shots(std::path::Path::new(&folder));
     }
     let (mut g, lands, places) = game();
+    let _ = weather::SEED.set(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| (t.as_secs() % 90_000) as i32));
     save::begin(&mut g.world);
     g.update.add("save", save::system);
     let settings = Settings { capture_mouse: true, fullscreen: true, render_scale: laptop::start_scale(), upscale: Upscale::Off, ..Settings::default() };

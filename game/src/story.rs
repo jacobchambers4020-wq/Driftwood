@@ -24,6 +24,8 @@ pub enum Who {
     Pile(u8),
     /// The wheel of the captain's own ship.
     Wheel,
+    /// The navigator's table, aboard.
+    Charts,
     /// The bell for the ferry, at every pier.
     Ferry,
     /// The railway up the Great Wall: its foot, and its top.
@@ -224,6 +226,7 @@ impl Who {
             Who::Pile(n) => return format!("Gather the {}", crate::bench::STUFF[crate::bench::PILES[n as usize].0]),
             Who::Bench => "Work at the shipwright's bench",
             Who::Wheel => "Take the wheel",
+            Who::Charts => "Set a course at the chart table",
             Who::Ferry => "Ring for the ferry",
             Who::ClimbUp => "Ride the Climb to the top",
             Who::ClimbDown => "Ride the Climb down to the quay",
@@ -323,7 +326,7 @@ impl Story {
             Who::Local(n) => self.local(LOCALS[n as usize].part),
             Who::Thing(n) => if THINGS[n as usize].wanted(self) { THINGS[n as usize].part } else { THINGS[n as usize].model },
             Who::Bench => "bench_no",
-            Who::Ferry | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel => "end",
+            Who::Ferry | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel | Who::Charts => "end",
         }
     }
 

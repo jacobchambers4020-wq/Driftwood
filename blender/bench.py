@@ -70,12 +70,53 @@ def iron():
     hoop = [tube([(0.42 + 0.17 * math.cos(k), 0.05 + 0.17 * math.sin(k), 0.03 + i * 0.035) for k in np.linspace(0, 2 * math.pi, 21)], [0.016] * 21, 6, ends=False) for i in range(3)]
     return merge("iron", [S("a", b, "black"), S("b", hoop, "steel")])
 
+def charts():
+    """The navigator's table, for a ship's deck: a slanted chest of charts, the sea drawn out on it, and what's needed to find a way."""
+    top = 0.88
+    A2 = lambda x, y, z=0.0: A((x, y, top + z))
+    dark = [box((x, y, 0.42), (0.075, 0.075, 0.84)) for x in (-0.60, 0.60) for y in (-0.32, 0.32)] + [box((0, 0, 0.12), (1.16, 0.56, 0.05))]
+    wood = [box((0, 0, 0.66), (1.24, 0.70, 0.28)), box((0, 0, top - 0.02), (1.40, 0.86, 0.05))]
+    dark += [box((0, s * 0.43, top + 0.015), (1.44, 0.035, 0.07)) for s in (-1, 1)] + [box((s * 0.70, 0, top + 0.015), (0.035, 0.86, 0.07)) for s in (-1, 1)]
+    dark += [box((x, -0.362, z), (0.36, 0.02, 0.095)) for x in (-0.40, 0.0, 0.40) for z in (0.60, 0.72)]
+    gold = [ball_((x, -0.385, z), 0.014) for x in (-0.40, 0.0, 0.40) for z in (0.60, 0.72)]
+    # the chart: its edges curling, coasts and a course inked on
+    n = 14
+    v = A([(-0.50 + 0.98 * i / n, -0.33 + 0.64 * j / n, top + 0.008 + 0.05 * max(0, abs(i / n - 0.5) * 2 - 0.86) * 6 + 0.004 * math.sin(i * 1.3 + j)) for j in range(n + 1) for i in range(n + 1)])
+    t = [q for j in range(n) for i in range(n) for q in ((j * (n + 1) + i, j * (n + 1) + i + 1, (j + 1) * (n + 1) + i + 1), (j * (n + 1) + i, (j + 1) * (n + 1) + i + 1, (j + 1) * (n + 1) + i))]
+    sheet = [(v, A(t))]
+    ink = []
+    for x, y, r, k in ((-0.26, 0.10, 0.075, 1), (0.02, -0.08, 0.055, 2), (0.20, 0.14, 0.085, 3), (0.28, -0.14, 0.05, 4), (-0.18, -0.18, 0.045, 5)):
+        ink.append(tube([A2(x + r * (1 + 0.25 * math.sin(a * 3 + k)) * math.cos(a), y + r * (0.8 + 0.2 * math.cos(a * 2 + k)) * math.sin(a), 0.016) for a in np.linspace(0, math.tau, 26)], [0.0028] * 26, 4, ends=False))
+    ink += [tube([A2(-0.26 + 0.09 * i, 0.02 - 0.05 * math.sin(i * 1.1), 0.016), A2(-0.215 + 0.09 * i, 0.02 - 0.05 * math.sin(i * 1.1 + 0.5), 0.016)], [0.003] * 2, 4) for i in range(5)]
+    ink += [tube([A2(x, -0.31, 0.0135), A2(x, 0.29, 0.0135)], [0.0011] * 2, 3) for x in np.linspace(-0.36, 0.36, 7)]
+    # a compass in its box, dividers, a rule, a spyglass, a sextant, rolled charts, a lamp
+    c = A2(0.52, 0.24)
+    dark += [box(c + (0, 0, 0.035), (0.20, 0.20, 0.07))]
+    gold += [tube([c + (0, 0, 0.05), c + (0, 0, 0.085), c + (0, 0, 0.09)], [0.078, 0.078, 0.066], 20)]
+    white = [tube([c + (0, 0, 0.088), c + (0, 0, 0.092)], [0.066, 0.066], 20)]
+    black = [box(c + (0, 0, 0.097), (0.012, 0.11, 0.004), about("z", 0.5))]
+    gold += [tube([A2(-0.02, 0.05, 0.19), A2(-0.075, -0.05, 0.018)], [0.008, 0.002], 6), tube([A2(-0.02, 0.05, 0.19), A2(0.055, -0.03, 0.018)], [0.008, 0.002], 6), ball_(A2(-0.02, 0.05, 0.195), 0.014)]
+    wood += [box(A2(-0.05, -0.24, 0.02), (0.42, 0.035, 0.012), about("z", 0.18))]
+    gold += [tube([A2(-0.60, -0.28, 0.04), A2(-0.47, -0.31, 0.04)], [0.030, 0.030], 14), tube([A2(-0.47, -0.31, 0.04), A2(-0.34, -0.34, 0.04)], [0.025, 0.025], 14), tube([A2(-0.34, -0.34, 0.04), A2(-0.24, -0.363, 0.04)], [0.020, 0.022], 14)]
+    q = A2(0.46, -0.20, 0.02)
+    gold += [tube([q + (0.13 * math.cos(a), 0.13 * math.sin(a), 0) for a in np.linspace(-2.7, -0.5, 13)], [0.009] * 13, 6), tube([q, q + (0.13 * math.cos(-2.7), 0.13 * math.sin(-2.7), 0)], [0.007] * 2, 6), tube([q, q + (0.13 * math.cos(-0.5), 0.13 * math.sin(-0.5), 0)], [0.007] * 2, 6), tube([q, q + (0.12 * math.cos(-1.4), 0.12 * math.sin(-1.4), 0.012)], [0.006] * 2, 6)]
+    sheet += [tube([A((-0.45 + 0.05 * i, -0.18 + 0.12 * (i % 3), 0.18)), A((0.42 + 0.03 * i, -0.18 + 0.12 * (i % 3), 0.18 + 0.01 * i))], [0.036, 0.036], 12) for i in range(5)]
+    l = A2(-0.57, 0.27)
+    black += [box(l + (0, 0, 0.012), (0.13, 0.13, 0.022)), box(l + (0, 0, 0.205), (0.13, 0.13, 0.018)), tube([l + (0.05 * math.cos(a), 0, 0.225 + 0.05 * math.sin(a)) for a in np.linspace(0, math.pi, 9)], [0.005] * 9, 5)] + [box(l + (x, y, 0.11), (0.012, 0.012, 0.19)) for x in (-0.055, 0.055) for y in (-0.055, 0.055)]
+    lamp = [tube([l + (0, 0, 0.025), l + (0, 0, 0.12)], [0.030, 0.026], 10), tube([l + (0, 0, 0.12), l + (0, 0, 0.16)], [0.014, 0.001], 8)]
+    return merge("charts", [S("a", wood, "wood"), S("b", dark, "dark"), S("c", gold, "brass", True), S("d", sheet, "paper"), S("e", ink, "ink"), S("f", white, "sheet"), S("g", black, "black"), S("h", lamp, "sheet")])
+
+def ball_(c, r):
+    c = A(c, float)
+    return tube([c + (0, 0, r * math.cos(a)) for a in np.linspace(math.pi, 0, 7)], [max(r * math.sin(a), 1e-4) for a in np.linspace(math.pi, 0, 7)], 9)
+
+LOOKS["brass"] = ((0.72, 0.48, 0.16), 0.3, 1.0, None)
 ship.start()
-obs = [bench(), timber(), canvas(), iron()]
+obs = [bench(), timber(), canvas(), iron(), charts()]
 for o in obs:
     for k in obs:
         k.hide_render = k is not o
-    bake(o, 1024 if o.name == "bench" else 256)
+    bake(o, 1024 if o.name in ("bench", "charts") else 256)
 for o in obs:
     o.hide_render = False
 print({o.name: len(o.data.polygons) for o in obs})

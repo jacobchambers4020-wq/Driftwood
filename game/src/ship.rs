@@ -178,6 +178,17 @@ pub struct Ship {
     pub captain: Option<Entity>,
     /// Whether whoever has the wheel's a navigator.
     pub navigated: bool,
+    /// Whether the navigator's table is fitted (Jacob, Dec 29, 2026: "a navigation workbench where you can put on your ship"), and what's
+    /// drawn of it; and the isle a course is laid for.
+    pub table: bool,
+    pub table_parts: Vec<Entity>,
+    pub course: Option<usize>,
+    /// Whether what's solid of her has the table in it.
+    tabled: bool,
+    /// How battered she is (0 sound, 1 a wreck), how hard she's shaking from a blow, and whether something's got hold of her.
+    pub hurt: f32,
+    pub shake: f32,
+    pub held: f32,
     /// What's solid of her, and which hull, lying where, it was made for.
     solid: Option<(Entity, usize, Lies)>,
     /// What's to be drawn, and what is: her looks, and the pier her plank runs to.
@@ -195,13 +206,27 @@ pub struct Ship {
     ride: f32,
 }
 
+/// Where on each hull the navigator's table stands: aft of the wheel, before the stern lanterns, clear of the stairs. (It's a smaller one
+/// on a sloop.)
+pub fn table_at(hull: usize) -> Vec3 {
+    let p = plan(hull);
+    Vec3::new(0.0, p.helm.x - [1.32, 2.0, 2.4][hull], p.helm.y)
+}
+
+fn table_size(hull: usize) -> f32 {
+    if hull == 0 { 0.74 } else { 1.0 }
+}
+
+/// What it costs: coins at Bess Oakum's, or timber, canvas and iron at a shipwright's bench.
+pub const TABLE: (u32, [u32; 3]) = (40, [2, 1, 1]);
+
 /// The isle with the shipyard.
 pub const YARD: usize = 6;
 
 impl Ship {
     pub fn begin(w: &mut World, piers: Vec<(f32, f32)>) {
         let root = w.spawn_named("My ship", Transform::default());
-        w.insert_resource(Ship { design: Design::FIRST, trial: Design::FIRST, owned: false, hulls: [true, false, false], piers, root, lies: Lies::Pier(YARD), helm: None, captain: None, navigated: false, solid: None, shown: None, drawn: None, plank: None, parts: Vec::new(), sails: Vec::new(), planks: Vec::new(), model: None, figures: None, pictures: Vec::new(), ride: 0.0 });
+        w.insert_resource(Ship { design: Design::FIRST, trial: Design::FIRST, owned: false, hulls: [true, false, false], piers, root, lies: Lies::Pier(YARD), helm: None, captain: None, navigated: false, table: false, table_parts: Vec::new(), course: None, tabled: false, hurt: 0.0, shake: 0.0, held: 0.0, solid: None, shown: None, drawn: None, plank: None, parts: Vec::new(), sails: Vec::new(), planks: Vec::new(), model: None, figures: None, pictures: Vec::new(), ride: 0.0 });
     }
 
     pub fn berth(&self, isle: usize, hull: usize) -> Berth {
@@ -234,6 +259,12 @@ impl Ship {
         }
     }
 
+    /// Where the chart table is, if she's got one.
+    pub fn charts(&self) -> Option<Vec3> {
+        let (at, yaw) = (self.owned && self.table).then(|| self.spot(self.design.hull(), self.lies))?;
+        Some(at + Quat::from_rotation_z(yaw) * table_at(self.design.hull()))
+    }
+
     /// Where the captain stands to take the wheel.
     pub fn wheel(&self) -> Option<Vec3> {
         let (at, yaw) = self.owned.then(|| self.spot(self.design.hull(), self.lies))?;
@@ -250,7 +281,8 @@ pub fn system(w: &mut World) {
     let want = match yard { Some(n) => Some((s.trial, Lies::Pier(n))), None => s.owned.then_some((s.design, s.lies)) };
     // solid, but not while she's under way
     let solid = want.filter(|_| s.helm.is_none() || yard.is_some()).map(|(d, l)| (d.hull(), l));
-    if solid != s.solid.map(|x| (x.1, x.2)) {
+    if solid != s.solid.map(|x| (x.1, x.2)) || solid.is_some() && s.tabled != s.table {
+        s.tabled = s.table;
         if let Some((e, ..)) = s.solid.take() {
             w.despawn(e);
         }
@@ -268,6 +300,12 @@ pub fn system(w: &mut World) {
                 let (across, n) = ((to - from).cross(Vec3::Z).normalize_or(Vec3::Y) * 0.55, points.len() as u32);
                 points.extend([from - across - Vec3::Z * 0.06, from + across - Vec3::Z * 0.06, to + across, to - across]);
                 faces.extend([[n, n + 1, n + 2], [n, n + 2, n + 3]]);
+            }
+            if s.table {
+                // (a box round the table)
+                let (c, n) = (table_at(hull), points.len() as u32);
+                points.extend((0..8).map(|k| c + table_size(hull) * Vec3::new(if k & 1 == 0 { -0.70 } else { 0.70 }, if k & 2 == 0 { -0.43 } else { 0.43 }, if k & 4 == 0 { 0.0 } else { 0.92 })));
+                faces.extend([[4, 5, 7], [4, 7, 6], [0, 1, 5], [0, 5, 4], [2, 6, 7], [2, 7, 3], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5]].map(|f| f.map(|i| i + n)));
             }
             w.insert(e, Shape::new(ShapeKind::Mesh { vertices: points, triangles: faces }));
             s.solid = Some((e, hull, lies));
@@ -294,6 +332,17 @@ pub fn system(w: &mut World) {
         if let (Some(q), true) = (w.get_mut::<Transform>(s.root), s.helm.is_none() || yard.is_some()) {
             q.translation = at + Vec3::Z * (t * 0.8).sin() * 0.13 * k;
             q.rotation = Quat::from_rotation_z(yaw) * Quat::from_rotation_y((t * 0.62).sin() * 0.026 * k) * Quat::from_rotation_x((t * 0.8 + 1.0).sin() * 0.012 * k);
+        }
+        let hull = d.hull();
+        for &e in &s.table_parts {
+            if s.table == w.has::<hearth_game::Hidden>(e) {
+                if s.table { w.remove::<hearth_game::Hidden>(e); } else { w.insert(e, hearth_game::Hidden) }
+            }
+            if let Some(t) = w.get_mut::<Transform>(e) {
+                (t.translation, t.scale) = (table_at(hull), Vec3::splat(table_size(hull)));
+                // (worked at from the wheel's side)
+                t.rotation = Quat::from_rotation_z(PI);
+            }
         }
         // as many of her sails as are set (all of them at a pier, to be looked at; none at anchor)
         let set = match (&s.helm, lies) { _ if yard.is_some() => 2, (Some(h), _) => h.set, (_, Lies::Pier(_)) => 2, _ => 0 };

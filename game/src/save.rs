@@ -27,6 +27,12 @@ pub fn write(w: &World) -> String {
         out += &format!("class {}\n", c.name());
     }
     out += &format!("stock {}\n", p.story.stock.map(|n| n.to_string()).join(" "));
+    if s.table {
+        out += &format!("table {}\n", s.course.map_or(-1, |n| n as i32));
+    }
+    if s.hurt > 0.0 {
+        out += &format!("hurt {:.2}\n", s.hurt);
+    }
     // where she's been left, and whether the captain's aboard out there
     let aboard = s.helm.is_some() || matches!(s.lies, Lies::Sea { .. }) && w.get::<hearth_world::Transform>(p.captain).is_some_and(|t| s.aboard(t.translation));
     out += &match s.lies {
@@ -66,6 +72,8 @@ pub fn read(w: &mut World, text: &str) -> bool {
                 s.trial = s.design;
             }
             "class" => p.story.class = Class::read(rest),
+            "table" => (s.table, s.course) = (true, rest.parse().ok().filter(|n| *n < p.docks.len())),
+            "hurt" => s.hurt = rest.parse::<f32>().unwrap_or(0.0).clamp(0.0, 0.95),
             "stock" => rest.split_whitespace().zip(&mut p.story.stock).for_each(|(v, n)| *n = v.parse().unwrap_or(0)),
             "lies" => {
                 let words: Vec<&str> = rest.split_whitespace().collect();
