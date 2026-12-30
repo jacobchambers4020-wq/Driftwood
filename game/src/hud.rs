@@ -43,8 +43,8 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
 }
 
 /// How far across the chart of the whole sea is, and its middle.
-const CHART: f32 = 6300.0;
-const CHART_MID: glam::Vec2 = glam::Vec2::new(1060.0, 60.0);
+const CHART: f32 = 7400.0;
+const CHART_MID: glam::Vec2 = glam::Vec2::new(1060.0, -500.0);
 
 /// The chart of this part of the sea: every isle where it lies, and the Great Wall.
 fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
@@ -81,7 +81,10 @@ fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
             } else {
                 // pale shallows round every shore, fading into open water
                 let near = if within { (1.0 + h / 22.0).clamp(0.0, 1.0) } else { 0.0 };
-                ink([58.0 + 74.0 * near, 118.0 + 62.0 * near, 138.0 + 38.0 * near], paper)
+                // the Calm Belt: pale, in long still bands
+                let k = crate::sea::belt(q) * (0.62 + 0.13 * (q.y / 46.0 + 3.0 * crate::land::fbm(q / 400.0, 901)).sin());
+                let mix = |a: f32, b: f32| a + (b - a) * k;
+                ink([mix(58.0 + 74.0 * near, 124.0), mix(118.0 + 62.0 * near, 196.0), mix(138.0 + 38.0 * near, 184.0)], paper)
             });
         }
     }
@@ -172,7 +175,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         }
         if let (Some(s), Some(h), true) = (ship, helm, p.map == 0 && !p.paused && !p.journal) {
             let t = w.resource::<hearth_world::Time>().map_or(0.0, |t| t.elapsed as f32);
-            sailing(&g, r, u, s, h, t);
+            sailing(&g, r, u, p, s, h, t, crate::sea::rough(w));
         }
 
         // stamina, when it isn't full
@@ -216,19 +219,23 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             let (mid, across) = if whole { (CHART_MID, CHART) } else { (isle.at, isle.size) };
             let s = r.height() * 0.80;
             let b = Rect::from_center_size(r.center() + vec2(if p.ferry { 120.0 * u } else { 0.0 }, 8.0 * u), vec2(s, s));
-            if let Some(picture) = pictures.get(n) {
+            // (the ferryman's list is everybody's, his chart isn't)
+            let reads = p.story.class == Some(Class::Navigator);
+            if let Some(picture) = pictures.get(n).filter(|_| reads) {
                 let t = maps[n].get_or_insert_with(|| ui.ctx().load_texture("map", picture.clone(), egui::TextureOptions::LINEAR));
                 g.rect_filled(b.expand(8.0 * u), CornerRadius::same(4), Color32::from_rgb(84, 58, 36));
                 g.image(t.id(), b, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
             }
             let on = |q: glam::Vec2| b.center() + vec2(q.x - mid.x, mid.y - q.y) / across * s;
-            if whole {
+            if !reads {
+            } else if whole {
                 for i in &ISLES {
                     let down = if i.kind == Kind::Concord { 0.0 } else { i.size * 0.5 / across * s + 9.0 * u };
                     words(&g, on(i.at) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
                 words(&g, on(glam::Vec2::new(3330.0, 1900.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
                 words(&g, on(glam::Vec2::new(2050.0, -2250.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                words(&g, on(glam::Vec2::new(500.0, -3350.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 20.0 * u, Color32::from_rgb(20, 66, 70));
             } else {
                 for (n, q) in isle.places {
                     words(&g, on(isle.at + *q), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
@@ -251,7 +258,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                 words(&g, pos2(x, r.center().y + 218.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
             }
             // her own ship, where she lies
-            if let Some(s) = ship.filter(|s| s.owned && s.helm.is_none()) {
+            if let Some(s) = ship.filter(|s| reads && s.owned && s.helm.is_none()) {
                 let c = on(s.spot(s.design.hull(), s.lies).0.truncate());
                 if b.contains(c) {
                     let hull = [vec2(-9.0, -1.0), vec2(9.0, -1.0), vec2(6.0, 6.0), vec2(-6.0, 6.0)].map(|v| c + v * u).to_vec();
@@ -259,12 +266,12 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     g.add(egui::Shape::convex_polygon(vec![c + vec2(-1.0, -14.0) * u, c + vec2(8.0, -3.0) * u, c + vec2(-1.0, -3.0) * u], CREAM, Stroke::new(1.0 * u, Color32::from_black_alpha(160))));
                 }
             }
-            if let Some(q) = goal.filter(|q| b.contains(on(q.truncate()))) {
+            if let Some(q) = goal.filter(|q| reads && b.contains(on(q.truncate()))) {
                 diamond(&g, on(q.truncate()) - vec2(0.0, 14.0 * u), 10.0 * u);
             }
             let (c, d) = (on(at.truncate()), vec2(-p.yaw.sin(), -p.yaw.cos()));
             let side = vec2(-d.y, d.x);
-            g.add(egui::Shape::convex_polygon(vec![c + d * 13.0 * u, c - d * 8.0 * u + side * 8.0 * u, c - d * 8.0 * u - side * 8.0 * u], Color32::from_rgb(214, 52, 44), Stroke::new(1.5 * u, Color32::WHITE)));
+            if reads { g.add(egui::Shape::convex_polygon(vec![c + d * 13.0 * u, c - d * 8.0 * u + side * 8.0 * u, c - d * 8.0 * u - side * 8.0 * u], Color32::from_rgb(214, 52, 44), Stroke::new(1.5 * u, Color32::WHITE))); }
         }
         if p.journal {
             journal(&g, r, u, p);
@@ -276,7 +283,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(165));
             let c = r.center() - vec2(0.0, 130.0 * u);
             words(&g, c, Align2::CENTER_CENTER, "Driftwood Isle", 44.0 * u, GOLD);
-            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search, take the wheel"), ("Tab", "Map (again: the whole sea)"), ("J", "Quests"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Save and quit"), ("Backspace", if p.sure { "Again to lose everything and start over" } else { "Start a new game" })].into_iter().enumerate() {
+            for (k, (key, what)) in [("W A S D", "Move"), ("Mouse", "Look (wheel: closer, further)"), ("Shift", "Sprint"), ("Alt", "Stroll"), ("Space", "Jump"), ("E", "Talk, search, take the wheel"), ("Tab", "Map (a navigator's; again: the whole sea)"), ("J", "Quests"), ("R", "Back to the pier"), ("Esc", "Carry on"), ("F10", "Save and quit"), ("Backspace", if p.sure { "Again to lose everything and start over" } else { "Start a new game" })].into_iter().enumerate() {
                 let y = c.y + (52.0 + k as f32 * 26.0) * u;
                 words(&g, pos2(c.x - 18.0 * u, y), Align2::RIGHT_CENTER, key, 16.0 * u, GOLD);
                 words(&g, pos2(c.x + 18.0 * u, y), Align2::LEFT_CENTER, what, 16.0 * u, CREAM);
@@ -288,7 +295,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
 /// What were you, before you were a captain?
 fn classes(g: &egui::Painter, r: Rect, u: f32, row: usize) {
     g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(150));
-    let size = vec2(640.0, 396.0) * u;
+    let size = vec2(640.0, 462.0) * u;
     let b = Rect::from_center_size(r.center(), size);
     g.rect_filled(b, CornerRadius::same(10), INK);
     g.rect_stroke(b, CornerRadius::same(10), Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)), egui::StrokeKind::Inside);
@@ -306,7 +313,8 @@ fn classes(g: &egui::Painter, r: Rect, u: f32, row: usize) {
 }
 
 /// At the wheel: how much sail, how fast, where the wind is, and what the keys do.
-fn sailing(g: &egui::Painter, r: Rect, u: f32, s: &Ship, h: &sail::Helm, t: f32) {
+#[allow(clippy::too_many_arguments)]
+fn sailing(g: &egui::Painter, r: Rect, u: f32, p: &Play, s: &Ship, h: &sail::Helm, t: f32, rough: f32) {
     let low = r.center_bottom() - vec2(0.0, 26.0 * u);
     words(g, low, Align2::CENTER_CENTER, "[W S] more sail, less    [A D] steer    [R] back to the pier", 13.0 * u, CREAM.gamma_multiply(0.85));
     let e = h.offer.map_or("[E]  Drop anchor".to_string(), |n| format!("[E]  Moor at {}", ISLES[n].name));
@@ -317,19 +325,22 @@ fn sailing(g: &egui::Painter, r: Rect, u: f32, s: &Ship, h: &sail::Helm, t: f32)
     g.circle_filled(c, big + 6.0 * u, Color32::from_black_alpha(120));
     g.circle_stroke(c, big + 6.0 * u, Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)));
     g.add(egui::Shape::convex_polygon(vec![c + vec2(0.0, -20.0) * u, c + vec2(7.0, -4.0) * u, c + vec2(5.0, 18.0) * u, c + vec2(-5.0, 18.0) * u, c + vec2(-7.0, -4.0) * u], Color32::from_rgb(120, 78, 44), Stroke::new(1.0 * u, CREAM.gamma_multiply(0.7))));
-    let (blows, hard) = sail::wind(t);
+    let (blows, hard) = sail::wind_at(h.at, t);
+    let still = crate::sea::belt(h.at);
     let a = blows - h.yaw;
     let (d, side) = (vec2(-a.sin(), -a.cos()), vec2(a.cos(), -a.sin()));
     let tip = c - d * (big - 20.0 * u);
     g.line_segment([c - d * (big + 2.0 * u), tip], Stroke::new((2.0 + 2.5 * hard) * u, Color32::from_rgb(150, 214, 232)));
     g.add(egui::Shape::convex_polygon(vec![tip + d * 9.0 * u, tip + side * 7.0 * u, tip - side * 7.0 * u], Color32::from_rgb(150, 214, 232), Stroke::NONE));
-    let how = match (h.yaw - blows).cos() { x if x > 0.45 => "Fair wind", x if x < -0.45 => "Wind ahead", _ => "Wind abeam" };
+    let how = if still > 0.7 { "No wind" } else { match (h.yaw - blows).cos() { x if x > 0.45 => "Fair wind", x if x < -0.45 => "Wind ahead", _ => "Wind abeam" } };
     words(g, c + vec2(0.0, 66.0 * u), Align2::CENTER_CENTER, how, 13.0 * u, CREAM);
     // her name, sail and speed
     let x = r.left_bottom() + vec2(26.0, -104.0) * u;
     words(g, x, Align2::LEFT_CENTER, &format!("The {}", s.design.name()), 20.0 * u, GOLD);
     words(g, x + vec2(0.0, 26.0 * u), Align2::LEFT_CENTER, ["Sails furled", "Mainsail set", "Full sail"][h.set as usize], 15.0 * u, CREAM);
     words(g, x + vec2(0.0, 48.0 * u), Align2::LEFT_CENTER, &format!("{:.0} knots, heading {}", h.speed.abs() * 1.94, sail::point(h.yaw)), 15.0 * u, CREAM);
+    let (sea, c) = if still > 0.5 { ("The Calm Belt: dead water", Color32::from_rgb(170, 236, 222)) } else if p.story.class == Some(Class::Musician) { ("Your song calms the sea", GOLD) } else if rough > 0.45 { ("Rough sea", Color32::from_rgb(240, 150, 110)) } else if rough > 0.12 { ("The sea's getting up", CREAM) } else { ("Easy sea", CREAM) };
+    words(g, x + vec2(0.0, 70.0 * u), Align2::LEFT_CENTER, sea, 15.0 * u, c);
 }
 
 /// The list of quests: what's being done (pick one to follow), and what's been finished.

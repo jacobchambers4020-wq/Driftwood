@@ -176,6 +176,8 @@ pub struct Ship {
     /// The wheel, while the captain has it.
     pub helm: Option<crate::sail::Helm>,
     pub captain: Option<Entity>,
+    /// Whether whoever has the wheel's a navigator.
+    pub navigated: bool,
     /// What's solid of her, and which hull, lying where, it was made for.
     solid: Option<(Entity, usize, Lies)>,
     /// What's to be drawn, and what is: her looks, and the pier her plank runs to.
@@ -199,7 +201,7 @@ pub const YARD: usize = 6;
 impl Ship {
     pub fn begin(w: &mut World, piers: Vec<(f32, f32)>) {
         let root = w.spawn_named("My ship", Transform::default());
-        w.insert_resource(Ship { design: Design::FIRST, trial: Design::FIRST, owned: false, hulls: [true, false, false], piers, root, lies: Lies::Pier(YARD), helm: None, captain: None, solid: None, shown: None, drawn: None, plank: None, parts: Vec::new(), sails: Vec::new(), planks: Vec::new(), model: None, figures: None, pictures: Vec::new(), ride: 0.0 });
+        w.insert_resource(Ship { design: Design::FIRST, trial: Design::FIRST, owned: false, hulls: [true, false, false], piers, root, lies: Lies::Pier(YARD), helm: None, captain: None, navigated: false, solid: None, shown: None, drawn: None, plank: None, parts: Vec::new(), sails: Vec::new(), planks: Vec::new(), model: None, figures: None, pictures: Vec::new(), ride: 0.0 });
     }
 
     pub fn berth(&self, isle: usize, hull: usize) -> Berth {

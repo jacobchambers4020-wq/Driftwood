@@ -93,7 +93,9 @@ The archived source packages and art (some still pending GitHub upload) are prio
   herself and is eased off if she touches. The sails that are lowered are the model's parts called `sail` and `sail_main`: keep those names.
   Under sail the next isle is made on another thread and put on the card a few milliseconds at a time (`place.rs`: `arrive`, `more`).
 - **Trades** (`Class` in `story.rs`; the shipwright is the craftsman of the role list): picked once, when a game begins. Shipwright: the
-  workbenches. Musician: the ship sails 15% faster. Fighter: twice the sprinting and swimming. Marksman: glints on things to find from 60 m,
+  workbenches. Musician (Jacob, Dec 29, 2026: "doesn't make the ship go fast", "calms the sea ... or calms the creatures that try to attack
+  you"): at sea on their own ship the waves lie down (`sea.rs`: `settle`). For everybody else it's rough out between the isles and shoves
+  her off her heading. There are no sea creatures yet; when there are, a musician's song calms them too. Fighter: twice the sprinting and swimming. Marksman: glints on things to find from 60 m,
   not 26. There's no fighting yet, so nothing says there is.
 - **The workbench** (the owner, Dec 28, 2026: only the shipwright can work on them): `bench.rs` has where each isle's stands, what lies about
   to be gathered and what each hull takes; models from `blender/bench.py`. Bess Oakum's yard is still every trade's way to a ship. A new isle

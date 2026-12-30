@@ -38,18 +38,19 @@ pub enum Class {
     Musician,
     Fighter,
     Marksman,
+    Navigator,
 }
 
 impl Class {
-    pub const ALL: [Class; 4] = [Class::Shipwright, Class::Musician, Class::Fighter, Class::Marksman];
+    pub const ALL: [Class; 5] = [Class::Shipwright, Class::Musician, Class::Fighter, Class::Marksman, Class::Navigator];
 
     pub fn name(self) -> &'static str {
-        ["Shipwright", "Musician", "Fighter", "Marksman"][self as usize]
+        ["Shipwright", "Musician", "Fighter", "Marksman", "Navigator"][self as usize]
     }
 
     /// What it does for them.
     pub fn about(self) -> &'static str {
-        ["Builds ships at the workbench by any pier, from what's gathered", "Sets the pace with a song: your ship sails faster", "Strong as an ox: sprints and swims twice as long", "Sharp eyes: spots things to find from much further off"][self as usize]
+        ["Builds ships at the workbench by any pier, from what's gathered", "Calms the sea with a song, and the beasts in it", "Strong as an ox: sprints and swims twice as long", "Sharp eyes: spots things to find from much further off", "The only one who can read the map: your ship sails fastest and smoothest"][self as usize]
     }
 
     pub fn read(s: &str) -> Option<Class> {

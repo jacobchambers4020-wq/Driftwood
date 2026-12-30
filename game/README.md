@@ -41,7 +41,7 @@ Fourteen isles of the East Sea, a ferry between them, people and six kinds of fi
 musician, a fighter or a marksman. A ship of your own:
 Bess Oakum at Port Halcyon builds a sloop, a brig or a galleon, and you choose her paint, sails, emblem, flag, figurehead and name. A
 shipwright can build her instead at the workbench by any pier, from timber, canvas and iron found about the isles. Then sail her
-between the isles: there's wind, shallows that turn her aside, and a mooring at every pier. The game is saved by itself (`~/.local/share/driftwood/save.txt`).
+between the isles: there's wind, rough water far out (a musician's song calms it), shallows that turn her aside, and a mooring at every pier. The game is saved by itself (`~/.local/share/driftwood/save.txt`).
 Not yet: fighting, sound, going inside buildings.
 
 ## The world's size

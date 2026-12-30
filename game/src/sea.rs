@@ -83,18 +83,88 @@ impl Sea {
     }
 }
 
+/// How high the waves stand just now, trough to crest (metres).
+pub struct Swell(pub f32);
+
+/// By the isles; and what a musician at sea sings it down to.
+pub const MILD: f32 = 0.55;
+pub const SUNG: f32 = 0.16;
+/// How much higher they stand out in the open, in a hard wind.
+const MORE: f32 = 1.35;
+
+pub fn swell(w: &World) -> f32 {
+    w.resource::<Swell>().map_or(MILD, |s| s.0)
+}
+
+/// 0 by the isles, 1 the worst there is.
+pub fn rough(w: &World) -> f32 {
+    ((swell(w) - MILD) / MORE).clamp(0.0, 1.0)
+}
+
+/// How far out in the open a place is (0 by any isle, 1 well out).
+pub fn out(p: Vec2) -> f32 {
+    let off = crate::isles::ISLES.iter().map(|i| p.distance(i.at) - i.size * 0.5).fold(f32::MAX, f32::min);
+    crate::land::smooth(90.0, 330.0, off)
+}
+
+/// How far into the Calm Belt a place is (0 out of it, 1 well in): the band of dead water south of the isles where no wind blows.
+pub fn belt(p: Vec2) -> f32 {
+    crate::land::smooth(-2480.0, -2700.0, p.y + 60.0 * (p.x / 310.0).sin())
+}
+
+/// The sea gets up out between the isles, and lies down by them and for a musician. (Only under sail: at anchor her decks are
+/// still, so the waves have to be too.)
+fn settle(w: &mut World) {
+    let (dt, t) = w.resource::<Time>().map_or((0.0, 0.0), |t| (t.delta, t.elapsed as f32));
+    let Some(p) = w.resource::<crate::play::Play>() else { return };
+    let ship = w.resource::<crate::ship::Ship>();
+    let helm = ship.and_then(|s| s.helm.as_ref()).map(|h| h.at);
+    let aboard = helm.is_some() || w.get::<Transform>(p.captain).zip(ship).is_some_and(|(t, s)| s.owned && s.aboard(t.translation));
+    let want = match (p.story.class, helm) {
+        (_, Some(at)) if belt(at) > 0.5 => 0.05,
+        (Some(crate::story::Class::Musician), _) if aboard => SUNG,
+        (_, Some(at)) => MILD + MORE * out(at) * (0.45 + 0.55 * crate::land::smooth(0.44, 0.85, crate::sail::wind(t).1)),
+        _ => MILD,
+    };
+    let now = swell(w);
+    w.insert_resource(Swell(now + (want - now) * (1.0 - (-dt / if want < MILD || helm.is_none() { 1.6 } else { 4.0 }).exp())));
+}
+
+/// The water with its waves as they are just now.
+fn water(w: &World) -> hearth_render::water::Water {
+    let (mut s, high) = (sea(), swell(w));
+    if let Some(o) = &mut s.ocean {
+        o.height = high;
+    }
+    // the Calm Belt's is glassy and pale
+    let k = w.resource::<crate::play::Play>().and_then(|p| w.get::<Transform>(p.captain)).map_or(0.0, |t| belt(t.translation.truncate()));
+    if k > 0.0 {
+        let to = |a: &mut [f32; 3], b: [f32; 3]| a.iter_mut().zip(b).for_each(|(a, b)| *a += (b - *a) * k);
+        to(&mut s.color, [0.012, 0.150, 0.150]);
+        to(&mut s.absorb, [0.30, 0.050, 0.055]);
+        s.ripples *= 1.0 - 0.6 * k;
+    }
+    // (on a small card there's only the ripples to tell it by)
+    s.ripples *= if s.ocean.is_some() { (high / MILD).clamp(0.45, 1.25) } else { (high / MILD).clamp(0.30, 1.9) };
+    s
+}
+
 /// How high the sea stands at a place just now, over its level.
 pub fn rise(w: &World, p: Vec2) -> f32 {
     let Some(s) = w.resource::<Sea>() else { return 0.0 };
-    let Some(ocean) = sea().ocean else { return 0.0 };
+    let Some(ocean) = water(w).ocean else { return 0.0 };
     let [deep, off] = s.shore(p);
     ocean.at(p.x, p.y, w.resource::<Time>().map_or(0.0, |t| t.elapsed as f32), ocean.open_over(deep, off)).0
 }
 
 /// Each frame: the shore's map for the isle you're at, and the boats on the waves.
 pub fn system(w: &mut World) {
-    let Some(s) = w.remove_resource::<Sea>() else { return };
-    let mut water = sea();
+    settle(w);
+    let mut water = water(w);
+    let Some(s) = w.remove_resource::<Sea>() else {
+        w.insert_resource(MoreWater(vec![water]));
+        return;
+    };
     let t = w.resource::<Time>().map_or(0.0, |t| t.elapsed as f32);
     let eye = w.resource::<crate::play::Play>().and_then(|p| w.get::<Transform>(p.camera)).map_or(Vec2::ZERO, |t| t.translation.truncate());
     if let Some(o) = &mut water.ocean {

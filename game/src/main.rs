@@ -228,6 +228,8 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("wheel", 0, [0.0, -190.0], 0.0, 190.0, 8.0, 14.0, "H1"),
         ("wake", 2, [0.0, -190.0], 0.0, 176.0, 40.0, 60.0, "H1"),
         ("crossing", 0, [0.0, -190.0], 0.0, 24.0, 7.0, 30.0, "H0"),
+        ("rough", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
+        ("calmed", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
         ("moor", 3, [0.0, -190.0], 0.0, 12.0, 14.0, 42.0, "N1"),
         ("anchored", 0, [0.0, -190.0], 0.0, 120.0, 10.0, 6.0, "A1"),
         ("chart", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
@@ -338,12 +340,14 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                     (h.set, h.speed) = if keys.starts_with('H') { (2, 9.0) } else { (1, 5.0) };
                     // (nearer to Port Halcyon, so that's made ready and brought up as it would be under way)
                     if name == "crossing" { (h.at, h.yaw, h.speed) = (isles::ISLES[0].at.lerp(isles::ISLES[6].at, 0.62), 0.1, 16.0) }
+                    if name == "rough" || name == "calmed" { (h.at, h.yaw, h.speed) = (glam::Vec2::new(-1150.0, -1050.0), 0.1, 14.0) }
                     if keys.starts_with('N') { h.at += (b.at.truncate() - h.at).normalize_or_zero() * 14.0 }
                 }
                 if keys.starts_with('A') { sail::leave(&mut p, &mut g.world, None) }
             }
+            if name == "calmed" { p.story.become_a(story::Class::Musician) }
             g.world.insert_resource(p);
-            for _ in 0..if keys.starts_with('H') { 330 } else { 30 } {
+            for _ in 0..if name == "rough" || name == "calmed" { 1000 } else if keys.starts_with('H') { 330 } else { 30 } {
                 g.tick(1.0 / 60.0);
                 if name == "crossing" {
                     std::thread::sleep(std::time::Duration::from_millis(12));
@@ -366,6 +370,9 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             for _ in 0..52 {
                 g.tick(1.0 / 60.0);
             }
+        }
+        if keys.contains('M') || keys == "m" || keys == "e" {
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.class = Some(story::Class::Navigator) }
         }
         if keys.contains('M') {
             // (the second press: the whole sea)

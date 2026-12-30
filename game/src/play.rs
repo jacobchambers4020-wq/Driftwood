@@ -315,9 +315,9 @@ fn frame(p: &mut Play, w: &mut World) {
     let choosing = p.choosing.is_some();
     if let Some(row) = p.choosing {
         // nothing else till a trade's been picked
-        let row = (row as i32 + pick[0]).rem_euclid(4) as usize;
+        let row = (row as i32 + pick[0]).rem_euclid(Class::ALL.len() as i32) as usize;
         p.choosing = Some(row);
-        if let Some(n) = answer.filter(|n| *n <= 4).map(|n| n - 1).or(act.then_some(row)) {
+        if let Some(n) = answer.filter(|n| *n <= Class::ALL.len()).map(|n| n - 1).or(act.then_some(row)) {
             p.choosing = None;
             p.story.become_a(Class::ALL[n]);
         }
@@ -354,7 +354,11 @@ fn frame(p: &mut Play, w: &mut World) {
     }
     if map && clear {
         p.journal = false;
-        (p.map, p.ferry) = ((p.map + 1) % 3, false);
+        if p.story.class == Some(Class::Navigator) {
+            (p.map, p.ferry) = ((p.map + 1) % 3, false);
+        } else {
+            p.story.news = Some(("Only a navigator can read the map".into(), 0.0));
+        }
     }
     if quit {
         crate::save::now(w);

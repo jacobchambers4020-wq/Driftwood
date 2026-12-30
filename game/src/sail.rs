@@ -14,13 +14,16 @@ use hearth_render::{Material, Renderer};
 use hearth_world::{Entity, Time, Transform, World};
 use std::f32::consts::{PI, TAU};
 
+/// (Jacob, Dec 29, 2026: the smaller boats go faster.)
 /// Metres a second with every sail set and the wind behind, for each hull, and how quickly each comes round (radians a second).
-const TOP: [f32; 3] = [19.0, 18.0, 16.5];
-const COMES_ROUND: [f32; 3] = [0.36, 0.28, 0.22];
+const TOP: [f32; 3] = [22.0, 18.0, 14.5];
+const COMES_ROUND: [f32; 3] = [0.42, 0.28, 0.19];
+/// How hard the worst sea turns her off her heading (radians a second).
+const SHOVE: f32 = 0.085;
 /// How near her berth she has to be to be brought alongside.
 pub const ALONGSIDE: f32 = 75.0;
 /// The part of the sea there's a chart of: its middle, and how far it goes each way.
-const EDGE: (Vec2, f32) = (Vec2::new(1060.0, 60.0), 3000.0);
+const EDGE: (Vec2, Vec2) = (Vec2::new(1060.0, -500.0), Vec2::new(3000.0, 3560.0));
 
 /// At the wheel.
 #[derive(Clone, Debug)]
@@ -48,6 +51,12 @@ pub struct Helm {
 /// The way the wind blows just now (a heading), and how hard (0 to 1). It shifts slowly.
 pub fn wind(t: f32) -> (f32, f32) {
     (-1.2 + 0.75 * (t * 0.011).sin() + 0.35 * (t * 0.027 + 1.0).sin(), 0.72 + 0.28 * (t * 0.019 + 2.0).sin())
+}
+
+/// The wind where somebody is: none in the Calm Belt.
+pub fn wind_at(p: Vec2, t: f32) -> (f32, f32) {
+    let (blows, hard) = wind(t);
+    (blows, hard * (1.0 - crate::sea::belt(p)))
 }
 
 fn ahead(yaw: f32) -> Vec2 {
@@ -98,6 +107,11 @@ pub fn touches(w: &World, at: Vec2, yaw: f32, hull: usize, look: f32) -> Option<
     any.then(|| off.normalize_or(-on))
 }
 
+/// Whether a navigator has the wheel.
+fn sails(w: &World) -> bool {
+    w.resource::<Ship>().is_some_and(|s| s.navigated)
+}
+
 /// How she sits: on her heading, up and down and over with the sea under her.
 pub fn pose(w: &World, hull: usize, at: Vec2, yaw: f32, speed: f32, rudder: f32, set: u8) -> Transform {
     let t = w.resource::<Time>().map_or(0.0, |t| t.elapsed as f32);
@@ -105,7 +119,8 @@ pub fn pose(w: &World, hull: usize, at: Vec2, yaw: f32, speed: f32, rudder: f32,
     let (on, side, half) = (ahead(yaw), Vec2::new(yaw.cos(), yaw.sin()), p.long * 0.42);
     let k = 17.0 / p.long;
     let fast = speed / TOP[hull];
-    let (mut up, mut pitch, mut roll) = ((t * 0.8).sin() * 0.16 * k, (t * 0.8 + 1.0).sin() * 0.016 * k + 0.012 * fast, (t * 0.62).sin() * 0.030 * k);
+    let high = (crate::sea::swell(w) / crate::sea::MILD).clamp(0.25, 2.3);
+    let (mut up, mut pitch, mut roll) = ((t * 0.8).sin() * 0.16 * k * high, (t * 0.8 + 1.0).sin() * 0.016 * k * high + 0.012 * fast, (t * 0.62).sin() * 0.030 * k * high);
     if w.resource::<crate::sea::Sea>().is_some() {
         let z = |d: Vec2| crate::sea::rise(w, at + d);
         let (b, s, l, r) = (z(on * half), z(-on * half), z(side * p.side()), z(-side * p.side()));
@@ -114,7 +129,11 @@ pub fn pose(w: &World, hull: usize, at: Vec2, yaw: f32, speed: f32, rudder: f32,
         roll += ((l - r) / (p.side() * 2.0)).clamp(-0.12, 0.12) * 0.35;
     }
     // over away from the wind, and out of a turn
-    let (blows, hard) = wind(t);
+    let (blows, hard) = wind_at(at, t);
+    if sails(w) {
+        // (a navigator takes every wave the right way)
+        (up, pitch, roll) = (up * 0.7, pitch * 0.40, roll * 0.40);
+    }
     roll += 0.055 * (set as f32 / 2.0) * hard * (yaw - blows).sin() + 0.075 * rudder * fast;
     Transform { translation: at.extend(up), rotation: Quat::from_rotation_z(yaw) * Quat::from_rotation_y(roll) * Quat::from_rotation_x(pitch), ..Transform::default() }
 }
@@ -133,6 +152,7 @@ pub fn take(p: &mut Play, w: &mut World) {
     let Some((lies, hull, berth)) = w.resource::<Ship>().filter(|s| s.owned).map(|s| (s.lies, s.design.hull(), match s.lies { Lies::Pier(n) => Some((n, s.berth(n, s.design.hull()))), _ => None })) else { return };
     if let Some(s) = w.resource_mut::<Ship>() {
         s.captain = Some(p.captain);
+        s.navigated = p.story.class == Some(Class::Navigator);
     }
     let (at, yaw) = match (lies, berth) {
         (Lies::Sea { at, yaw }, _) => (at, yaw),
@@ -220,11 +240,14 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
         return;
     }
     h.set = (h.set as i32 + a.sail).clamp(0, 2) as u8;
-    let (blows, hard) = wind(t);
-    let best = TOP[hull] * if p.story.class == Some(Class::Musician) { 1.15 } else { 1.0 };
+    let (blows, hard) = wind_at(h.at, t);
+    let navigator = p.story.class == Some(Class::Navigator);
+    // no wind in the Calm Belt: only the sweeps, and what a navigator can find of its currents
+    let still = crate::sea::belt(h.at);
+    let way = (1.0 - still * if navigator { 0.30 } else { 0.58 }) * if navigator { 1.22 } else { 1.0 };
     // the wind's a help from behind and a hindrance ahead, and never stops her
-    let help = 0.80 + 0.20 * (h.yaw - blows).cos() * (0.6 + 0.4 * hard);
-    let mut want = best * [0.0, 0.5, 1.0][h.set as usize] * help;
+    let help = 0.80 + 0.20 * (h.yaw - blows).cos() * (0.6 + 0.4 * hard) * (1.0 - still);
+    let mut want = TOP[hull] * way * [0.0, 0.5, 1.0][h.set as usize] * help;
     if h.set == 0 && a.back && h.speed < 1.5 {
         want = -2.6;
     }
@@ -236,8 +259,10 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
     let soon = near.or_else(|| touches(w, h.at, h.yaw, hull, look));
     h.clear += dt;
     let mut turn = h.rudder * COMES_ROUND[hull] * (0.34 + 0.66 * (h.speed.abs() / TOP[hull]).min(1.0));
+    // a rough sea shoves her about, first one way and then the other
+    turn += crate::sea::rough(w) * SHOVE * if navigator { 0.2 } else { 1.0 } * ((t * 0.31).sin() + 0.6 * (t * 0.83 + 1.3).sin()) * (h.speed.abs() / TOP[hull]).min(1.0);
     let mut out = None;
-    if (h.at - EDGE.0).abs().max_element() > EDGE.1 {
+    if (h.at - EDGE.0).abs().cmpgt(EDGE.1).any() {
         out = Some((EDGE.0 - h.at).normalize_or_zero());
     }
     h.think -= dt;
@@ -352,10 +377,16 @@ impl Wake {
 
 pub fn system(w: &mut World) {
     let (dt, t) = w.resource::<Time>().map_or((0.0, 0.0), |t| (t.delta, t.elapsed as f32));
-    let (blows, hard) = wind(t);
+    let here = w.resource::<Play>().and_then(|p| w.get::<Transform>(p.captain)).map_or(Vec2::ZERO, |t| t.translation.truncate());
+    let (blows, hard) = wind_at(here, t);
+    let still = crate::sea::belt(here);
     let way = ahead(blows);
     if let Some(e) = w.resource_mut::<Environment>() {
-        e.wind = (way * (1.6 + 1.2 * hard)).extend(0.0).into();
+        // (a haze lies on the dead water)
+        if let Some(f) = &mut e.fog {
+            f.density = 0.00030 + 0.0010 * still;
+        }
+        e.wind = (way * (1.6 + 1.2 * hard) * (1.0 - 0.85 * still)).extend(0.0).into();
     }
     let Some(mut k) = w.remove_resource::<Wake>() else { return };
     let helm = w.resource::<Ship>().and_then(|s| Some((s.helm.clone()?, s.design.hull())));
@@ -376,7 +407,7 @@ pub fn system(w: &mut World) {
         }
         // the wind's lines running over the water
         k.gust -= dt;
-        if k.gust < 0.0 {
+        if k.gust < 0.0 && still < 0.6 {
             k.gust = 0.55;
             let r = |n: i32| crate::land::hash((t * 60.0) as i32, n, 5) - 0.5;
             let spot = h.at + Vec2::new(r(1), r(2)) * 150.0 + on * 25.0;
