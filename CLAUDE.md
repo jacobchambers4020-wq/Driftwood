@@ -106,6 +106,11 @@ The archived source packages and art (some still pending GitHub upload) are prio
   just a crazy sea ... weather can go sideways in an instant"): south of the isles a windless strip, then the Wild Water, whose weather turns
   every 24 seconds within 3 (squall, storm with lightning, fog, lull, fair), then another windless strip. In the East Sea it's rough
   only out between the isles. The world map in `world/` still shows a plain belt.
+- **Isles 14 to 17** (Jacob, Dec 29, 2026: "start putting more islands"): `more.rs`. Cutlass Cay (pirates, hull-roofed houses, a fort under a stone
+  skull), Old Shellback (fish folk on a turtle's shell: `dome`, `scute`), Petalmere (terraces, pagoda; its trees are the ordinary ones drawn
+  pink in `place.rs`) and Capstead (mushroom houses; a stair, `stair`, up Old Cap to a gallery). A new isle needs a line in `ISLES`, its
+  `inland` and `height`, colours in `land.rs`, `place.rs` (`tint`) and the chart (`hud.rs`), a bench and piles, `WATERS` and a buyer,
+  `folk`, three people with talk, a bottle (and `BOTTLES`), and its painted laptop ground.
 - **The beasts** (`beasts.rs`, `blender/beasts.py`; same day): megalodon, kraken, sea snake, giant crab, most of them in the Calm Belt, a few in
   the Wild Water, seldom elsewhere. They go only for a ship under sail. No two alike: colours, size, and what grows on them come from `look`
   (the parts whose materials are called `some_...` are had or not). Joints are moved in code from `data/beasts.txt`; a beast's name for a

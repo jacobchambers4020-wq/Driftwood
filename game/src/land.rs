@@ -167,6 +167,10 @@ impl Land {
             Kind::Bells => ([v(0.74, 0.68, 0.56), v(0.85, 0.79, 0.67)], [v(0.26, 0.42, 0.18), v(0.46, 0.54, 0.26)], [v(0.44, 0.42, 0.40), v(0.72, 0.68, 0.62)]),
             Kind::Brine => ([v(0.86, 0.80, 0.72), v(0.96, 0.92, 0.86)], [v(0.46, 0.46, 0.26), v(0.66, 0.50, 0.36)], [v(0.70, 0.66, 0.62), v(0.88, 0.85, 0.80)]),
             Kind::Ribs => ([v(0.88, 0.70, 0.46), v(0.96, 0.82, 0.60)], [v(0.85, 0.66, 0.42), v(0.95, 0.80, 0.56)], [v(0.62, 0.44, 0.30), v(0.80, 0.62, 0.44)]),
+            Kind::Cutlass => ([v(0.80, 0.62, 0.44), v(0.90, 0.74, 0.56)], [v(0.34, 0.38, 0.17), v(0.54, 0.50, 0.26)], [v(0.40, 0.20, 0.15), v(0.64, 0.38, 0.28)]),
+            Kind::Shellback => ([v(0.86, 0.79, 0.62), v(0.94, 0.89, 0.75)], [v(0.22, 0.38, 0.22), v(0.40, 0.50, 0.28)], [v(0.36, 0.42, 0.34), v(0.54, 0.58, 0.46)]),
+            Kind::Petal => ([v(0.88, 0.80, 0.66), v(0.95, 0.90, 0.78)], [v(0.28, 0.46, 0.18), v(0.46, 0.60, 0.26)], [v(0.52, 0.48, 0.44), v(0.72, 0.68, 0.62)]),
+            Kind::Caps => ([v(0.62, 0.56, 0.52), v(0.76, 0.70, 0.64)], [v(0.13, 0.29, 0.22), v(0.28, 0.40, 0.25)], [v(0.30, 0.27, 0.33), v(0.48, 0.44, 0.50)]),
             Kind::Driftwood => ([v(0.86, 0.75, 0.55), v(0.93, 0.85, 0.68)], [v(0.27, 0.40, 0.15), v(0.50, 0.56, 0.24)], [v(0.40, 0.25, 0.19), v(0.66, 0.46, 0.35)]),
         };
         let sand = sands[0].lerp(sands[1], broad) * (0.90 + 0.08 * fine + 0.08 * grain);
@@ -176,7 +180,7 @@ impl Land {
         let dirt = v(0.60, 0.46, 0.31).lerp(v(0.71, 0.58, 0.41), fine) * (0.84 + 0.26 * grain) * if kind == Kind::Cinder { 0.62 } else { 1.0 };
         let wobble = (fine - 0.5) * 1.6 + (broad - 0.5) * 1.4;
         // above this height it's bare rock
-        let bare = match kind { Kind::Driftwood => (24.0, 34.0), Kind::Cinder => (16.0, 46.0), Kind::Sawtooth => (6.0, 16.0), _ => (5000.0, 6000.0) };
+        let bare = match kind { Kind::Driftwood => (24.0, 34.0), Kind::Cinder => (16.0, 46.0), Kind::Sawtooth => (6.0, 16.0), Kind::Cutlass => (15.0, 27.0), _ => (5000.0, 6000.0) };
         let mut c = sand.lerp(grass, smooth(1.7, 2.7, h + wobble));
         c = c.lerp(rock, smooth(0.62, 0.95, steep + (fine - 0.5) * 0.35).max(smooth(bare.0, bare.1, h + wobble * 3.0) * if kind == Kind::Cinder { 1.0 } else { 0.8 }));
         c = c.lerp(dirt, 1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble));
@@ -233,6 +237,24 @@ impl Land {
                 let ripple = ((p.x * 0.35 + p.y) * 2.4 + fbm(p / 5.0, 86) * 9.0).sin() * 0.5 + 0.5;
                 c *= 0.92 + 0.10 * ripple;
                 c = c.lerp(v(0.52, 0.50, 0.28) * (0.8 + 0.3 * grain), smooth(0.62, 0.72, fbm(p / 15.0, 87)) * 0.6 * smooth(2.4, 3.4, h));
+            }
+            Kind::Shellback => {
+                // the plates: tortoiseshell, each its own, rings of growth round it, moss in the grooves
+                let t = crate::more::dome(p);
+                let (e, n) = crate::more::scute(p);
+                let k = hash(n, 3, 88);
+                let ring = ((e + broad * 3.0) * 1.15).sin() * 0.5 + 0.5;
+                let horn = v(0.42, 0.31, 0.18).lerp(v(0.74, 0.58, 0.32), smooth(3.0, 21.0, e) * 0.75 + 0.25 * k) * (0.80 + 0.20 * ring) * (0.86 + 0.2 * grain);
+                let moss = v(0.17, 0.30, 0.13).lerp(v(0.33, 0.43, 0.20), fine);
+                let plate = horn.lerp(moss, smooth(2.6, 0.6, e).max(smooth(0.60, 0.76, fbm(p / 24.0, 89)) * 0.75));
+                let paved = c;
+                c = c.lerp(plate, smooth(0.0, 0.03, t)).lerp(paved, 1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)).lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
+            }
+            Kind::Petal => {
+                // fallen petals, drifts of them
+                let drift = smooth(0.52, 0.74, fbm(p / 11.0, 90)) * smooth(0.45, 0.8, fbm(p * 2.2, 91) * 0.6 + grain * 0.5) * smooth(3.0, 5.0, h);
+                c = c.lerp(v(0.93, 0.66, 0.72), drift * 0.72 * smooth(0.6, 0.35, steep));
+                c = c.lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
             }
             _ => c = c.lerp(dirt, (1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0)) * if kind == Kind::Lantern { 0.4 } else { 1.0 }),
         }

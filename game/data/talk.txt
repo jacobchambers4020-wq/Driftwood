@@ -530,7 +530,7 @@ Captain Marrow: "If you're reading this you found every one of them, and you're 
 -> end
 
 == letter1
-Captain Marrow: "To whoever walks this beach. I am Ysolde Marrow, and I have hidden something, and I've put fourteen letters in fourteen bottles, one for every isle in this sea." [set bottle1]
+Captain Marrow: "To whoever walks this beach. I am Ysolde Marrow, and I have hidden something, and I've put eighteen letters in eighteen bottles, one for every isle in this sea." [set bottle1]
 -> end
 
 == letter2
@@ -583,6 +583,22 @@ Captain Marrow: "Ribhaven, where I was born. My brother keeps a stall under the 
 
 == letter10
 Captain Marrow: "Tanglefoot. I lost a boot here in the year of the big storm. If you find it, it's a left. Keep it." [set bottle10]
+-> end
+
+== letter15
+Captain Marrow: "Cutlass Cay. I drank here with everybody who ever tried to hang me. The skull was my idea. I'd like that remembered." [set bottle15]
+-> end
+
+== letter16
+Captain Marrow: "Old Shellback. Lie down at the top with your ear to it, some night when it's still. Then tell me it's only a rock." [set bottle16]
+-> end
+
+== letter17
+Captain Marrow: "Petalmere. I came to rob the pagoda. A child gave me a cake and showed me every floor, and I went home with nothing and was happy about it." [set bottle17]
+-> end
+
+== letter18
+Captain Marrow: "Capstead. Do not eat the blue ones. I say this as somebody who spent four days talking to a gate." [set bottle18]
 -> end
 
 // ---- The outer isles ----
@@ -648,6 +664,66 @@ Glim: Somebody has to keep a light in its mouth. Ships see the teeth and turn ro
 
 == sal
 Sal Dunnock: Best shade in the East Sea, this street. It cost somebody a great deal, mind.
+-> end
+
+// ---- The four further isles ----
+
+== bramble
+Captain Bramble: Welcome to Cutlass Cay. There's one rule here. Whatever you took, you took it somewhere else.
+* Are those ships on the houses? -> bramble_roofs
+* I'll keep it in mind. -> end
+
+== bramble_roofs
+Captain Bramble: Every crew that retires brings its hull ashore and turns it over. Mine's the one with the good windows. She leaked at sea, too.
+-> end
+
+== scupper
+Scupper: I buy fish, and I buy stories about fish. The fish I pay more for.
+-> end
+
+== jory
+One-Bell Jory: The marines built this fort to keep us out. Then we were in it. They've written to ask for it back. Very polite letters.
+-> end
+
+== tide
+Auntie Tide: Mind the steps, dear, they're toenails. No, I'm teasing. They're only the edge of a plate.
+* What is this place? -> tide_what
+* It's lovely. -> end
+
+== tide_what
+Auntie Tide: It came up out of the deep one morning in my grandmother's time, and stopped. We moved in. You don't argue with a good roof.
+-> end
+
+== limpet
+Limpet: I scrub the shell. All of it. By the time I've done the far side, the near side's green again. I wouldn't change it.
+-> end
+
+== listener
+the Listener: I keep the light, and once an hour I put my ear to the floor. One beat, every nine days. Last time it was eight.
+-> end
+
+== hana
+Hana Rill: Take the slow way up. There are six roofs on the pagoda and the view's a bit better from each, and that's on purpose.
+-> end
+
+== senn
+Old Senn: Forty terraces, I've dug. The hill keeps wanting to be a hill. We've come to an understanding.
+-> end
+
+== aro
+Keeper Aro: The blossom never quite stops here. Nobody planted the first tree. It was here when we came, with a rope swing already on it.
+-> end
+
+== morel
+Morel Tumbledown: You want a house, you wait. Good one takes eleven years to grow. Then you've got to talk it into having a door.
+-> end
+
+== spore
+Spore: The little ones that shine come up overnight. I follow them. They always go somewhere, and it's never the same somewhere.
+-> end
+
+== inkwell
+Grandfather Inkwell: There's a stair round Old Cap, and a gallery under the gills. Go on up. When it rains it's the best seat in the East Sea.
 -> end
 
 // ---- The workbench, for anybody who isn't a shipwright ----

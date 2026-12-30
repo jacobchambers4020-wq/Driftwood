@@ -13,7 +13,7 @@ use std::f32::consts::{FRAC_PI_2, PI, TAU};
 // ---- shapes ----
 
 /// A sheet of points, `rows` by `cols`, seen from the side where `cols` runs anticlockwise and `rows` upward (or from both).
-fn sheet(m: &mut MeshData, rows: usize, cols: usize, both: bool, f: impl Fn(usize, usize) -> Vec3) {
+pub fn sheet(m: &mut MeshData, rows: usize, cols: usize, both: bool, f: impl Fn(usize, usize) -> Vec3) {
     let at: Vec<Vec3> = (0..rows * cols).map(|k| f(k / cols, k % cols)).collect();
     let p = |i: usize, j: usize| at[i * cols + j];
     // (round things meet themselves: the two edges share a slope)
@@ -44,7 +44,7 @@ fn sheet(m: &mut MeshData, rows: usize, cols: usize, both: bool, f: impl Fn(usiz
 }
 
 /// A round thing turned on a lathe: how wide it is at each height.
-fn lathe(m: &mut MeshData, at: Mat4, line: &[(f32, f32)], n: usize, both: bool) {
+pub fn lathe(m: &mut MeshData, at: Mat4, line: &[(f32, f32)], n: usize, both: bool) {
     sheet(m, line.len(), n + 1, both, |i, j| {
         let a = j as f32 / n as f32 * TAU;
         at.transform_point3(Vec3::new(a.cos() * line[i].0, a.sin() * line[i].0, line[i].1))
@@ -52,7 +52,7 @@ fn lathe(m: &mut MeshData, at: Mat4, line: &[(f32, f32)], n: usize, both: bool) 
 }
 
 /// A round limb along a line of points, as thick as `r` says at each.
-fn tube(m: &mut MeshData, line: &[Vec3], r: impl Fn(f32) -> f32, n: usize) {
+pub fn tube(m: &mut MeshData, line: &[Vec3], r: impl Fn(f32) -> f32, n: usize) {
     let last = line.len() - 1;
     let ways: Vec<Vec3> = (0..=last).map(|i| (line[(i + 1).min(last)] - line[i.saturating_sub(1)]).normalize_or(Vec3::Z)).collect();
     let mut x = ways[0].any_orthonormal_vector();
@@ -64,7 +64,7 @@ fn tube(m: &mut MeshData, line: &[Vec3], r: impl Fn(f32) -> f32, n: usize) {
 }
 
 /// A ball, stretched, its surface pushed in and out by `dent` (a direction in, a scale out).
-fn lump(m: &mut MeshData, c: Vec3, size: Vec3, turn: Quat, rows: usize, dent: impl Fn(Vec3) -> f32) {
+pub fn lump(m: &mut MeshData, c: Vec3, size: Vec3, turn: Quat, rows: usize, dent: impl Fn(Vec3) -> f32) {
     sheet(m, rows, rows * 2 + 1, false, |i, j| {
         let (up, a) = ((i as f32 / (rows - 1) as f32 - 0.5) * PI, j as f32 / (rows * 2) as f32 * TAU);
         let d = Vec3::new(up.cos() * a.cos(), up.cos() * a.sin(), up.sin());
@@ -73,7 +73,7 @@ fn lump(m: &mut MeshData, c: Vec3, size: Vec3, turn: Quat, rows: usize, dent: im
 }
 
 /// A rope along a line.
-fn rope(b: &mut Builder, line: &[Vec3], r: f32) {
+pub fn rope(b: &mut Builder, line: &[Vec3], r: f32) {
     let m = b.mesh(Surface::Thatch);
     let from = m.vertices.len();
     tube(m, line, |_| r, 6);
@@ -81,7 +81,7 @@ fn rope(b: &mut Builder, line: &[Vec3], r: f32) {
 }
 
 /// A lamp's globe.
-fn glow(b: &mut Builder, c: Vec3, size: Vec3) {
+pub fn glow(b: &mut Builder, c: Vec3, size: Vec3) {
     let m = b.mesh(Surface::LitGlass);
     let from = m.vertices.len();
     lump(m, c, size, Quat::IDENTITY, 9, |d| 1.0 + 0.04 * (d.y.atan2(d.x) * 9.0).cos());
@@ -90,7 +90,7 @@ fn glow(b: &mut Builder, c: Vec3, size: Vec3) {
 }
 
 /// A round pane or plate standing upright, facing along `turn`'s -y.
-fn plate(b: &mut Builder, s: Surface, c: Vec3, r: f32, turn: Quat, thick: f32) {
+pub fn plate(b: &mut Builder, s: Surface, c: Vec3, r: f32, turn: Quat, thick: f32) {
     let at = Mat4::from_rotation_translation(turn * Quat::from_rotation_x(FRAC_PI_2), c);
     lathe(b.mesh(s), at, &[(r, 0.0), (r, thick), (0.001, thick)], 18, false);
 }
@@ -145,7 +145,7 @@ fn boardwalk(b: &mut Builder, a: Vec2, c: Vec2, half: f32, lamp: bool) {
 const SHELLS: [Surface; 3] = [Surface::Plaster, Surface::Snow, Surface::Frame];
 
 /// A ribbed shell laid over like a hat, `r` across its rim from the middle, its point curled over.
-fn shell(b: &mut Builder, s: Surface, c: Vec3, r: f32, h: f32, ribs: usize, turn: f32) {
+pub fn shell(b: &mut Builder, s: Surface, c: Vec3, r: f32, h: f32, ribs: usize, turn: f32) {
     let (rows, per) = (14usize, 6usize);
     let cols = ribs * per + 1;
     sheet(b.mesh(s), rows, cols, true, |i, j| {
@@ -169,7 +169,7 @@ fn shell(b: &mut Builder, s: Surface, c: Vec3, r: f32, h: f32, ribs: usize, turn
 }
 
 /// A pearl lamp under a scallop, on a crooked post; it leans the way of `to`.
-fn shell_lamp(b: &mut Builder, c: Vec3, to: Vec2) {
+pub fn shell_lamp(b: &mut Builder, c: Vec3, to: Vec2) {
     let to = to.extend(0.0);
     let line: Vec<Vec3> = (0..=9).map(|i| { let t = i as f32 / 9.0; c + Vec3::Z * (2.9 * (t * 1.35).min(1.0) + 0.28 * (t * PI).sin() * (t > 0.6) as i32 as f32) + to * 0.75 * crate::land::smooth(0.55, 1.0, t) }).collect();
     tube(b.mesh(Surface::Timber), &line, |t| 0.095 - 0.035 * t, 7);
@@ -179,7 +179,7 @@ fn shell_lamp(b: &mut Builder, c: Vec3, to: Vec2) {
 }
 
 /// One of their houses: a round drum of stone, a door and round windows, a shell over it. Its front is -y; `r` metres to the wall.
-fn shell_house(b: &mut Builder, at: Mat4, r: f32, k: u32) {
+pub fn shell_house(b: &mut Builder, at: Mat4, r: f32, k: u32) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let p = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     let tall = 2.75 + 0.5 * hash(k as i32, 1, 700);
@@ -243,7 +243,7 @@ fn crystals(b: &mut Builder, c: Vec3, big: f32, k: i32) {
 }
 
 /// Branching coral, taller than a person.
-fn coral(b: &mut Builder, c: Vec3, big: f32, k: i32) {
+pub fn coral(b: &mut Builder, c: Vec3, big: f32, k: i32) {
     for i in 0..7 {
         let a = i as f32 * 0.9 + k as f32;
         let out = Vec3::new(a.cos(), a.sin(), 0.0) * (0.25 + 0.4 * hash(k, i, 708));

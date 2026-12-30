@@ -43,8 +43,8 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
 }
 
 /// How far across the chart of the whole sea is, and its middle.
-const CHART: f32 = 8900.0;
-const CHART_MID: glam::Vec2 = glam::Vec2::new(1060.0, -1150.0);
+const CHART: f32 = 9200.0;
+const CHART_MID: glam::Vec2 = glam::Vec2::new(720.0, -1000.0);
 
 /// The chart of this part of the sea: every isle where it lies, and the Great Wall.
 fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
@@ -74,6 +74,10 @@ fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
                     Kind::Bells => ink([158.0, 150.0, 138.0], light),
                     Kind::Brine => ink([232.0, 206.0, 200.0], light),
                     Kind::Ribs => ink([220.0, 184.0, 128.0], light),
+                    Kind::Cutlass => ink([164.0, 104.0, 78.0], light),
+                    Kind::Shellback => ink([146.0, 126.0, 74.0], light),
+                    Kind::Petal => ink([222.0, 158.0, 172.0], light),
+                    Kind::Caps => ink([176.0, 96.0, 92.0], light),
                     Kind::Lantern => ink([232.0, 214.0, 168.0], light),
                     _ if h > 2.2 => ink([158.0, 166.0, 98.0], light),
                     _ => ink([228.0, 208.0, 156.0], light),
@@ -249,7 +253,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     words(&g, on(i.at) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
                 words(&g, on(glam::Vec2::new(3330.0, 1900.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
-                words(&g, on(glam::Vec2::new(-1500.0, 2850.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                words(&g, on(glam::Vec2::new(-2400.0, 2850.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
                 words(&g, on(glam::Vec2::new(500.0, -2830.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
                 words(&g, on(glam::Vec2::new(500.0, -4960.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
                 words(&g, on(glam::Vec2::new(500.0, -3880.0)), Align2::CENTER_CENTER, "T H E   W I L D   W A T E R", 20.0 * u, CREAM);

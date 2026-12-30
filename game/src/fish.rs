@@ -39,7 +39,7 @@ pub const KINDS: [Kind; 6] = [
 ];
 
 /// How common each kind is by each isle, and out in the open sea.
-const WATERS: [[f32; 6]; 14] = [
+const WATERS: [[f32; 6]; 18] = [
     [6.0, 3.0, 2.0, 1.0, 0.0, 0.3],
     [7.0, 1.0, 1.0, 3.0, 0.0, 0.3],
     [2.0, 1.0, 6.0, 1.0, 1.0, 0.4],
@@ -54,11 +54,15 @@ const WATERS: [[f32; 6]; 14] = [
     [4.0, 1.0, 2.0, 5.0, 1.0, 0.4],
     [5.0, 2.0, 5.0, 1.0, 0.0, 0.3],
     [3.0, 2.0, 4.0, 3.0, 2.0, 0.6],
+    [2.0, 1.0, 5.0, 4.0, 0.0, 0.5],
+    [3.0, 5.0, 1.0, 2.0, 3.0, 0.7],
+    [5.0, 5.0, 4.0, 0.0, 1.0, 0.3],
+    [4.0, 3.0, 1.0, 1.0, 4.0, 0.5],
 ];
 const OPEN: [f32; 6] = [1.0, 0.0, 1.0, 5.0, 4.0, 1.0];
 
 /// Who'll buy a catch, one on every isle (the fisher on Driftwood besides).
-const BUYERS: [&str; 13] = ["nan", "tolly", "shale", "quill", "quay", "dory", "dot", "tack", "annie", "nacre", "tolling", "pinch", "marrow"];
+const BUYERS: [&str; 17] = ["nan", "tolly", "shale", "quill", "quay", "dory", "dot", "tack", "annie", "nacre", "tolling", "pinch", "marrow", "scupper", "tide", "hana", "morel"];
 
 /// What's been caught.
 #[derive(Clone, Debug, Default, PartialEq)]

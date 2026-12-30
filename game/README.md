@@ -42,7 +42,7 @@ A controller works for everything except picking answers.
 
 ## What's in it
 
-Fourteen isles of the East Sea, a ferry between them, people and six kinds of fish folk to talk to, and nine quests. A new captain is a shipwright, a
+Eighteen isles of the East Sea, a ferry between them, people and six kinds of fish folk to talk to, and nine quests. A new captain is a shipwright, a
 musician, a fighter, a marksman or a navigator (the only one who can read the map). A ship of your own:
 Bess Oakum at Port Halcyon builds a sloop, a brig or a galleon, and you choose her paint, sails, emblem, flag, figurehead and name. A
 shipwright can build her instead at the workbench by any pier, from timber, canvas and iron found about the isles. Then sail her
@@ -61,7 +61,7 @@ curves away. The one island is about 300 m across. The rest needs Hearth's world
 - `src/land.rs` the island's shape and colours, `src/place.rs` what stands on it, `src/play.rs` the player and camera,
   `src/body.rs` people and how they move, `src/story.rs` quests, `src/hud.rs` what's on screen,
   `src/ship.rs` the captain's ship, `src/sail.rs` sailing her, `src/bench.rs` the workbenches,
-  `src/weather.rs` the waters and their weather, `src/beasts.rs` the great beasts,
+  `src/more.rs` the four newest isles, `src/weather.rs` the waters and their weather, `src/beasts.rs` the great beasts,
   `src/fish.rs` shoals, sharks and fishing
 - `data/talk.txt` everything people say, `data/people.glb` the people (made by `../blender/people.py`)
 

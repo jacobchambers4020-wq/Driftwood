@@ -214,7 +214,7 @@ fn talk_or(g: &mut Game, who: Who) {
 #[test]
 fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
     let (mut g, _) = new();
-    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13] {
+    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] {
         ferry(&mut g, n);
         let isle = &crate::isles::ISLES[n];
         let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at).collect();
@@ -225,6 +225,16 @@ fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
         // (over both bridges, to the Great Bell)
         if n == 11 { way.extend([crate::far::span(0, 1).0, crate::far::span(0, 1).1, (crate::far::SPIRES[1].0 + Vec2::new(18.0, -12.0)).extend(0.0), (crate::far::SPIRES[1].0 + Vec2::new(19.0, 4.0)).extend(0.0), crate::far::span(1, 2).0, crate::far::span(1, 2).1].map(|p| p.truncate() + isle.at)) }
         walk(&mut g, &way, 2.4);
+        // (and up round Old Cap to its gallery)
+        if n == 17 {
+            let l = Land::new(17);
+            let foot = l.at(crate::more::OLD_CAP.0);
+            let start = crate::more::stair(-0.04).truncate();
+            walk(&mut g, &[Vec2::new(start.x * 1.25, start.y - 2.0) + isle.at, start + isle.at], 0.8);
+            let up: Vec<Vec2> = (0..=60).map(|k| crate::more::stair(k as f32 / 60.0).truncate() + isle.at).collect();
+            walk(&mut g, &up, 0.9);
+            assert!((at(&g).z - 0.9 - foot - crate::more::GALLERY).abs() < 0.6, "up Old Cap: {:?}, {foot}", at(&g));
+        }
         if n == 11 { assert!((at(&g).z - 0.9 - crate::far::SPIRES[2].2).abs() < 1.5, "across: {:?}", at(&g)) }
         // (and out along the boards to the moot)
         if n == 10 {
@@ -620,7 +630,7 @@ fn a_shipwright_builds_on_the_first_isle_and_then_bigger() {
 fn she_sails_to_every_isle_and_moors() {
     let mut g = with_ship(0);
     let mut from = 0;
-    for to in [1, 2, 3, 4, 6, 5, 7, 8, 9, 10, 11, 12, 13, 0] {
+    for to in [1, 2, 3, 4, 6, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 0] {
         take_wheel(&mut g);
         let h = helm(&g);
         assert!(h.offer.is_none() || h.at.distance(ISLES[from].at) > 40.0);
@@ -685,7 +695,7 @@ fn the_shallows_turn_her_aside_and_never_hold_her() {
         for k in 0..6 {
             let d = Vec2::from_angle(k as f32 * 1.047 + 0.3);
             let from = ISLES[n].at + d * (ISLES[n].size * 0.5 + 160.0);
-            if (from - Vec2::new(1060.0, 60.0)).abs().max_element() > 2900.0 || crate::isles::wall_height(from) > -20.0 { continue }
+            if (from - Vec2::new(560.0, 60.0)).abs().max_element() > 3300.0 || crate::isles::wall_height(from) > -20.0 { continue }
             { let s = g.world.resource_mut::<Ship>().unwrap(); (s.lies, s.helm) = (Lies::Sea { at: from, yaw: heading(-d) }, None); }
             take_wheel(&mut g);
             tap(&mut g, K::KeyW);

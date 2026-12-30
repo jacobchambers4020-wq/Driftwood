@@ -33,6 +33,14 @@ pub enum Kind {
     Brine,
     /// Dunes, and the bones of something enormous.
     Ribs,
+    /// Red cliffs, an old fort and a great stone skull: pirates.
+    Cutlass,
+    /// A turtle's shell as big as a hill.
+    Shellback,
+    /// Garden terraces in blossom.
+    Petal,
+    /// Giant mushrooms.
+    Caps,
 }
 
 pub struct Isle {
@@ -76,7 +84,7 @@ pub const CONCORD: Vec2 = v2(3300.0, 100.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 14] = [
+pub static ISLES: [Isle; 18] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, at: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -186,6 +194,34 @@ pub static ISLES: [Isle; 14] = [
         pier: (v2(0.0, -192.0), SOUTH, 40.0),
         places: &[("Tail End", v2(0.0, -170.0)), ("Marrow Street", v2(12.0, -40.0)), ("The Jaws", v2(-4.0, 142.0))],
     },
+    Isle {
+        name: "Cutlass Cay", kind: Kind::Cutlass, at: v2(-2250.0, -650.0), size: 580.0, points: 233,
+        plots: &[(v2(0.0, -128.0), 30.0, 3.2), (v2(0.0, 84.0), 40.0, 26.0)],
+        roads: &[&[v3(0.0, -224.0, 1.7), v3(0.0, -192.0, 2.7), v3(0.0, -128.0, 3.2), v3(38.0, -92.0, 7.0), v3(66.0, -50.0, 14.0), v3(54.0, -6.0, 20.0), v3(20.0, 14.0, 24.0), v3(0.0, 46.0, 26.0)]],
+        pier: (v2(0.0, -188.0), SOUTH, 40.0),
+        places: &[("Cutlass Cay", v2(0.0, -150.0)), ("Black Flag Fort", v2(0.0, 84.0)), ("The Grin", v2(0.0, 156.0))],
+    },
+    Isle {
+        name: "Old Shellback", kind: Kind::Shellback, at: v2(-2300.0, 1250.0), size: 680.0, points: 273,
+        plots: &[(v2(0.0, -200.0), 26.0, 3.2), (v2(0.0, 24.0), 13.0, 59.0)],
+        roads: &[&[v3(0.0, -262.0, 1.7), v3(0.0, -234.0, 2.7), v3(0.0, -200.0, 3.2), v3(46.0, -172.0, 6.0), v3(86.0, -128.0, 15.0), v3(116.0, -70.0, 27.0), v3(110.0, 0.0, 40.0), v3(72.0, 52.0, 50.0), v3(28.0, 52.0, 58.2), v3(10.0, 37.0, 59.0), v3(0.0, 26.0, 59.0)]],
+        pier: (v2(0.0, -230.0), SOUTH, 40.0),
+        places: &[("Under-Rim", v2(0.0, -200.0)), ("The Lantern Shell", v2(0.0, 24.0)), ("Its Head", v2(219.0, -243.0))],
+    },
+    Isle {
+        name: "Petalmere", kind: Kind::Petal, at: v2(150.0, 2650.0), size: 640.0, points: 257,
+        plots: &[(v2(0.0, -158.0), 28.0, 3.2), (v2(0.0, 84.0), 22.0, 41.0), (crate::more::PONDS[0].0, crate::more::PONDS[0].1, crate::more::PONDS[0].2), (crate::more::PONDS[1].0, crate::more::PONDS[1].1, crate::more::PONDS[1].2), (crate::more::PONDS[2].0, crate::more::PONDS[2].1, crate::more::PONDS[2].2)],
+        roads: &[&[v3(0.0, -252.0, 1.7), v3(0.0, -220.0, 2.7), v3(0.0, -158.0, 3.2), v3(8.0, -116.0, 6.0), v3(36.0, -76.0, 14.0), v3(20.0, -34.0, 21.0), v3(-24.0, -14.0, 27.0), v3(-30.0, 28.0, 34.0), v3(0.0, 52.0, 40.0), v3(0.0, 66.0, 41.0)]],
+        pier: (v2(0.0, -216.0), SOUTH, 40.0),
+        places: &[("Petal Landing", v2(0.0, -158.0)), ("The Six Roofs", v2(0.0, 84.0)), ("Moon Ponds", v2(84.0, -20.0))],
+    },
+    Isle {
+        name: "Capstead", kind: Kind::Caps, at: v2(2050.0, 1300.0), size: 600.0, points: 241,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (crate::more::OLD_CAP.0, 26.0, 9.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(10.0, -96.0, 4.5), v3(26.0, -50.0, 6.5), v3(12.0, -4.0, 8.0), v3(0.0, 40.0, 9.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Capstead", v2(0.0, -144.0)), ("Old Cap", v2(0.0, 62.0)), ("The Shiners", v2(-90.0, 0.0))],
+    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -238,6 +274,19 @@ impl Isle {
                 low.max(foot(v2(8.0, -38.0), 90.0)).max(foot(crate::far::SPIRES[1].0, 52.0)).max(foot(crate::far::SPIRES[2].0, 58.0)) + edge
             }
             Kind::Brine => round(252.0, 4.0, 1140),
+            Kind::Cutlass => {
+                // torn on the seaward side
+                let torn = (noise(Vec2::new(a.cos() * 3.0 + 5.0, a.sin() * 3.0), 1340) - 0.5) * 70.0 * smooth(-0.5, 0.5, a.sin());
+                round(222.0, 5.2, 1341) + torn
+            }
+            Kind::Shellback => {
+                let q = (p - crate::more::SHELL.0) / crate::more::SHELL.1;
+                let rim = (1.0 - q.length()) * 180.0;
+                // (and a beach by its rim, for the town)
+                rim.max(68.0 - (p - v2(0.0, -196.0)).length() + (fbm(p / 20.0, 1440) - 0.5) * 16.0)
+            }
+            Kind::Petal => round(250.0, 0.4, 1540),
+            Kind::Caps => round(236.0, 2.9, 1640),
             Kind::Ribs => {
                 let q = v2(p.x * 1.42, p.y);
                 226.0 * (1.0 + 0.07 * (3.0 * a + 1.0).sin() + 0.05 * (5.0 * a).sin()) + (fbm(p / 26.0, 1240) - 0.5) * 24.0 - q.length()
@@ -309,6 +358,29 @@ impl Isle {
                 shore(-22.0).min(2.6) + smooth(10.0, 50.0, d) * fbm(p / 40.0, 1107) * 1.4 + hill * smooth(10.0, 40.0, d)
             }
             Kind::Ribs => shore(-22.0) + smooth(10.0, 50.0, d) * (6.5 * smooth(-190.0, 120.0, p.y) + 7.0 * crate::far::dunes(p) * smooth(16.0, 60.0, (p.x - self.street(p.y)).abs())),
+            Kind::Cutlass => {
+                let cliffs = 34.0 * hill(p, v2(0.0, 118.0), 92.0) + 26.0 * ridges(34.0, 1321).powi(2) * smooth(-70.0, 30.0, p.y) + 22.0 * hill(p, v2(-110.0, 10.0), 48.0) + 20.0 * hill(p, v2(116.0, 30.0), 50.0);
+                shore(-23.0) + smooth(6.0, 46.0, d) * (cliffs + fbm(p / 24.0, 1307) * 6.0)
+            }
+            Kind::Shellback => {
+                let t = crate::more::dome(p);
+                let beach = shore(-22.0);
+                if t <= 0.0 { beach } else {
+                    // each plate a little domed, a groove round it
+                    let e = crate::more::scute(p).0;
+                    let plate = 1.7 * smooth(0.0, 9.0, e) - 1.3 * smooth(2.2, 0.0, e);
+                    (57.0 * t.powf(0.62) + plate * smooth(0.0, 0.10, t)).max(beach)
+                }
+            }
+            Kind::Petal => {
+                let r = p.distance(v2(0.0, 84.0)) + (fbm(p / 46.0, 1521) - 0.5) * 40.0;
+                let h = 44.0 * smooth(236.0, 8.0, r) - 2.0;
+                shore(-22.0) + smooth(12.0, 40.0, d) * crate::more::terrace(h.max(0.0)) + smooth(6.0, 26.0, d) * fbm(p / 22.0, 1507) * 0.9
+            }
+            Kind::Caps => {
+                let hills = 15.0 * hill(p, v2(-96.0, 66.0), 62.0) + 12.0 * hill(p, v2(104.0, 40.0), 56.0) + 9.0 * hill(p, v2(10.0, 150.0), 60.0);
+                shore(-22.0) + smooth(10.0, 50.0, d) * (hills + fbm(p / 30.0, 1607) * 7.0)
+            }
             // (never much above the tide)
             Kind::Tangle => if d < 0.0 { (d * 0.10).max(if p.length() < 190.0 { -2.2 } else { -22.0 }) } else { 1.5 * (1.0 - (-d / 9.0).exp()) + smooth(8.0, 30.0, d) * fbm(p / 17.0, 807) * 1.1 },
         };

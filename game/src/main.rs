@@ -6,6 +6,7 @@
 mod bench;
 mod body;
 mod craft;
+mod more;
 mod beasts;
 mod weather;
 mod far;
@@ -215,6 +216,23 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("marrow", 13, [11.0, -76.0], 0.0, 4.0, -4.0, 6.0, ""),
         ("jaws", 13, [-3.0, 88.0], 0.0, 4.0, -8.0, 7.0, ""),
         ("skull", 13, [-34.0, 92.0], 0.0, -38.0, -6.0, 9.0, ""),
+        ("cutlass", 14, [0.0, -205.0], 0.0, 0.0, -3.0, 7.0, ""),
+        ("cutfort", 14, [14.0, 18.0], 20.0, 20.0, -6.0, 8.0, ""),
+        ("cuttown", 14, [4.0, -112.0], 160.0, 160.0, 6.0, 7.0, ""),
+        ("shellsea", 15, [40.0, -190.0], 0.0, -20.0, 6.0, 90.0, "H0"),
+        ("cutsea", 14, [60.0, -228.0], 15.0, 15.0, -2.0, 12.0, ""),
+        ("shellpier", 15, [0.0, -276.0], -8.0, -8.0, -4.0, 8.0, ""),
+        ("shelltop", 15, [14.0, 42.0], 150.0, 150.0, 14.0, 8.0, ""),
+        ("shellroad", 15, [112.0, -40.0], 160.0, 160.0, 10.0, 8.0, ""),
+        ("shellhead", 15, [1.0, -268.0], -80.0, -80.0, -4.0, 9.0, ""),
+        ("petal", 16, [0.0, -196.0], 0.0, 0.0, -4.0, 7.0, ""),
+        ("petalroad", 16, [-24.0, -10.0], -10.0, -10.0, -10.0, 7.0, ""),
+        ("petalpond", 16, [60.0, -32.0], -70.0, -70.0, 8.0, 7.0, ""),
+        ("pagoda", 16, [-26.0, 16.0], -24.0, -24.0, -4.0, 8.0, ""),
+        ("caps", 17, [0.0, -186.0], 0.0, 0.0, -4.0, 7.0, ""),
+        ("oldcap", 17, [2.0, 12.0], 4.0, 4.0, -3.0, 9.0, ""),
+        ("capwild", 17, [24.0, -54.0], 50.0, 50.0, -4.0, 7.0, ""),
+        ("capup", 17, [4.0, -150.0], -150.0, -150.0, -6.0, 7.0, ""),
         ("falls", 10, [0.0, 103.0], 0.0, 0.0, -8.0, 6.0, ""),
         ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         // choosing a trade (C), the workbench (G) and designing at it (V), at the wheel (H, and the way out from the pier), and
@@ -291,7 +309,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if keys.contains('K') || keys.contains('J') {
             if let Some(p) = g.world.resource_mut::<play::Play>() {
                 for f in ["manifest", "ship", "timber", "bread", "wren", "king", "stone1"] { p.story.note(f) }
-                (1..=14).for_each(|n| p.story.note(&format!("bottle{n}")));
+                (1..=18).for_each(|n| p.story.note(&format!("bottle{n}")));
                 p.story.news = None;
                 p.journal = keys.contains('J');
             }

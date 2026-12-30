@@ -28,6 +28,10 @@ pub fn settle(land: &Land) -> Place {
         Kind::Bells => crate::far::bells(&mut p, land),
         Kind::Brine => crate::far::brinefield(&mut p, land),
         Kind::Ribs => crate::far::ribhaven(&mut p, land),
+        Kind::Cutlass => crate::more::cutlass(&mut p, land),
+        Kind::Shellback => crate::more::shellback(&mut p, land),
+        Kind::Petal => crate::more::petalmere(&mut p, land),
+        Kind::Caps => crate::more::capstead(&mut p, land),
         Kind::Driftwood => {}
     }
     p
@@ -761,7 +765,7 @@ fn block(w: f32, d: f32, floors: i32) -> Building {
 }
 
 /// A great gun on its carriage, pointing along -y.
-fn gun(b: &mut Builder, at: Mat4) {
+pub fn gun(b: &mut Builder, at: Mat4) {
     let (_, q, c) = at.to_scale_rotation_translation();
     b.boxr(Surface::Timber, c + q * Vec3::new(0.0, 0.4, 0.55), Vec3::new(1.5, 2.8, 0.6), q);
     let up = q * Quat::from_rotation_x(-0.10);

@@ -23,7 +23,7 @@ const SHOVE: f32 = 0.085;
 /// How near her berth she has to be to be brought alongside.
 pub const ALONGSIDE: f32 = 75.0;
 /// The part of the sea there's a chart of: its middle, and how far it goes each way.
-const EDGE: (Vec2, Vec2) = (Vec2::new(1060.0, -1145.0), Vec2::new(3000.0, 4205.0));
+const EDGE: (Vec2, Vec2) = (Vec2::new(560.0, -1000.0), Vec2::new(3500.0, 4350.0));
 
 /// At the wheel.
 #[derive(Clone, Debug)]

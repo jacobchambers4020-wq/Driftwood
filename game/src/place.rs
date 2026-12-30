@@ -299,7 +299,7 @@ impl Ready {
         let mut tufts = Vec::new();
         let across = isle.size * 0.72;
         let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
-        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
+        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Shellback { 6.0 } else if isle.kind == Kind::Cutlass { 16.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
         for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
             // (cheapest questions first)
@@ -387,7 +387,7 @@ pub struct Kit {
 type Tint = Option<Kind>;
 
 fn tint(k: Kind) -> Tint {
-    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs).then_some(k)
+    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps).then_some(k)
 }
 
 /// A surface's colour on one of them, and how rough it is.
@@ -414,6 +414,31 @@ fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
         (Kind::Ribs, Surface::Plaster) => [0.92, 0.74, 0.54, 0.95],
         (Kind::Ribs, Surface::Rock) => [1.0, 0.86, 0.66, 0.95],
         (Kind::Ribs, Surface::Awning) => [1.05, 0.50, 0.30, 0.95],
+        // pirates: black cloth, tarred boards, red rock
+        (Kind::Cutlass, Surface::Slate) => [0.10, 0.10, 0.12, 0.95],
+        (Kind::Cutlass, Surface::Snow) => [0.50, 0.42, 0.31, 0.85],
+        (Kind::Cutlass, Surface::Banner) => [0.16, 0.14, 0.16, 0.95],
+        (Kind::Cutlass, Surface::Shutter) => [0.62, 0.16, 0.13, 0.75],
+        (Kind::Cutlass, Surface::Timber) => [1.05, 0.86, 0.70, 0.85],
+        // the old turtle's own hide; pearl and rose on it
+        (Kind::Shellback, Surface::Rock) => [0.50, 0.66, 0.52, 0.75],
+        (Kind::Shellback, Surface::Plaster) => [1.02, 0.72, 0.58, 0.38],
+        (Kind::Shellback, Surface::Snow) => [0.56, 0.86, 0.94, 0.35],
+        (Kind::Shellback, Surface::Frame) => [1.02, 0.94, 0.90, 0.30],
+        (Kind::Shellback, Surface::Terracotta) => [1.30, 0.66, 0.60, 0.7],
+        // blossom, vermilion, blue-green tiles, pond water
+        (Kind::Petal, Surface::Bloom) => [1.30, 1.02, 1.12, 0.9],
+        (Kind::Petal, Surface::Terracotta) => [1.45, 0.36, 0.26, 0.55],
+        (Kind::Petal, Surface::Slate) => [0.42, 0.86, 0.82, 0.45],
+        (Kind::Petal, Surface::Shutter) => [0.10, 0.42, 0.40, 0.06],
+        // caps: scarlet, teal, amber, violet; pale flesh
+        (Kind::Caps, Surface::Terracotta) => [1.35, 0.30, 0.24, 0.42],
+        (Kind::Caps, Surface::Shutter) => [0.16, 0.62, 0.60, 0.42],
+        (Kind::Caps, Surface::Gold) => [1.10, 0.62, 0.22, 0.45],
+        (Kind::Caps, Surface::Slate) => [0.92, 0.52, 1.30, 0.42],
+        (Kind::Caps, Surface::Plaster) => [1.04, 0.96, 0.82, 0.8],
+        (Kind::Caps, Surface::Frame) => [1.0, 0.88, 0.76, 0.8],
+        (Kind::Caps, Surface::Snow) => [1.0, 0.94, 0.80, 0.8],
         _ => return None,
     })
 }
@@ -589,11 +614,14 @@ impl Kit {
             s.held.2.push(set);
             // (on a strong card, trees have all their leaves close by)
             let leaves = k == 3 && !self.near_trees.is_empty();
+            // (Petalmere's are in blossom: what would be green is pink)
+            let bloom = |m: Material| if isle.kind == Kind::Petal && k == 3 && m.color[1] > m.color[0] { Material { color: [0.80, 0.33, 0.44, 1.0], ..m } } else { m };
             for &(mesh, material) in self.near_trees.iter().filter(|_| leaves) {
-                s.copies.push(Instanced { mesh, material, set, max_distance: 75.0, min_distance: 0.0, crowd: None });
+                s.copies.push(Instanced { mesh, material: bloom(material), set, max_distance: 75.0, min_distance: 0.0, crowd: None });
             }
             let near = if low { 26.0 } else { 0.0 };
             for &(mesh, less, material) in &self.grown[k] {
+                let material = bloom(material);
                 if leaves {
                     s.copies.push(Instanced { mesh, material, set, max_distance: 0.0, min_distance: 75.0, crowd: None });
                     continue;
