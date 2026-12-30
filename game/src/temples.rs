@@ -206,9 +206,9 @@ fn my_ship(w: &World, p: Vec2, near: f32) -> Option<(Vec3, f32)> {
     (spot.0.truncate().distance(p) < near + plan(hull).long * 0.5).then(|| (spot.0 + Quat::from_rotation_z(spot.1) * Vec3::new(0.0, plan(hull).helm.x, plan(hull).helm.y + 0.03), spot.1))
 }
 
-/// Whether somebody swimming here is held up: over a temple, or by their own ship at anchor. (No current there, and they don't tire.)
+/// Whether somebody swimming here is held up: over a temple, or by their own ship at anchor near one. (No current there, and they don't tire.)
 pub fn held_up(w: &World, p: Vec2) -> bool {
-    over(w, p, 32.0) || my_ship(w, p, 26.0).is_some()
+    over(w, p, 32.0) || over(w, p, 110.0) && my_ship(w, p, 26.0).is_some()
 }
 
 /// Where a swimmer who's had enough is put: aboard, if her ship's by.
