@@ -244,8 +244,9 @@ fn holds(h: &Helm, to: usize) -> f32 {
     let lined = off.dot(way) > 0.0 && off.perp_dot(way).abs() < 45.0 + off.dot(way) * 0.35;
     let mut aim = if lined { end - way * long * 0.5 } else { end + way * 90.0 };
     let mut nearest_in_way = f32::MAX;
+    let d = aim - h.at;
     for (n, o) in ISLES.iter().enumerate() {
-        let (d, m) = (aim - h.at, o.at() - h.at);
+        let m = o.at() - h.at;
         let r = o.size * if n == to { 0.42 } else { 0.52 };
         let on = d.normalize_or_zero();
         let along = m.dot(on);

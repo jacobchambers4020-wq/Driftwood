@@ -512,16 +512,16 @@ fn sail_to(g: &mut Game, to: usize) {
         near |= h.at.distance(clear) < 60.0;
         // round the outside of any isle that's in the way
         let mut aim = if near { end - way * long * 0.5 } else { clear };
-        for (n, i) in ISLES.iter().enumerate() {
-            let (d, m) = (aim - h.at, i.at() - h.at);
+        let d = aim - h.at;
+        let blocks = ISLES.iter().enumerate().filter(|_| !near).filter_map(|(n, i)| {
+            let m = i.at() - h.at;
             let r = i.size * if n == to { 0.42 } else { 0.52 };
             let along = m.dot(d.normalize_or_zero());
             let off = m - d.normalize_or_zero() * along;
-            if !near && along > 0.0 && along < d.length() && off.length() < r && m.length() > 30.0 {
-                aim = i.at() - off.normalize_or(Vec2::Y) * (r + 60.0);
-                break;
-            }
-        }
+            (along > 0.0 && along < d.length() && off.length() < r && m.length() > 30.0).then(|| (along, i.at() - off.normalize_or(Vec2::Y) * (r + 60.0)))
+        });
+        // (the nearest of them first)
+        if let Some((_, round)) = blocks.min_by(|a, b| a.0.total_cmp(&b.0)) { aim = round }
         let turn = (heading(aim - h.at) - h.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
         key(g, K::KeyA, turn > 0.06);
         key(g, K::KeyD, turn < -0.06);
