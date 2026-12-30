@@ -25,6 +25,8 @@ mod save;
 mod sea;
 mod settle;
 mod ship;
+mod sky;
+mod towns;
 #[cfg(test)]
 mod tests;
 mod story;
@@ -244,6 +246,38 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("capwild", 17, [24.0, -54.0], 50.0, 50.0, -4.0, 7.0, ""),
         ("capup", 17, [4.0, -150.0], -150.0, -150.0, -6.0, 7.0, ""),
         ("falls", 10, [0.0, 103.0], 0.0, 0.0, -8.0, 6.0, ""),
+        ("peaks", 18, [0.0, -330.0], 0.0, 0.0, 9.0, 150.0, ""),
+        ("peaksea", 18, [330.0, -330.0], 0.0, 42.0, 5.0, 60.0, ""),
+        ("peakback", 18, [-60.0, 400.0], 0.0, 186.0, 12.0, 90.0, ""),
+        ("crowncourt", 18, [0.0, -40.0], 0.0, 0.0, 2.0, 9.0, ""),
+        ("crowncastle", 18, [0.0, -56.0], 0.0, 0.0, -4.0, 30.0, ""),
+        ("crownhall", 18, [0.0, 17.0], 0.0, 0.0, 4.0, 6.0, ""),
+        ("hero", 18, [-180.0, -128.0], 0.0, -56.0, -9.0, 7.0, ""),
+        ("hero2", 18, [-171.0, 146.0], 0.0, -128.0, -4.0, 5.0, ""),
+        ("hero3", 18, [170.0, -126.0], 0.0, 52.0, -8.0, 7.0, ""),
+        ("fallsup", 18, [150.0, -106.0], 0.0, 60.0, -4.0, 4.0, ""),
+        ("fallfoot", 18, [118.0, -118.0], 0.0, 30.0, 2.0, 7.0, ""),
+        ("lookeast", 18, [280.0, 128.0], 0.0, -90.0, 3.0, 5.0, ""),
+        ("looksouth", 18, [214.0, 102.0], 0.0, 180.0, 3.0, 5.0, ""),
+        ("birds1", 18, [22.0, -10.0], 0.0, 0.0, 3.0, 2.2, "P0"),
+        ("birds2", 18, [22.0, -10.0], 0.0, 0.0, 3.0, 2.2, "P1"),
+        ("crownside", 18, [18.0, -28.0], 0.0, 28.0, 3.0, 9.0, ""),
+        ("crownview", 18, [0.0, -52.0], 0.0, 0.0, 28.0, 46.0, ""),
+        ("king", 18, [0.4, 31.2], 0.0, 18.0, 4.0, 2.6, ""),
+        ("crowndock", 18, [3.0, -172.0], 0.0, 4.0, 6.0, 24.0, ""),
+        ("zephyr", 18, [3.0, -148.6], 0.0, -20.0, 4.0, 2.8, ""),
+        ("skybridge", 18, [-28.0, 74.0], 0.0, 20.0, 8.0, 14.0, ""),
+        ("forgepeak", 18, [-308.0, 38.0], 0.0, -8.0, 14.0, 16.0, ""),
+        ("windwatch", 18, [241.0, 122.0], 0.0, -10.0, 9.0, 16.0, ""),
+        ("gardenpeak", 18, [95.0, 196.0], 0.0, 0.0, 14.0, 22.0, ""),
+        ("redvillage", 18, [-205.0, 132.0], 0.0, 0.0, 14.0, 18.0, ""),
+        ("tradepeak", 18, [-75.0, 194.0], 0.0, 4.0, 12.0, 20.0, ""),
+        ("harborbluff", 18, [-205.0, -158.0], 0.0, 0.0, 12.0, 20.0, ""),
+        ("lanternbluff", 18, [205.0, -160.0], 0.0, 0.0, 12.0, 20.0, ""),
+        ("seacave", 18, [-238.0, 214.0], 0.0, 200.0, 4.0, 10.0, ""),
+        ("belttop", 18, [0.0, -60.0], 0.0, 180.0, 24.0, 12.0, ""),
+        ("starts", 0, [0.0, -101.0], 0.0, 158.0, 3.0, 4.0, "S"),
+        ("southmap", 18, [0.0, -140.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         // choosing a trade (C), the workbench (G) and designing at it (V), at the wheel (H, and the way out from the pier), and
         // coming alongside (N)
@@ -313,7 +347,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
-            t.translation = Vec3::new(at[0], at[1], if name == "aboard" { 3.2 } else { ground.max(-1.0) + 1.0 });
+            t.translation = Vec3::new(at[0], at[1], if name == "aboard" { 3.2 } else if name == "crownhall" || name == "king" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
         }
         if let Some(p) = g.world.resource_mut::<play::Play>() {
             p.yaw = yaw.to_radians();
@@ -398,6 +432,29 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if keys == "Q" {
             for _ in 0..4 { g.tick(1.0 / 60.0) }
             fish::bring_shark(&mut g.world, glam::Vec2::new(at[0] + 5.0, at[1] - 1.0), 0.5);
+        }
+        if let Some(k) = keys.strip_prefix('P').and_then(|k| k.parse::<usize>().ok()) {
+            // the bird folk in a row, five at a time
+            let set: Vec<&str> = [["aeron", "zephyr", "rook_guard", "bran", "sable"], ["skyguard", "pico", "gale", "plume", "tansy"]][k].to_vec();
+            let mut to = Vec::new();
+            if let Some(p) = g.world.resource_mut::<play::Play>() {
+                for q in &mut p.people {
+                    let story::Who::Local(n) = q.who else { continue };
+                    let Some(i) = set.iter().position(|s| *s == story::LOCALS[n as usize].part) else { continue };
+                    q.at = lands[18].on(glam::Vec2::new(at[0] - isles::ISLES[18].at().x + (i as f32 - 2.0) * 0.92, at[1] - isles::ISLES[18].at().y + 2.6)) + isles::ISLES[18].at().extend(0.0);
+                    (q.home, q.yaw) = (std::f32::consts::PI, std::f32::consts::PI);
+                    to.push((q.root, q.at));
+                }
+            }
+            for (e, a) in to { if let Some(t) = g.world.get_mut::<Transform>(e) { t.translation = a } }
+            // (nobody in front of them)
+            let parts = g.world.resource::<play::Play>().and_then(|p| g.world.get::<body::Figure>(p.figure)).map(|f| f.parts.clone()).unwrap_or_default();
+            for e in parts { g.world.insert(e, hearth_game::Hidden) }
+            if let Some(t) = g.world.get_mut::<Transform>(captain) { t.translation += Vec3::new(-0.35, 0.0, -0.25) }
+            if let Some(o) = g.world.get_mut::<Orbit>(camera) { (o.min_distance, o.distance, o.look_at) = (0.4, 0.6, Vec3::new(0.38, 0.0, 0.45)) }
+        }
+        if keys == "S" {
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.starting = Some(1) }
         }
         if keys == "C" {
             if let Some(p) = g.world.resource_mut::<play::Play>() { p.choosing = Some(0) }

@@ -1,6 +1,6 @@
 //! What's drawn over the game: a compass, the quest, stamina, talk, the map and the pause screen.
 
-use crate::isles::{Kind, ISLES};
+use crate::isles::{Kind, ISLES, SEAS};
 use crate::land::Land;
 use crate::play::{heading, where_is, Play, PAGE};
 use crate::bench::{list, NEEDS, STUFF};
@@ -42,17 +42,13 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
     egui::ColorImage::new([n, n], out)
 }
 
-/// How far across the chart of the whole sea is, and its middle.
-const CHART: f32 = 12400.0;
-const CHART_MID: glam::Vec2 = glam::Vec2::new(500.0, -1200.0);
-
 /// The chart of this part of the sea: every isle where it lies, and the Great Wall.
-fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
+fn chart(lands: &[Land], n: usize, sea: usize) -> egui::ColorImage {
     let mut out = Vec::with_capacity(n * n);
     let ink = |c: [f32; 3], k: f32| Color32::from_rgb((c[0] * k).min(255.0) as u8, (c[1] * k).min(255.0) as u8, (c[2] * k).min(255.0) as u8);
     for y in (0..n).rev() {
         for x in 0..n {
-            let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * CHART + CHART_MID;
+            let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * SEAS[sea].2 + SEAS[sea].1;
             // (not the one that swims)
             let off = |n: usize| q.distance(ISLES[n].at()) - ISLES[n].size * 0.5;
             let i = (0..ISLES.len()).filter(|n| *n != crate::roam::TURTLE).min_by(|&a, &b| off(a).total_cmp(&off(b))).unwrap_or(0);
@@ -79,6 +75,8 @@ fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
                     Kind::Cutlass => ink([164.0, 104.0, 78.0], light),
                     Kind::Shellback => ink([146.0, 126.0, 74.0], light),
                     Kind::Petal => ink([222.0, 158.0, 172.0], light),
+                    Kind::Peaks if h < 24.0 => ink([150.0, 132.0, 108.0], light),
+                    Kind::Peaks => ink([150.0, 172.0, 104.0], light),
                     Kind::Caps => ink([176.0, 96.0, 92.0], light),
                     Kind::Lantern => ink([232.0, 214.0, 168.0], light),
                     _ if h > 2.2 => ink([158.0, 166.0, 98.0], light),
@@ -101,10 +99,10 @@ fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
 }
 
 pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static {
-    // (made side by side: there are a few)
+    // (made side by side: there are a few; each isle's, then each sea's)
     let pictures: Vec<egui::ColorImage> = std::thread::scope(|s| {
         let mut all: Vec<_> = lands.iter().map(|l| s.spawn(move || map_picture(l, 512))).collect();
-        all.push(s.spawn(move || chart(lands, 640)));
+        (0..SEAS.len()).for_each(|k| all.push(s.spawn(move || chart(lands, 640, k))));
         all.into_iter().filter_map(|t| t.join().ok()).collect()
     });
     let mut maps: Vec<Option<egui::TextureHandle>> = vec![None; pictures.len()];
@@ -122,6 +120,10 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
 
         if let (Some(row), false) = (p.choosing, p.paused) {
             classes(&g, r, u, row);
+            return;
+        }
+        if let (Some(row), false) = (p.starting, p.paused) {
+            starts(&g, r, u, row);
             return;
         }
 
@@ -237,8 +239,11 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         if p.map > 0 || p.ferry {
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(170));
             let whole = p.map == 2 || p.ferry;
-            let (n, isle) = (if whole { ISLES.len() } else { p.isle }, &ISLES[p.isle]);
-            let (mid, across) = if whole { (CHART_MID, CHART) } else { (isle.at(), isle.size) };
+            // (the sea the list's page is of, or the one you're in)
+            let sea = if p.ferry && !p.shuttle { crate::isles::sea_of(ISLES[(p.page * PAGE).min(ISLES.len() - 1)].at()) } else { crate::isles::sea_of(at.truncate()) };
+            let whole = whole && !p.shuttle;
+            let (n, isle) = (if whole { ISLES.len() + sea } else { p.isle }, &ISLES[p.isle]);
+            let (mid, across) = if whole { (SEAS[sea].1, SEAS[sea].2) } else { (isle.at(), isle.size) };
             let s = r.height() * 0.80;
             let b = Rect::from_center_size(r.center() + vec2(if p.ferry { 120.0 * u } else { 0.0 }, 8.0 * u), vec2(s, s));
             // (the ferryman's list is everybody's, his chart isn't)
@@ -252,38 +257,46 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             if !reads {
             } else if whole {
                 // where the turtle was when it was last seen
-                if let Some(q) = w.resource::<crate::roam::Roams>().and_then(|r| r.seen) {
+                if let Some(q) = w.resource::<crate::roam::Roams>().and_then(|r| r.seen).filter(|_| sea == 0) {
                     let c = on(q);
                     for (dx, dy, s) in [(6.0f32, 7.5f32, 3.6f32), (-9.0, 3.0, 2.8), (9.0, -2.0, 2.8), (-6.0, -7.0, 2.6), (6.0, -8.0, 2.6)] { g.circle_filled(c + vec2(dx, dy) * u, s * u, Color32::from_rgb(108, 132, 104)); }
                     g.circle(c, 9.0 * u, Color32::from_rgb(150, 122, 68), Stroke::new(1.5 * u, Color32::from_rgb(84, 64, 34)));
                     words(&g, c + vec2(0.0, 19.0 * u), Align2::CENTER_CENTER, "Old Shellback, last seen", 13.0 * u, CREAM);
                 }
-                for i in ISLES.iter().filter(|i| i.kind != Kind::Shellback) {
+                for i in ISLES.iter().filter(|i| i.kind != Kind::Shellback && crate::isles::sea_of(i.at()) == sea) {
                     let down = if i.kind == Kind::Concord { 0.0 } else { i.size * 0.5 / across * s + 9.0 * u };
                     words(&g, on(i.at()) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
+                if sea == 1 {
+                    words(&g, on(glam::Vec2::new(-1500.0, -11700.0)), Align2::CENTER_CENTER, "S O U T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                    words(&g, on(glam::Vec2::new(300.0, -7040.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
+                } else {
                 words(&g, on(glam::Vec2::new(5230.0, 2700.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
                 words(&g, on(glam::Vec2::new(-3900.0, 4350.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
                 words(&g, on(glam::Vec2::new(300.0, -4660.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
                 words(&g, on(glam::Vec2::new(300.0, -6830.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
                 words(&g, on(glam::Vec2::new(300.0, -5700.0)), Align2::CENTER_CENTER, "T H E   W I L D   W A T E R", 20.0 * u, CREAM);
+                }
             } else {
                 for (n, q) in isle.places {
                     words(&g, on(isle.at() + *q), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
                 }
             }
             if !p.ferry {
-                words(&g, pos2(b.center().x, b.top() - 22.0 * u), Align2::CENTER_CENTER, if whole { "The East Sea" } else { isle.name }, 20.0 * u, GOLD);
+                words(&g, pos2(b.center().x, b.top() - 22.0 * u), Align2::CENTER_CENTER, if whole { SEAS[sea].0 } else { isle.name }, 20.0 * u, GOLD);
                 words(&g, pos2(b.center().x, b.bottom() + 20.0 * u), Align2::CENTER_CENTER, if whole { "[Tab] put it away" } else { "[Tab] the whole sea" }, 13.0 * u, CREAM);
             } else {
                 let x = b.left() - 280.0 * u;
-                words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, if p.laying { "Lay a course" } else { "Where to?" }, 26.0 * u, GOLD);
-                for (row, (k, i)) in ISLES.iter().enumerate().skip(p.page * PAGE).take(PAGE).enumerate() {
+                words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, if p.laying { "Lay a course" } else if p.shuttle { "Which dock?" } else { "Where to?" }, 26.0 * u, GOLD);
+                for (row, q) in crate::sky::PEAKS.iter().enumerate().filter(|_| p.shuttle) {
+                    words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}", row + 1, q.name), 18.0 * u, CREAM);
+                }
+                for (row, (k, i)) in ISLES.iter().enumerate().filter(|_| !p.shuttle).skip(p.page * PAGE).take(PAGE).enumerate() {
                     let here = k == p.isle;
                     words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", row + 1, i.name, if here { "  (here)" } else if k == crate::roam::TURTLE { "  (somewhere)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
                 }
-                words(&g, pos2(x, r.center().y + 150.0 * u), Align2::LEFT_CENTER, "0   More isles", 18.0 * u, GOLD);
-                if !p.laying && ship.is_some_and(|s| s.owned && s.lies != Lies::Pier(p.isle)) {
+                if !p.shuttle { words(&g, pos2(x, r.center().y + 150.0 * u), Align2::LEFT_CENTER, "0   More isles", 18.0 * u, GOLD) }
+                if !p.laying && !p.shuttle && ship.is_some_and(|s| s.owned && s.lies != Lies::Pier(p.isle)) {
                     words(&g, pos2(x, r.center().y + 182.0 * u), Align2::LEFT_CENTER, "Q   Send for your ship", 18.0 * u, GOLD);
                 }
                 words(&g, pos2(x, r.center().y + 218.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
@@ -339,6 +352,25 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             }
         }
     }
+}
+
+/// Which of the four seas does it begin in?
+fn starts(g: &egui::Painter, r: Rect, u: f32, row: usize) {
+    g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(150));
+    let b = Rect::from_center_size(r.center(), vec2(640.0, 396.0) * u);
+    g.rect_filled(b, CornerRadius::same(10), INK);
+    g.rect_stroke(b, CornerRadius::same(10), Stroke::new(1.5 * u, GOLD.gamma_multiply(0.6)), egui::StrokeKind::Inside);
+    words(g, b.center_top() + vec2(0.0, 36.0 * u), Align2::CENTER_CENTER, "Where does it begin?", 28.0 * u, GOLD);
+    for (k, (name, sea, about, isle)) in crate::play::STARTS.iter().enumerate() {
+        let y = b.top() + (100.0 + k as f32 * 66.0) * u;
+        let (on, dim) = (k == row, if isle.is_some() { 1.0 } else { 0.45 });
+        if on {
+            g.rect_filled(Rect::from_min_max(pos2(b.left() + 16.0 * u, y - 30.0 * u), pos2(b.right() - 16.0 * u, y + 30.0 * u)), CornerRadius::same(6), GOLD.gamma_multiply(0.18));
+        }
+        words(g, pos2(b.left() + 34.0 * u, y - 11.0 * u), Align2::LEFT_CENTER, &format!("{}   {}, {}", k + 1, name, sea), 20.0 * u, if on { GOLD } else { CREAM }.gamma_multiply(dim));
+        words(g, pos2(b.left() + 62.0 * u, y + 13.0 * u), Align2::LEFT_CENTER, about, 14.5 * u, CREAM.gamma_multiply(dim * if on { 1.0 } else { 0.7 }));
+    }
+    words(g, b.center_bottom() - vec2(0.0, 24.0 * u), Align2::CENTER_CENTER, "[W S] choose    [E] begin", 13.0 * u, CREAM.gamma_multiply(0.85));
 }
 
 /// What were you, before you were a captain?

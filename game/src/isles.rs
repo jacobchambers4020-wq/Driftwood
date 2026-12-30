@@ -41,6 +41,8 @@ pub enum Kind {
     Petal,
     /// Giant mushrooms.
     Caps,
+    /// Eight mountains straight up out of the sea, and the bird folk's castle on the highest.
+    Peaks,
 }
 
 pub struct Isle {
@@ -84,7 +86,7 @@ pub const CONCORD: Vec2 = v2(5200.0, 100.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 18] = [
+pub static ISLES: [Isle; 19] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, home: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -222,6 +224,17 @@ pub static ISLES: [Isle; 18] = [
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
         places: &[("Capstead", v2(0.0, -144.0)), ("Old Cap", v2(0.0, 62.0)), ("The Shiners", v2(-90.0, 0.0))],
     },
+    Isle {
+        // (the South Sea's starter island; its shape and everything on it are in sky.rs)
+        name: "Sky Peak Island", kind: Kind::Peaks, home: v2(300.0, -9500.0), size: 880.0, points: 341,
+        plots: &[(v2(0.0, -140.0), 16.0, 2.8), (v2(-205.0, 82.0), 9.0, 2.6), (v2(-75.0, 140.0), 9.0, 2.6), (v2(-310.0, -16.0), 9.0, 2.6), (v2(245.0, 59.0), 9.0, 2.6), (v2(95.0, 138.0), 9.0, 2.6), (v2(-205.0, -186.0), 9.0, 2.6), (v2(205.0, -190.0), 9.0, 2.6),
+            (v2(-205.0, 150.0), 27.0, 74.0), (v2(-75.0, 215.0), 31.0, 84.0), (v2(0.0, 0.0), 55.0, 118.0), (v2(-310.0, 50.0), 27.0, 68.0), (v2(245.0, 130.0), 29.0, 76.0), (v2(95.0, 215.0), 33.0, 82.0), (v2(-205.0, -130.0), 29.0, 26.0), (v2(205.0, -130.0), 33.0, 28.0),
+            // (the caves' ledges: nothing's strewn in front of them)
+            (v2(-235.9, 209.5), 13.0, 1.5), (v2(-374.2, 39.7), 13.0, 1.5), (v2(129.5, 282.7), 13.0, 1.5), (v2(263.3, -121.2), 13.0, 1.5)],
+        roads: &[&[v3(0.0, -158.0, 1.8), v3(0.0, -150.0, 2.6), v3(0.0, -140.0, 2.8)]],
+        pier: (v2(0.0, -146.0), SOUTH, 64.0),
+        places: &[("Crown Peak", v2(0.0, 0.0)), ("Human Village", v2(-205.0, 150.0)), ("Trading Village", v2(-75.0, 215.0)), ("Forge Peak", v2(-310.0, 50.0)), ("Windwatch", v2(245.0, 130.0)), ("Garden Peak", v2(95.0, 215.0)), ("Harbor Bluff", v2(-205.0, -130.0)), ("Lantern Bluff", v2(205.0, -130.0))],
+    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -292,6 +305,7 @@ impl Isle {
             }
             Kind::Petal => round(250.0, 0.4, 1540),
             Kind::Caps => round(236.0, 2.9, 1640),
+            Kind::Peaks => crate::sky::inland(p),
             Kind::Ribs => {
                 let q = v2(p.x * 1.42, p.y);
                 226.0 * (1.0 + 0.07 * (3.0 * a + 1.0).sin() + 0.05 * (5.0 * a).sin()) + (fbm(p / 26.0, 1240) - 0.5) * 24.0 - q.length()
@@ -325,6 +339,7 @@ impl Isle {
                 shore(-22.0) + smooth(10.0, 70.0, d) * (hills * (0.72 + 0.40 * ridges(38.0, 321)) + fbm(p / 40.0, 307) * 9.0)
             }
             Kind::Concord => return self.concord(p),
+            Kind::Peaks => return crate::sky::height(p, d),
             Kind::Halcyon => {
                 let hills = 27.0 * hill(p, v2(0.0, 66.0), 78.0) + 44.0 * hill(p, v2(-120.0, 130.0), 62.0) + 34.0 * hill(p, v2(136.0, 104.0), 58.0);
                 shore(-22.0) + smooth(12.0, 70.0, d) * (hills * (0.8 + 0.3 * ridges(40.0, 521)) + fbm(p / 40.0, 507) * 5.0)
@@ -457,6 +472,14 @@ impl Isle {
         }
         (p.length() > self.size * 0.5 - 14.0).then(|| p.normalize())
     }
+}
+
+/// The seas there's a chart of: their names, the middle of the chart, and how far across it is.
+pub const SEAS: [(&str, Vec2, f32); 2] = [("The East Sea", v2(500.0, -1200.0), 12400.0), ("The South Sea", v2(300.0, -9500.0), 5200.0)];
+
+/// Which sea a place is in: the Wild Water's middle is the line between them.
+pub fn sea_of(p: Vec2) -> usize {
+    (p.y < -5700.0) as usize
 }
 
 /// The isle nearest a place in the world.

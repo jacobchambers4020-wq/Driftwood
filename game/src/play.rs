@@ -82,6 +82,15 @@ pub struct Play {
     pub ferry: bool,
     /// Whether the list of isles is the chart table's (a course to lay), not the ferryman's.
     pub laying: bool,
+    /// Whether it's the shuttle's (Sky Peak's own docks).
+    pub shuttle: bool,
+    /// Choosing which of the starter islands to begin on: the row.
+    pub starting: Option<usize>,
+    /// Sky Peak's conveyors, bottom to top, and which one's being ridden: whether up, and how far along.
+    pub belts: Vec<Vec<Vec3>>,
+    pub riding: Option<(usize, bool, f32)>,
+    /// And which way its waterfalls run.
+    pub runs: Vec<Vec<Vec3>>,
     /// Which page of the ferry's list is up.
     pub page: usize,
     /// The isle you're at (the last one, out at sea).
@@ -110,13 +119,33 @@ fn look_of(who: Who) -> Look {
         Kin::Angler => (&["angler", "webbed", "bare_legs", "coat"], &["angler", "webbed", "bare_legs", "shirt"], [([98, 74, 96], [168, 84, 104]), ([72, 82, 104], [120, 150, 170]), ([118, 78, 66], [196, 120, 80])]),
         Kin::Octopus => (&["octopus", "webbed", "bare_legs", "coat"], &["octopus", "webbed", "bare_legs", "shirt"], [([186, 88, 72], [240, 204, 176]), ([140, 96, 158], [226, 200, 226]), ([92, 140, 150], [222, 222, 196])]),
         Kin::Eel => (&["eel", "webbed", "bare_legs", "coat"], &["eel", "webbed", "bare_legs", "shirt"], [([112, 128, 70], [176, 150, 70]), ([82, 104, 112], [210, 182, 92]), ([134, 104, 66], [204, 120, 66])]),
+        // (down, quills)
+        Kin::Eagle | Kin::Hawk | Kin::Owl | Kin::Falcon | Kin::Raven | Kin::Macaw => return skyborn(who, l),
         Kin::Puffer => (&["puffer", "webbed", "bare_legs", "coat"], &["puffer", "webbed", "bare_legs", "shirt"], [([206, 172, 96], [236, 188, 74]), ([196, 148, 116], [236, 132, 92]), ([146, 166, 120], [232, 206, 96])]),
     };
     let (skin, fin) = colours[k % 3];
     Look { pieces: if l.pieces.contains(&"coat") { coat } else { plain }, skin, fin, head: [1.06; 3], build: stature(who.kin()).1, ..l }
 }
 
-/// How tall a kind stands against people, and how it's built (chest, arms, legs). Fish folk are bigger and stronger than people.
+/// The Skyborn: each their own head, wings and talons, and what they wear. (Zephyr, Rook, Sable and the King as Jacob drew them.)
+fn skyborn(who: Who, l: Look) -> Look {
+    let Who::Local(n) = who else { return l };
+    let build = [1.03, 1.05, 1.0];
+    match LOCALS[n as usize].part {
+        "aeron" => Look { pieces: &["eagle", "crown", "wings", "gloves", "talons", "coat", "epaulettes"], skin: [246, 240, 226], fin: [220, 186, 112], coat: [18, 112, 112], trim: [232, 190, 92], vest: [226, 216, 190], shirt: [240, 232, 214], trousers: [232, 224, 204], head: [1.24; 3], build: [1.14, 1.12, 1.02], ..l },
+        "zephyr" => Look { pieces: &["eagle", "scarf", "quiver", "wings", "gloves", "talons", "shirt"], skin: [240, 234, 222], fin: [176, 160, 142], trim: [74, 128, 84], shirt: [112, 84, 56], trousers: [92, 102, 58], head: [1.10; 3], build, ..l },
+        "skyguard" => Look { pieces: &["falcon", "spear", "wings", "gloves", "talons", "coat", "epaulettes"], skin: [98, 108, 128], fin: [92, 102, 122], coat: [20, 104, 108], trim: [226, 186, 96], vest: [206, 196, 170], trousers: [216, 206, 184], head: [1.14; 3], build: [1.14, 1.12, 1.02], ..l },
+        "rook_guard" => Look { pieces: &["hawk", "scarf", "spear", "wings", "gloves", "talons", "coat", "epaulettes"], skin: [150, 98, 58], fin: [128, 104, 84], coat: [58, 68, 92], trim: [58, 108, 190], vest: [150, 116, 76], trousers: [96, 78, 58], head: [1.16; 3], build: [1.14, 1.12, 1.02], ..l },
+        "bran" => Look { pieces: &["raven", "goggles", "wings", "gloves", "talons", "shirt"], skin: [40, 42, 56], fin: [46, 50, 72], shirt: [168, 72, 44], trousers: [74, 62, 56], head: [1.14; 3], build: [1.14, 1.12, 1.02], ..l },
+        "sable" => Look { pieces: &["owl", "goggles", "satchel", "wings", "gloves", "talons", "shirt"], skin: [226, 212, 190], fin: [122, 98, 78], shirt: [86, 98, 58], trousers: [112, 88, 62], head: [1.10; 3], build, ..l },
+        "pico" => Look { pieces: &["macaw", "satchel", "wings", "gloves", "talons", "shirt"], skin: [206, 44, 34], fin: [38, 104, 190], shirt: [238, 196, 84], trousers: [62, 104, 96], head: [1.14; 3], build, ..l },
+        "gale" => Look { pieces: &["falcon", "scarf", "wings", "gloves", "talons", "shirt"], skin: [186, 132, 84], fin: [168, 124, 88], trim: [186, 72, 62], shirt: [202, 190, 164], trousers: [86, 82, 98], head: [1.04; 3], build: [1.02, 1.04, 0.98], ..l },
+        "plume" => Look { pieces: &["macaw", "scarf", "wings", "gloves", "talons", "coat"], skin: [66, 148, 74], fin: [226, 178, 52], trim: [240, 220, 170], coat: [122, 58, 116], trousers: [92, 72, 88], head: [1.12; 3], build, ..l },
+        _ => Look { pieces: &["hornowl", "satchel", "wings", "gloves", "talons", "coat"], skin: [186, 142, 98], fin: [142, 100, 66], coat: [128, 74, 58], trim: [214, 180, 110], trousers: [120, 104, 84], head: [1.10; 3], build, ..l },
+    }
+}
+
+/// How tall a kind stands against people, and how it's built (chest, arms, legs). Fish folk are bigger and stronger than people, bird folk a little smaller.
 pub fn stature(k: Kin) -> (f32, [f32; 3]) {
     match k {
         Kin::Human => (1.0, [1.0; 3]),
@@ -126,6 +155,12 @@ pub fn stature(k: Kin) -> (f32, [f32; 3]) {
         Kin::Octopus => (1.12, [1.28, 1.36, 1.18]),
         Kin::Eel => (1.18, [1.20, 1.32, 1.15]),
         Kin::Puffer => (1.10, [1.42, 1.44, 1.28]),
+        // (Jacob, Dec 30, 2026: the bird folk a little smaller than people, "not overly small")
+        Kin::Eagle | Kin::Hawk => (0.93, [1.04, 1.06, 1.0]),
+        Kin::Raven => (0.93, [1.04, 1.06, 1.0]),
+        Kin::Falcon => (0.91, [1.02, 1.04, 1.0]),
+        Kin::Owl => (0.90, [1.04, 1.06, 1.0]),
+        Kin::Macaw => (0.89, [1.02, 1.04, 1.0]),
     }
 }
 
@@ -147,7 +182,7 @@ fn clothes_of(who: Who) -> Look {
             }
             Look { hair: [[196, 190, 184], [122, 70, 38], [70, 48, 36], [34, 26, 26], [172, 150, 120], [92, 44, 30]][k % 6], coat: [[70, 88, 104], [96, 74, 52], [74, 50, 44], [40, 96, 100], [92, 98, 58], [66, 98, 62]][k % 6], shirt: [[206, 190, 160], [150, 160, 170], [190, 176, 150], [226, 150, 84], [214, 204, 186], [200, 206, 180]][k % 6], ..l }
         }
-        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Charts | Who::Ferry | Who::ClimbUp | Who::ClimbDown => plain,
+        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Charts | Who::Ferry | Who::Belt(..) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown => plain,
     }
 }
 
@@ -214,7 +249,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at().extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, diving: false, breath: 100.0, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, diving: false, breath: 100.0, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, shuttle: false, starting: None, belts: crate::sky::belts(lands), riding: None, runs: crate::sky::runs(lands), page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -235,6 +270,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     for (name, b) in [("pick_up", PadButton::Up), ("pick_down", PadButton::Down), ("pick_left", PadButton::Left), ("pick_right", PadButton::Right)] {
         input.bind(name, Control::Pad(b));
     }
+    g.update.add("conveyors", crate::sky::system);
     g.update.add("play", system);
     g.update.add("ship", ship::system);
     g.update.add("beasts", crate::beasts::system);
@@ -310,6 +346,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     sail::Wake::begin(w, r)?;
     crate::weather::Skies::begin(w, r)?;
     crate::fish::dress(w, r)?;
+    crate::sky::dress(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -346,7 +383,7 @@ fn frame(p: &mut Play, w: &mut World) {
     let wheel = i.wheel;
     let steering = |w: &World| w.resource::<Ship>().is_some_and(|s| s.helm.is_some());
     // (the key that picks a trade does nothing else)
-    let choosing = p.choosing.is_some();
+    let choosing = p.choosing.is_some() || p.starting.is_some();
     if let Some(row) = p.choosing {
         // nothing else till a trade's been picked
         let row = (row as i32 + pick[0]).rem_euclid(Class::ALL.len() as i32) as usize;
@@ -354,6 +391,17 @@ fn frame(p: &mut Play, w: &mut World) {
         if let Some(n) = answer.filter(|n| *n <= Class::ALL.len()).map(|n| n - 1).or(act.then_some(row)) {
             p.choosing = None;
             p.story.become_a(Class::ALL[n]);
+            // (a new game: and where does it begin?)
+            if p.story.flags.iter().all(|f| f == "bench") && p.story.coins == 0 { p.starting = Some(0) }
+        }
+    } else if let Some(row) = p.starting {
+        let row = (row as i32 + pick[0]).rem_euclid(STARTS.len() as i32) as usize;
+        p.starting = Some(row);
+        if let Some(n) = answer.filter(|n| *n <= STARTS.len()).map(|n| n - 1).or(act.then_some(row)) {
+            if let Some(isle) = STARTS[n].3 {
+                p.starting = None;
+                if isle != p.isle || isle == crate::sky::SKY { p.begin_on(w, isle) }
+            }
         }
     }
     let (act, answer, menu, map, journal, jump, rescue) = if choosing { (false, None, false, false, false, false, false) } else { (act, answer, menu, map, journal, jump, rescue) };
@@ -408,7 +456,7 @@ fn frame(p: &mut Play, w: &mut World) {
         act = false;
     }
     let sailing = steering(w);
-    let still = sailing || p.choosing.is_some() || p.paused || p.map > 0 || p.ferry || p.journal || p.yard.is_some() || p.angling || p.story.talking();
+    let still = sailing || p.riding.is_some() || p.choosing.is_some() || p.starting.is_some() || p.paused || p.map > 0 || p.ferry || p.journal || p.yard.is_some() || p.angling || p.story.talking();
     let Some(at) = w.get::<Transform>(p.captain).map(|t| t.translation) else { return };
     let look = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.yaw.to_radians());
     let grounded = w.get::<Walker>(p.captain).is_some_and(|k| k.grounded);
@@ -453,7 +501,7 @@ fn frame(p: &mut Play, w: &mut World) {
         // (starts and stops are quick, not instant)
         let quick = 1.0 - (-dt * if k.grounded || p.swimming { 14.0 } else { 3.0 }).exp();
         k.wish = k.wish.lerp(wish, quick);
-        if sailing || p.steady > 0 {
+        if sailing || p.riding.is_some() || p.steady > 0 {
             // (carried, or waiting for a deck to stand on)
             (k.wish, k.gravity, k.fall, k.jump) = (Vec3::ZERO, 0.0, 0.0, false);
         } else if p.diving {
@@ -474,6 +522,29 @@ fn frame(p: &mut Play, w: &mut World) {
     }
     p.steady = p.steady.saturating_sub(1);
     p.since_ground = if grounded || p.swimming || sailing || p.steady > 0 { 0.0 } else { p.since_ground + dt };
+    // carried along by a conveyor
+    if let (Some((k, up, s)), false) = (p.riding, p.paused) {
+        let line = &p.belts[k];
+        let long = crate::sky::length(line);
+        let s = s + dt * crate::sky::RIDES;
+        let (c, way) = crate::sky::along(line, if up { s } else { long - s });
+        let feet = c + crate::sky::beside(way) * if up { crate::sky::LANE } else { -crate::sky::LANE };
+        if s < long {
+            p.riding = Some((k, up, s));
+            p.yaw = turn_to(p.yaw, heading(way.truncate() * if up { 1.0 } else { -1.0 }), dt * 4.0);
+        } else {
+            // (off the end, on their own feet)
+            p.riding = None;
+            p.steady = 2;
+            if up && k == crate::sky::CROWN && p.story.has("south") { p.story.note("crown_up") }
+            if p.story.news.is_none() { p.story.news = Some((if up { crate::sky::PEAKS[k].name.into() } else { format!("{} dock", crate::sky::PEAKS[k].name) }, 0.0)) }
+        }
+        if let Some(t) = w.get_mut::<Transform>(p.captain) { t.translation = feet + Vec3::Z * (MIDDLE + 0.02) }
+        if let Some(q) = w.get_mut::<Walker>(p.captain) { (q.wish, q.gravity, q.fall, q.jump) = (Vec3::ZERO, 0.0, 0.0, false) }
+        p.feet = feet.z;
+        p.since_ground = 0.0;
+    }
+    let at = w.get::<Transform>(p.captain).map_or(at, |t| t.translation);
     // out of strength in the water, fallen out of the world, or asked for: back to the pier
     let washed = p.swimming && (p.stamina <= 0.0 || p.breath <= 0.0);
     let mut now = at;
@@ -486,7 +557,14 @@ fn frame(p: &mut Play, w: &mut World) {
         p.story.news = Some((if aboard.is_some() { "Your crew haul you out" } else if washed { "A fishing crew pulls you from the water" } else { "Back at the pier" }.into(), 0.0));
     }
     // where to, on the ferry
-    if let (true, Some(10), false) = (p.ferry, answer, p.paused) {
+    if p.shuttle && p.ferry && !p.paused {
+        if let Some(k) = answer.filter(|n| *n <= crate::sky::PEAKS.len()).map(|n| n - 1) {
+            (p.ferry, p.shuttle) = (false, false);
+            let (mid, spot) = (ISLES[crate::sky::SKY].at(), crate::sky::bell(k) + Vec2::new(-1.5, -0.6));
+            now = p.go(w, (mid + spot).extend(crate::sky::shelf(k).2), 0.0);
+            p.story.news = Some((format!("{} dock", crate::sky::PEAKS[k].name), 0.0));
+        }
+    } else if let (true, Some(10), false) = (p.ferry, answer, p.paused) {
         p.page = (p.page + 1) % ISLES.len().div_ceil(PAGE);
     } else if let (true, Some(n), false) = (p.ferry, answer.map(|n| n + p.page * PAGE).filter(|n| *n <= ISLES.len()), p.paused) {
         p.ferry = false;
@@ -498,6 +576,8 @@ fn frame(p: &mut Play, w: &mut World) {
                 s.course = Some(n - 1);
             }
             p.story.news = Some((format!("Course laid for {}. At the wheel, she'll hold it", ISLES[n - 1].name), 0.0));
+        } else if crate::isles::sea_of(ISLES[n - 1].at()) != crate::isles::sea_of(ISLES[p.isle].at()) {
+            p.story.news = Some(("No ferry crosses the Calm Belt. It takes a ship of your own".into(), 0.0));
         } else if n - 1 != p.isle {
             let (dock, yaw) = p.docks[n - 1];
             now = p.go(w, dock, yaw);
@@ -506,9 +586,13 @@ fn frame(p: &mut Play, w: &mut World) {
         }
     }
     // her crew bring the captain's ship round to this pier
-    if p.ferry && !p.laying && fetch && !p.paused {
+    if p.ferry && !p.laying && !p.shuttle && fetch && !p.paused {
         let here = p.isle;
-        if let Some(s) = w.resource_mut::<Ship>().filter(|s| s.owned && s.lies != Lies::Pier(here)) {
+        let far = w.resource::<Ship>().is_some_and(|s| s.owned && crate::isles::sea_of(match s.lies { Lies::Pier(n) => ISLES[n].at(), Lies::Sea { at, .. } => at }) != crate::isles::sea_of(ISLES[here].at()));
+        if far {
+            p.ferry = false;
+            p.story.news = Some(("She's in the other sea. Your crew won't cross the Wild Water without you".into(), 0.0));
+        } else        if let Some(s) = w.resource_mut::<Ship>().filter(|s| s.owned && s.lies != Lies::Pier(here)) {
             s.lies = Lies::Pier(here);
             p.ferry = false;
             p.dark = 1.0;
@@ -559,8 +643,12 @@ fn frame(p: &mut Play, w: &mut World) {
     }
 
     // who's near, and talking to them
+    let mid = ISLES[crate::sky::SKY].at();
+    let belts: Vec<(Who, Vec3)> = if p.isle != crate::sky::SKY || p.riding.is_some() { Vec::new() } else {
+        p.belts.iter().enumerate().flat_map(|(k, l)| [(Who::Belt(k as u8, true), l[1] - Vec3::Z * 0.5), (Who::Belt(k as u8, false), l[l.len() - 1] - Vec3::Z * 0.5), (Who::Shuttle, (crate::sky::bell(k) + mid).extend(crate::sky::shelf(k).2))]).collect()
+    };
     let found = p.things.iter().enumerate().filter(|(n, _)| THINGS[*n].there(&p.story)).map(|(n, t)| (Who::Thing(n as u8), t.0));
-    let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)))
+    let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(belts).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)))
         .chain(p.benches.iter().map(|b| (Who::Bench, *b)))
         .chain(p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(n, q)| (Who::Pile(n as u8), q.0)))
         .chain(w.resource::<Ship>().and_then(|s| s.wheel()).map(|q| (Who::Wheel, q)))
@@ -571,7 +659,7 @@ fn frame(p: &mut Play, w: &mut World) {
             p.fit_table(w);
         }
         p.choose_ship(w, pick, act);
-    } else if p.paused || p.map > 0 || p.ferry || p.journal || sailing || p.angling || p.choosing.is_some() {
+    } else if p.paused || p.map > 0 || p.ferry || p.journal || sailing || p.riding.is_some() || p.angling || p.choosing.is_some() || p.starting.is_some() {
         // nothing
     } else if p.story.talking() {
         match answer {
@@ -581,10 +669,12 @@ fn frame(p: &mut Play, w: &mut World) {
         }
     } else if let (true, Some(who), false) = (act, p.near, p.swimming) {
         match who {
-            Who::Ferry => (p.ferry, p.page, p.laying) = (true, 0, false),
+            Who::Ferry => (p.ferry, p.page, p.laying, p.shuttle) = (true, p.isle / PAGE, false, false),
+            Who::Shuttle => (p.ferry, p.page, p.laying, p.shuttle) = (true, 0, false, true),
+            Who::Belt(k, up) => p.riding = Some((k as usize, up, 0.0)),
             Who::Pile(n) => p.story.gather(n as usize),
             Who::Wheel => sail::take(p, w),
-            Who::Charts if p.story.class == Some(Class::Navigator) => (p.ferry, p.page, p.laying) = (true, 0, true),
+            Who::Charts if p.story.class == Some(Class::Navigator) => (p.ferry, p.page, p.laying, p.shuttle) = (true, p.isle / PAGE, true, false),
             Who::Charts => p.story.news = Some(("Only a navigator can make sense of these".into(), 0.0)),
             Who::Bench if p.story.class == Some(Class::Shipwright) => {
                 p.slip = (p.isle, true);
@@ -666,6 +756,14 @@ fn frame(p: &mut Play, w: &mut World) {
     }
 }
 
+/// The starter islands, one in each sea: their names, their seas, a line about each, and which isle (the ones that are built).
+pub const STARTS: [(&str, &str, &str, Option<usize>); 4] = [
+    ("Driftwood Isle", "East Sea", "A harbour village, a Marine fort and a mountain pass with a bad name", Some(0)),
+    ("Sky Peak Island", "South Sea", "Eight peaks over the water, and the castle of the bird folk", Some(crate::sky::SKY)),
+    ("Doom Island", "West Sea", "The desert kingdom. Still being built", None),
+    ("Frostbite Island", "North Sea", "Snow, ice and werebears. Still being built", None),
+];
+
 /// How many isles the ferry's list shows at once (keys 1 to 9; 0 turns the page).
 pub const PAGE: usize = 9;
 
@@ -701,6 +799,16 @@ impl Play {
         let at = w.get::<Transform>(self.captain).map_or(self.docks[self.slip.0].0, |t| t.translation);
         let to = if self.slip.1 { self.benches[self.slip.0] } else { LOCALS.iter().position(|l| l.part == "bess").map_or(at, |n| where_is(self, Who::Local(n as u8))) };
         self.camera_behind(w, heading((to - at).truncate()));
+    }
+
+    /// Begins on another of the starter islands: just off the boat, on its pier.
+    pub fn begin_on(&mut self, w: &mut World, isle: usize) {
+        let (dock, yaw) = self.docks[isle];
+        self.go(w, dock, yaw);
+        self.isle = isle;
+        if isle == crate::sky::SKY { self.story.note("sky_start") }
+        let news = self.story.class.map_or(ISLES[isle].name.to_string(), |c| format!("{}. Fair winds, {}", ISLES[isle].name, c.name()));
+        self.story.news = Some((news, 0.0));
     }
 
     /// The camera back over the captain's shoulder, looking along a heading.
@@ -815,6 +923,7 @@ pub fn where_is(p: &Play, who: Who) -> Vec3 {
         Who::Thing(n) => p.things[n as usize].0,
         Who::Pile(n) => p.piles[n as usize].0,
         Who::Bench => p.benches[p.isle],
+        Who::Belt(k, up) => { let l = &p.belts[k as usize]; if up { l[1] } else { l[l.len() - 1] } }
         _ => p.people.iter().find(|q| q.who == who).map_or(p.cart, |q| q.at),
     }
 }

@@ -5,8 +5,6 @@ use crate::isles::{wall_height, wall_line, Isle, Kind, ISLES};
 use glam::{Vec2, Vec3};
 use hearth_render::{MeshData, Vertex};
 
-/// The planet's radius: Earth's own, so everything's at 1 to 1. A bigger world is a bigger number here.
-pub const PLANET: f32 = 6_371_000.0;
 
 pub const VILLAGE: Vec2 = Vec2::new(0.0, -92.0);
 pub const FORT: Vec2 = Vec2::new(-84.0, -8.0);
@@ -116,12 +114,12 @@ impl Land {
                 }
                 let q = [i, i + 1, i + r + 1, i, i + r + 1, i + r];
                 let drop = four.iter().fold(f32::MIN, |a, b| a.max(*b)) - four.iter().fold(f32::MAX, |a, b| a.min(*b));
-                if self.isle.kind == Kind::Concord && drop > size / points as f32 * 1.2 { cliffs.indices.extend(q) } else { m.indices.extend(q) }
+                if matches!(self.isle.kind, Kind::Concord | Kind::Peaks) && drop > size / points as f32 * 1.2 { cliffs.indices.extend(q) } else { m.indices.extend(q) }
             }
         }
         if !cliffs.indices.is_empty() {
             let at = self.isle.at();
-            cliffs.vertices = m.vertices.iter().map(|v| Vertex { uv: cliff_uv(Vec3::from(v.pos) + at.extend(0.0)), ..*v }).collect();
+            cliffs.vertices = m.vertices.iter().map(|v| Vertex { uv: if self.isle.kind == Kind::Peaks { crate::sky::cliff_uv(v.pos.into()) } else { cliff_uv(Vec3::from(v.pos) + at.extend(0.0)) }, ..*v }).collect();
         }
         (m, cliffs)
     }
@@ -171,6 +169,7 @@ impl Land {
             Kind::Shellback => ([v(0.86, 0.79, 0.62), v(0.94, 0.89, 0.75)], [v(0.22, 0.38, 0.22), v(0.40, 0.50, 0.28)], [v(0.36, 0.42, 0.34), v(0.54, 0.58, 0.46)]),
             Kind::Petal => ([v(0.88, 0.80, 0.66), v(0.95, 0.90, 0.78)], [v(0.28, 0.46, 0.18), v(0.46, 0.60, 0.26)], [v(0.52, 0.48, 0.44), v(0.72, 0.68, 0.62)]),
             Kind::Caps => ([v(0.62, 0.56, 0.52), v(0.76, 0.70, 0.64)], [v(0.13, 0.29, 0.22), v(0.28, 0.40, 0.25)], [v(0.30, 0.27, 0.33), v(0.48, 0.44, 0.50)]),
+            Kind::Peaks => ([v(0.84, 0.74, 0.56), v(0.93, 0.85, 0.68)], [v(0.26, 0.44, 0.15), v(0.47, 0.58, 0.24)], [v(0.46, 0.41, 0.34), v(0.72, 0.64, 0.53)]),
             Kind::Driftwood => ([v(0.86, 0.75, 0.55), v(0.93, 0.85, 0.68)], [v(0.27, 0.40, 0.15), v(0.50, 0.56, 0.24)], [v(0.40, 0.25, 0.19), v(0.66, 0.46, 0.35)]),
         };
         let sand = sands[0].lerp(sands[1], broad) * (0.90 + 0.08 * fine + 0.08 * grain);
@@ -224,6 +223,27 @@ impl Land {
                 let laid = v(0.62, 0.59, 0.54) * (0.82 + 0.24 * hash(i.x as i32, i.y as i32, 84)) * (0.90 + 0.16 * fine);
                 let on = [30.0f32, 17.0, 15.0].iter().zip(crate::far::SPIRES).map(|(r, s)| r - p.distance(s.0)).fold(f32::MIN, f32::max);
                 c = c.lerp(laid, smooth(-1.0, 2.5, on + wobble * 2.0)).lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
+            }
+            Kind::Peaks => {
+                // trodden earth in each village, paving in the castle's court, grass round the edges
+                for (k, q) in crate::sky::PEAKS.iter().enumerate() {
+                    let r = p.distance(q.at);
+                    if r > q.top { continue }
+                    if k == crate::sky::CROWN {
+                        // (laid in rings about the fountain)
+                        let o = p - Vec2::new(0.0, -17.0);
+                        let ring = (o.length() / 1.9).floor();
+                        let across = ((o.y.atan2(o.x) / std::f32::consts::TAU + 0.5) * (ring * 3.0 + 6.0).floor() + 0.5 * (ring % 2.0)).fract();
+                        let which = ((o.y.atan2(o.x) / std::f32::consts::TAU + 0.5) * (ring * 3.0 + 6.0).floor() + 0.5 * (ring % 2.0)).floor();
+                        let joint = smooth(0.44, 0.49, (o.length() / 1.9 - ring - 0.5).abs()).max(smooth(0.46, 0.495, (across - 0.5).abs()));
+                        let band = if ring as i32 % 5 == 0 { v(0.50, 0.55, 0.52) } else { v(0.72, 0.65, 0.52) };
+                        let laid = band * (0.80 + 0.28 * hash(ring as i32, which as i32, 85)) * (0.92 + 0.12 * fine) * (1.0 - 0.42 * joint);
+                        c = c.lerp(laid, smooth(q.top - 6.0, q.top - 7.5, r));
+                    } else {
+                        c = c.lerp(dirt * 1.08, smooth(q.top - 17.0, q.top - 23.0, r + wobble * 3.0)).lerp(dirt, smooth(3.4, 2.2, (p.x - q.at.x).abs() + wobble * 0.4) * smooth(q.at.y, q.at.y - 4.0, p.y) * smooth(q.top - 3.0, q.top - 5.0, r));
+                    }
+                }
+                for k in 0..crate::sky::PEAKS.len() { let s = crate::sky::shelf(k); c = c.lerp(dirt, smooth(s.1 + 1.0, s.1 - 3.0, p.distance(s.0) + wobble * 2.0) * 0.8) }
             }
             Kind::Brine => {
                 // clay between the pans, white with old salt

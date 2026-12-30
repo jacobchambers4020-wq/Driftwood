@@ -207,6 +207,7 @@ pub fn start_over(w: &mut World, p: &mut Play) {
     if let Some(s) = w.resource_mut::<Ship>() {
         (s.owned, s.design, s.trial, s.hulls, s.helm, s.lies) = (false, Design::FIRST, Design::FIRST, [true, false, false], None, Lies::Pier(crate::ship::YARD));
     }
+    p.riding = None;
     let (dock, yaw) = p.docks[0];
     p.go(w, dock, yaw);
     p.isle = 0;

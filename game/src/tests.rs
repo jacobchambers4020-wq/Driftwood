@@ -193,7 +193,7 @@ fn saying_no_leaves_the_job_open() {
 /// Rings for the ferry where the captain stands, and picks an isle.
 fn ferry(g: &mut Game, to: usize) {
     // (no ferry finds the turtle: they're simply put there)
-    if to == crate::roam::TURTLE {
+    if to == crate::roam::TURTLE || crate::isles::sea_of(crate::isles::ISLES[to].at()) != crate::isles::sea_of(crate::isles::ISLES[g.world.resource::<Play>().unwrap().isle].at()) {
         let mut p = g.world.remove_resource::<Play>().unwrap();
         let (dock, yaw) = p.docks[to];
         p.go(&mut g.world, dock, yaw);
@@ -206,7 +206,9 @@ fn ferry(g: &mut Game, to: usize) {
     put(g, dock + Vec3::Z);
     wait(g, 0.5);
     talk_or(g, Who::Ferry);
-    for _ in 0..to / crate::play::PAGE {
+    let from = g.world.resource::<Play>().unwrap().isle;
+    let pages = crate::isles::ISLES.len().div_ceil(crate::play::PAGE);
+    for _ in 0..(to / crate::play::PAGE + pages - from / crate::play::PAGE) % pages {
         tap(g, K::Digit0);
     }
     tap(g, [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5, K::Digit6, K::Digit7, K::Digit8, K::Digit9][to % crate::play::PAGE]);
@@ -296,10 +298,10 @@ fn each_isle_has_the_folk_it_should() {
             kin.extend([Who::Dockmaster, Who::Vale, Who::Merchant, Who::Sailor, Who::Fisher, Who::Marine].map(Who::kin));
         }
         let (dry, wet) = (kin.contains(&Kin::Human), kin.iter().any(|k| *k != Kin::Human));
-        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk => (false, true), Folk::Both => (true, true) }, "isle {n}: {kin:?}");
+        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk => (false, true), Folk::Both | Folk::Winged => (true, true) }, "isle {n}: {kin:?}");
         kinds.extend(kin);
     }
-    assert_eq!(kinds.len(), 7, "people, and six kinds of fish folk");
+    assert_eq!(kinds.len(), 13, "people, six kinds of fish folk, and six of bird folk");
 }
 
 #[test]
@@ -447,8 +449,10 @@ fn what_theres_to_find_lies_on_the_ground() {
         if n > 0 { ferry(&mut g, n) }
         let all: Vec<Vec3> = g.world.resource::<Play>().unwrap().things.iter().map(|t| t.0).filter(|t| crate::isles::nearest(t.truncate()) == n).collect();
         for t in all {
-            let hit = g.physics.ray_hit(t + Vec3::Z * 9.0, -Vec3::Z, 20.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap();
-            assert!((hit.distance - 9.0).abs() < 0.3, "isle {n}, {t:?}: {}", hit.distance - 9.0);
+            // (some are in caves)
+            let up = if (0..crate::sky::CAVES.len()).any(|k| n == crate::sky::SKY && (crate::sky::cave(k).0 + ISLES[n].at()).distance(t.truncate()) < 1.0) { 2.0 } else { 9.0 };
+            let hit = g.physics.ray_hit(t + Vec3::Z * up, -Vec3::Z, 20.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap();
+            assert!((hit.distance - up).abs() < 0.3, "isle {n}, {t:?}: {}", hit.distance - up);
         }
     }
 }
@@ -471,7 +475,16 @@ fn send(g: &mut Game, n: usize) {
     put(g, dock + Vec3::Z);
     wait(g, 0.5);
     talk_or(g, Who::Ferry);
+    let sea = |p: Vec2| crate::isles::sea_of(p);
+    let far = match g.world.resource::<Ship>().unwrap().lies { Lies::Pier(k) => sea(ISLES[k].at()), Lies::Sea { at, .. } => sea(at) } != sea(ISLES[n].at());
+    let was = g.world.resource::<Ship>().unwrap().lies;
     tap(g, K::KeyQ);
+    if far {
+        // (her crew won't cross the Wild Water by themselves: she's simply put there)
+        assert_eq!(g.world.resource::<Ship>().unwrap().lies, was);
+        g.world.resource_mut::<Ship>().unwrap().lies = Lies::Pier(n);
+        wait(g, 0.3);
+    }
     assert_eq!(g.world.resource::<Ship>().unwrap().lies, Lies::Pier(n));
     wait(g, 0.5);
 }
@@ -500,6 +513,7 @@ fn sail_to(g: &mut Game, to: usize) {
     let long = ISLES[to].pier.2;
     let way = ISLES[to].pier.1;
     let (mut near, mut spent, mut slowest, mut rubbed) = (false, 0.0, 0.0f32, 0);
+    let first = helm(g).at;
     while helm(g).set < 2 { tap(g, K::KeyW) }
     loop {
         // (one of them swims)
@@ -536,7 +550,7 @@ fn sail_to(g: &mut Game, to: usize) {
         let q = s.wheel().unwrap();
         assert!((at(g) - q).truncate().length() < 2.5 && (at(g).z - 0.9 - q.z).abs() < 2.5, "adrift at {:?}, the wheel's at {q:?}", at(g));
         rubbed += crate::sail::touches(&g.world, h.at, h.yaw, s.design.hull(), 0.0).is_some() as u32;
-        assert!(spent < 700.0, "never got to {}: {h:?}", ISLES[to].name);
+        assert!(spent < if crate::isles::sea_of(ISLES[to].at()) == crate::isles::sea_of(first) { 700.0 } else { 2400.0 }, "never got to {}: {h:?}", ISLES[to].name);
     }
     key(g, K::KeyA, false);
     key(g, K::KeyD, false);
@@ -565,6 +579,10 @@ fn a_captain_picks_a_trade_and_only_then_sets_off() {
         }
         assert_eq!(play(&g).story.class, Some(c));
         assert!(play(&g).choosing.is_none() && !play(&g).story.talking());
+        // (and it begins on Driftwood)
+        assert!(play(&g).starting.is_some());
+        tap(&mut g, K::Digit1);
+        assert!(play(&g).starting.is_none() && play(&g).isle == 0);
         key(&mut g, K::KeyW, true);
         wait(&mut g, 1.0);
         key(&mut g, K::KeyW, false);
@@ -1458,4 +1476,145 @@ fn diving_by_a_pier_and_games_kept_before_there_were_temples() {
     assert!(crate::save::read(&mut h.world, &other));
     assert_eq!(h.world.resource::<Temples>().unwrap().sites, sites(41));
     assert!(crate::save::write(&h.world).contains("temples 41"));
+}
+
+/// Rides a conveyor from where the captain is, to its other end.
+fn ride(g: &mut Game, k: usize, up: bool) {
+    let spot = { let l = &g.world.resource::<Play>().unwrap().belts[k]; if up { l[1] } else { l[l.len() - 1] } };
+    if at(g).truncate().distance(spot.truncate()) > 2.0 { let before = spot.truncate() + Vec2::Y * if up { -3.4 } else { 3.4 }; walk(g, &[before], 0.8); walk(g, &[spot.truncate()], 2.0) }
+    talk_or(g, Who::Belt(k as u8, up));
+    let mut n = 0;
+    while g.world.resource::<Play>().unwrap().riding.is_some() {
+        g.tick(DT);
+        n += 1;
+        assert!(n < 60 * 60, "never off conveyor {k}");
+    }
+    wait(g, 0.6);
+    let want = if up { crate::sky::PEAKS[k].high } else { crate::sky::shelf(k).2 };
+    assert!((at(g).z - 0.9 - want).abs() < 1.2, "off conveyor {k}, up {up}: {:?}, wanted {want}", at(g));
+}
+
+#[test]
+fn sky_peak_can_be_begun_on_and_its_quests_played_to_the_end() {
+    use crate::sky::{bell, cave, shelf, BRIDGES, CAVES, CROWN, PEAKS, SKY};
+    let (mut g, _) = new();
+    // a new game: a trade, then which sea
+    g.world.resource_mut::<Play>().unwrap().choosing = Some(0);
+    tap(&mut g, K::Digit3);
+    assert!(play(&g).starting.is_some());
+    tap(&mut g, K::Digit3);
+    assert!(play(&g).starting.is_some(), "Doom Island isn't built: it can't be begun on");
+    tap(&mut g, K::Digit2);
+    wait(&mut g, 0.6);
+    assert!(play(&g).isle == SKY && play(&g).starting.is_none() && (at(&g).z - 0.9 - DECK).abs() < 0.2, "on Crown Peak's pier: {:?}", at(&g));
+    let mid = crate::isles::ISLES[SKY].at();
+    let local = |part: &str| Who::Local(crate::story::LOCALS.iter().position(|l| l.part == part).unwrap() as u8);
+    let spot = |g: &Game, part: &str| where_is(play(g), local(part)).truncate();
+    assert_eq!(play(&g).story.goal().2, Some(local("zephyr")));
+    walk(&mut g, &[mid + Vec2::new(0.0, -152.0)], 1.5);
+    let to = spot(&g, "zephyr");
+    walk(&mut g, &[to], 2.2);
+    talk(&mut g, local("zephyr"));
+    assert!(play(&g).story.has("south"));
+    // up, past the fountain, up the steps and in to the king
+    walk(&mut g, &[mid + Vec2::new(0.0, -138.0)], 1.0);
+    ride(&mut g, CROWN, true);
+    assert!(play(&g).story.has("crown_up"));
+    walk(&mut g, &[[0.0f32, -48.0], [0.0, -30.0], [-9.0, -22.0], [-9.0, -10.0], [0.0, -1.0], [0.0, 9.0], [0.0, 30.0]].map(|p| mid + Vec2::from(p)), 1.2);
+    let king = spot(&g, "aeron");
+    walk(&mut g, &[king], 2.4);
+    talk(&mut g, local("aeron"));
+    assert!(play(&g).story.has("audience") && play(&g).story.has("gear") && play(&g).story.coins == 25, "{} coins", play(&g).story.coins);
+    // every bridge, both ways round the summits
+    let over = |g: &mut Game, a: usize, c: usize| {
+        let l = Land::new(SKY);
+        let (p, q) = crate::sky::span(&l, a, c);
+        let d = (q - p).truncate().normalize();
+        put(g, (p.truncate() - d * 3.0 + mid).extend(PEAKS[a].high + 1.0));
+        wait(g, 0.4);
+        walk(g, &[p.truncate() + mid, q.truncate() + mid, q.truncate() + d * 3.0 + mid], 1.2);
+        assert!((at(g).z - 0.9 - PEAKS[c].high).abs() < 1.0, "over from {} to {}: {:?}", PEAKS[a].name, PEAKS[c].name, at(g));
+    };
+    for (a, c) in BRIDGES { over(&mut g, a, c); over(&mut g, c, a) }
+    // every conveyor down and up again, from each summit's own square; and the shuttle to each dock
+    for k in 0..PEAKS.len() {
+        put(&mut g, (PEAKS[k].at + mid + Vec2::new(0.0, -PEAKS[k].top + 14.0)).extend(PEAKS[k].high + 1.0));
+        wait(&mut g, 0.3);
+        ride(&mut g, k, false);
+        let to = (k + 3) % PEAKS.len();
+        walk(&mut g, &[bell(k) + mid + Vec2::new(-1.0, -0.5)], 0.9);
+        talk_or(&mut g, Who::Shuttle);
+        assert!(play(&g).ferry && play(&g).shuttle);
+        tap(&mut g, [K::Digit1, K::Digit2, K::Digit3, K::Digit4, K::Digit5, K::Digit6, K::Digit7, K::Digit8][to]);
+        wait(&mut g, 0.4);
+        assert!((at(&g).truncate() - bell(to) - mid).length() < 2.5 && (at(&g).z - 0.9 - shelf(to).2).abs() < 0.4, "shuttle to {}: {:?}", PEAKS[to].name, at(&g));
+        ride(&mut g, to, true);
+    }
+    // the gear: from the forge to the bluff
+    for (part, flag) in [("bran", "gear_got"), ("mira", "gear_done"), ("sable", "caves")] {
+        let s = where_is(play(&g), local(part));
+        put(&mut g, s + Vec3::new(0.0, -1.6, 1.0));
+        wait(&mut g, 0.3);
+        talk(&mut g, local(part));
+        assert!(play(&g).story.has(flag), "{part}");
+    }
+    assert_eq!(play(&g).story.coins, 85);
+    // the caves: swum to, and walked into
+    for k in 0..CAVES.len() {
+        let (c, a) = cave(k);
+        put(&mut g, (c + Vec2::from_angle(a) * 16.0 + mid).extend(-0.3));
+        wait(&mut g, 0.5);
+        walk(&mut g, &[c + mid], 1.6);
+        assert!(!play(&g).swimming && at(&g).z > 1.5, "in cave {k}: {:?}", at(&g));
+        tap(&mut g, K::KeyE);
+        while play(&g).story.talking() { tap(&mut g, K::KeyE) }
+        assert!(play(&g).story.has(&format!("cave{}", k + 1)), "cave {k}");
+    }
+    let s = where_is(play(&g), local("sable"));
+    put(&mut g, s + Vec3::new(0.0, -1.6, 1.0));
+    wait(&mut g, 0.3);
+    talk(&mut g, local("sable"));
+    assert!(play(&g).story.has("caves_done") && play(&g).story.coins == 85 + 33 + 80, "{} coins", play(&g).story.coins);
+    // kept, and there again
+    let text = crate::save::write(&g.world);
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    wait(&mut h, 0.6);
+    assert!(play(&h).isle == SKY && play(&h).story.has("sky_start") && play(&h).story.coins == 198);
+}
+
+#[test]
+fn no_ferry_crosses_the_wild_water_but_a_ship_can() {
+    let (mut g, _) = new();
+    let dock = play(&g).docks[0].0;
+    put(&mut g, dock + Vec3::Z);
+    wait(&mut g, 0.4);
+    talk_or(&mut g, Who::Ferry);
+    tap(&mut g, K::Digit0);
+    tap(&mut g, K::Digit0);
+    tap(&mut g, K::Digit1);
+    wait(&mut g, 0.3);
+    assert_eq!(play(&g).isle, 0, "{:?}", play(&g).story.news);
+    // the way south: calm, wild, calm, and then an ordinary sea again
+    let x = 300.0;
+    let kind = |y: f32| { let p = Vec2::new(x, y); (crate::weather::belt(p) > 0.5, crate::weather::wild(p) > 0.5) };
+    assert_eq!([-3000.0, -4700.0, -5700.0, -6800.0, -7600.0, -11000.0].map(kind), [(false, false), (true, false), (false, true), (true, false), (false, false), (false, false)]);
+}
+
+#[test]
+fn a_ship_can_be_sailed_to_the_south_sea_and_back() {
+    let mut g = with_ship(0);
+    g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Navigator);
+    take_wheel(&mut g);
+    sail_to(&mut g, crate::sky::SKY);
+    // ashore, and up to the castle
+    let b = { let s = g.world.resource::<Ship>().unwrap(); s.berth(crate::sky::SKY, 0) };
+    board(&mut g, crate::sky::SKY);
+    walk(&mut g, &[b.plank[1].truncate()], 3.0);
+    let mid = ISLES[crate::sky::SKY].at();
+    put(&mut g, (mid + Vec2::new(0.0, -139.0)).extend(crate::sky::shelf(crate::sky::CROWN).2 + 1.0));
+    wait(&mut g, 0.4);
+    ride(&mut g, crate::sky::CROWN, true);
+    take_wheel(&mut g);
+    sail_to(&mut g, 0);
 }

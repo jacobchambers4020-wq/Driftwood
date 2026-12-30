@@ -315,11 +315,11 @@ Mother Keel: Every house in Keelhaul used to be a ship. We don't sink them, love
 * I'll mind the rocks. -> end
 
 == keel_wrecks
-Mother Keel: Forty-one that you can see at low tide. Rook up top counts the ones still coming.
+Mother Keel: Forty-one that you can see at low tide. Gnash up top counts the ones still coming.
 -> end
 
 == rook
-Rook: I light the fire to warn them off. Some nights they think it's a harbour. I don't sleep much.
+Gnash: I light the fire to warn them off. Some nights they think it's a harbour. I don't sleep much.
 -> end
 
 == sedge
@@ -724,6 +724,164 @@ Spore: The little ones that shine come up overnight. I follow them. They always 
 
 == inkwell
 Grandfather Inkwell: There's a stair round Old Cap, and a gallery under the gills. Go on up. When it rains it's the best seat in the East Sea.
+-> end
+
+// ---- Sky Peak Island, the South Sea ----
+
+== zephyr_new
+Zephyr: New here. No boat, no wings. Somebody had a long night. Welcome to Sky Peak, traveller: eight mountains, one crown.
+* Where do I start? -> zephyr_start
+* Who's the crown? -> zephyr_crown
+* I'll look around. -> end
+
+== zephyr_crown
+Zephyr: King Aeron. He sees everyone who lands. It's an old custom, and he's never once been late for it.
+* Then I'd better go up. -> zephyr_start
+* Maybe later. -> end
+
+== zephyr_start
+Zephyr: Stand on the right-hand belt and it'll carry you up to the castle. The left one comes down. Don't mix them up. It's embarrassing. [set south]
+-> end
+
+== zephyr_wait
+Zephyr: The belt's right behind you. Right side goes up. Through the court, past the fountain, in at the big doors.
+-> end
+
+== zephyr
+Zephyr: Wind's from the east, and it'll turn by supper. I can feel it in my left wing. The knee does it too, but the wing's more reliable.
+* How do I get to the other peaks? -> zephyr_peaks
+* Good to know. -> end
+
+== zephyr_peaks
+Zephyr: Bridges, up top: Crown to the Trading Village, then the Human Village and Forge Peak. The other way, Garden Peak and Windwatch. The two bluffs have no bridge. Ring for the shuttle boat at any dock.
+-> end
+
+== aeron_new
+King Aeron: Come in out of the wind, traveller. Eight peaks and one kingdom, and people and Skyborn side by side in it. That's all the law you need today.
+King Aeron: Respect the bridges, the sea and each other, and Sky Peak is yours to walk. [set audience]
+* Is there anything I can do for you? -> aeron_gear_yes
+* Thank you, Your Majesty. -> end
+
+== aeron_gear
+King Aeron: You're back. Good. I have a small trouble, and small troubles grow.
+* What is it? -> aeron_gear_yes
+* Not today. -> end
+
+== aeron_gear_yes
+King Aeron: The conveyor on Harbor Bluff has started to skip. If it stops, the fishers carry every basket up by hand. Bran on Forge Peak can cut a new gear, and Mira Flint can fit it. [set gear]
+-> end
+
+== aeron_wait
+King Aeron: Bran's forge is three bridges west: the Trading Village, the Human Village, then his. Then a shuttle to Harbor Bluff. I'd fly it myself, but they get so nervous when I help.
+-> end
+
+== aeron
+King Aeron: I can hear the harbour from here again. That belt squeaks when it's happy. You did that.
+-> end
+
+== skyguard
+the royal guard: You may go in. Everyone may go in. I'm mostly here for the hinges.
+-> end
+
+== kellan
+Kellan Reed: Fruit, rope, a good hat, and I'll buy any fish you've got. I came for one season, eleven years ago. Have you seen the view?
+-> end
+
+== arlen
+Lieutenant Arlen: Marine outpost, Trading Village. We keep a list of every ship that ties up. You're down as "wet, polite".
+* Any trouble here? -> arlen_trouble
+* I'll take that. -> end
+
+== arlen_trouble
+Lieutenant Arlen: Pirates look at eight cliffs and one very large eagle, and mostly they keep sailing.
+-> end
+
+== bran
+Bran Cinderwing: Every gear on these mountains came off this anvil. My tail feathers have been on fire four times. You learn to stand sideways.
+-> end
+
+== bran_gear
+Bran Cinderwing: Harbor Bluff's belt? Knew it. Eleven teeth where there should be twelve. I cut this one the night I heard it skip. [set gear_got]
+Bran Cinderwing: Take it to Mira. Tell her it's the good brass. She'll say it isn't.
+-> end
+
+== rook_guard
+Rook: I walk all five bridges at dawn and again at dusk. If a plank's loose, I know its name.
+* Has anyone ever fallen? -> rook_fall
+* Carry on. -> end
+
+== rook_fall
+Rook: Once. A goat. It was annoyed, mostly. Garden Peak sends it up here every spring to say hello.
+-> end
+
+== tansy
+Old Tansy: Apples, wheat and wool, all on one rock. The mill does the work. I do the worrying.
+-> end
+
+== mira
+Mira Flint: Eight docks, sixteen belts, one of me. If you hear a clunk, that's fine. If you hear two clunks, step off.
+-> end
+
+== mira_gear
+Mira Flint: Is that from Bran? Did he say it's the good brass? It isn't. It's perfect, though. Give it here. [set gear_done]
+Mira Flint: There. Listen to that. Nothing! I love nothing.
+-> end
+
+== mira_after
+Mira Flint: Not one clunk since you brought that gear. I've started sleeping. It's very strange.
+-> end
+
+== pico
+Pico: Feathers! Fruit! Fish! Fresh feathers, freely fallen! I don't sell the fish. I just like how it sounds.
+-> end
+
+== gale
+Gale: I carry the letters. Eight peaks before breakfast, if the wind's kind. Mostly it isn't, and I'm late, and everybody's lovely about it.
+-> end
+
+== plume
+Madam Plume: Look at that coat. You've been in the sea in it, haven't you? Come back when it's dry and we'll talk about colour.
+-> end
+
+== sable_caves
+Sable: You can swim? Good. I climb, and I read, and I don't swim. There are four caves at the feet of these mountains, right at the water. I've seen their lanterns from up here.
+* You want someone to look. -> sable_yes
+* I'm dry, and I like it. -> end
+
+== sable_yes
+Sable: Human Village, Forge Peak, Garden Peak, and one under this very bluff. Somebody's been in them. I'd like to know who before they come back. [set caves]
+-> end
+
+== sable_wait
+Sable: Four caves: under the Human Village, Forge Peak, Garden Peak and this bluff. Go round by the water and look for a lantern.
+-> end
+
+== sable_done
+Sable: A cache, blue crystal, a spring, and somebody's bed. So a crew hid here, and one of them stayed behind. The chart you found is of the castle, from below. From below! There's something under Crown Peak. [set caves_done]
+-> end
+
+== sable_after
+Sable: I keep turning that chart over. There's a door under the castle, under the water. The old kings called it the Drowned Crown. I'll need more books.
+-> end
+
+== cave1
+Cave: A crate, a barrel, and coins somebody dropped in a hurry. Eighteen of them. A black flag's stuffed behind the barrel. [set cave1]
+-> end
+
+== cave2
+Cave: Blue crystal, growing right out of the rock. It hums a little when the waves come in. [set cave2]
+-> end
+
+== cave3
+Cave: A spring. Sweet water, ringed with stones somebody set there by hand, a long time ago. [set cave3]
+-> end
+
+== cave4
+Cave: A straw bed, still warm. On the crate there's a chart, drawn by hand: Crown Peak, seen from under the water. [set cave4]
+-> end
+
+== cave
+Cave: Nothing more here. Only the sound of the sea.
 -> end
 
 // ---- The workbench, for anybody who isn't a shipwright ----

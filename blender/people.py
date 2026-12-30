@@ -125,6 +125,8 @@ LOOKS = {
     # the fish folk's (fishfolk.py)
     "scale": ((0.10, 0.36, 0.34), 0.38, 0.0, "scales"), "fin": ((0.80, 0.30, 0.05), 0.45, 0.0, "skin"), "wet": ((0.10, 0.36, 0.34), 0.30, 0.0, "skin"),
     "fisheye": ((0.85, 0.50, 0.08), 0.12, 0.0, None), "tooth": ((0.82, 0.78, 0.66), 0.35, 0.0, None), "glow": ((0.55, 1.0, 0.85), 0.3, 0.0, None), "gum": ((0.20, 0.03, 0.04), 0.4, 0.0, None),
+    # the Skyborn's (birdfolk.py)
+    "down": ((0.80, 0.77, 0.70), 0.85, 0.0, "hair"), "quill": ((0.34, 0.24, 0.16), 0.72, 0.0, "hair"), "beak": ((0.78, 0.44, 0.05), 0.34, 0.0, None), "talon": ((0.70, 0.40, 0.07), 0.50, 0.0, "scales"), "claw": ((0.022, 0.018, 0.016), 0.30, 0.0, None),
     "feather": ((0.72, 0.66, 0.54), 0.9, 0.0, "hair"),
 }
 
@@ -430,7 +432,7 @@ def make_shirt():
         cuffs.append(tube([c - d * 0.014, c - d * 0.012, c + d * 0.012, c + d * 0.014], [0.041, 0.0455, 0.0455, 0.041], 20))
     return merge("shirt", [body, chest, solid("cuffs", *pile(cuffs), 0, "shirt")])
 
-def make_legs(bare=False):
+def make_legs(bare=False, feet=None):
     def pants(p):
         q = mirror(p)
         d = ovals(p, [(0.80, 0.150, 0.110, -0.006), (0.90, 0.165, 0.120, -0.008), (0.97, 0.166, 0.118, -0.004), (1.04, 0.153, 0.106, 0.0)])
@@ -461,7 +463,9 @@ def make_legs(bare=False):
         web = np.maximum(np.abs(q[2] - 0.020) - 0.0045, np.hypot((q[0] - 0.098) / 0.052, (q[1] - 0.085) / 0.074) * 0.05 - 0.05)
         d = join(d, web, 0.006)
         return np.maximum(np.maximum(d, p[2] - 0.46), 0.004 - p[2])
-    if bare:
+    if feet:
+        out += feet()
+    elif bare:
         out.append(clay("foot", foot, (-0.18, -0.12, 0.0), (0.18, 0.21, 0.47), 0.0028, 9000, "scale", lambda q: (0.66 + 0.16 * smooth(0.10, 0.0, q[1]) * smooth(0.05, 0.2, q[2]))[:, None] * np.ones(3), 2))
     else:
         out.append(clay("boot", boot, (-0.17, -0.11, 0.0), (0.17, 0.20, 0.46), 0.0028, 9000, "boots", None, 3))

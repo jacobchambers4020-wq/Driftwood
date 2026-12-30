@@ -32,6 +32,7 @@ pub fn settle(land: &Land) -> Place {
         Kind::Shellback => crate::more::shellback(&mut p, land),
         Kind::Petal => crate::more::petalmere(&mut p, land),
         Kind::Caps => crate::more::capstead(&mut p, land),
+        Kind::Peaks => crate::sky::sky_peak(&mut p, land),
         Kind::Driftwood => {}
     }
     p

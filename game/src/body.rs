@@ -36,6 +36,9 @@ impl Look {
         let c = match name {
             "skin" | "scale" | "wet" => self.skin,
             "fin" => self.fin,
+            // the Skyborn: a head's down, a wing's quills
+            "down" => self.skin,
+            "quill" => self.fin,
             "hair" => self.hair,
             "coat" => self.coat,
             "trim" => self.trim,
@@ -95,7 +98,7 @@ pub fn data(name: &str) -> std::path::PathBuf {
 impl Wardrobe {
     pub fn load(r: &mut Renderer) -> Result<Wardrobe, String> {
         let mut ups = Vec::new();
-        for name in if crate::low() { ["people_low.glb", "fish_low.glb"] } else { ["people.glb", "fish.glb"] } {
+        for name in if crate::low() { ["people_low.glb", "fish_low.glb", "birds_low.glb"] } else { ["people.glb", "fish.glb", "birds.glb"] } {
             let (up, notes) = upload(r, hearth_assets::load(&data(name))?);
             for n in notes {
                 eprintln!("{name}: {n}");

@@ -1,4 +1,4 @@
-//! The weather. Over the isles it's fair. South of them lie two bands of dead water, the Calm Belt's two sides, and between them the
+//! The weather. Over the isles it's fair. Between the East Sea and the South Sea lie two bands of dead water, the Calm Belt's two sides, and between them the
 //! Wild Water, where it turns in seconds: squalls, storms with lightning, banks of fog, and back to sunshine as if nothing had been.
 //! (Jacob, Dec 29, 2026: "make two sides of it, the top and the bottom, the calm belt, and the middle of it just a crazy sea ...
 //! weather can go sideways in an instant.")
@@ -19,7 +19,7 @@ fn down(p: Vec2) -> f32 {
 /// How far into the Calm Belt a place is, either side of it (0 out of it, 1 well in): no wind blows there.
 pub fn belt(p: Vec2) -> f32 {
     let y = down(p);
-    (smooth(-4300.0, -4440.0, y) * smooth(-5020.0, -4880.0, y)).max(smooth(-6380.0, -6520.0, y))
+    (smooth(-4300.0, -4440.0, y) * smooth(-5020.0, -4880.0, y)).max(smooth(-6380.0, -6520.0, y) * smooth(-7240.0, -7100.0, y))
 }
 
 /// How far into the Wild Water, between the two.

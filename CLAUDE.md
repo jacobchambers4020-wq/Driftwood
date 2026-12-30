@@ -75,7 +75,7 @@ The archived source packages and art (some still pending GitHub upload) are prio
 - **Who lives where** (the owner, Dec 28, 2026: a mix of humans and different kinds of fish folk; some isles all one, some all the other,
   some both). `folk()` in `story.rs` says which, and a test holds the townspeople to it. Humans: Gullrest, Cinder Isle, High Concord,
   Millers' Down, Bellspire. Fish folk: Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow. Both: Driftwood, Greenmantle, Port Halcyon,
-  Brinefield, Ribhaven.
+  Brinefield, Ribhaven. People and the bird folk: Sky Peak Island.
 - Six kinds of fish folk so far (reef, shark, angler, octopus, eel, puffer), made by `blender/fishfolk.py` (then `low.py fish`).
 - Fish folk stand taller and are built heavier than people (the owner, Dec 28, 2026): `stature()` in `play.rs`. Sharks are the biggest.
 - **Two pictures, picked by the graphics card** (`low()` in `main.rs`): built-in graphics get the laptop's, a card of its own gets the
@@ -111,6 +111,19 @@ The archived source packages and art (some still pending GitHub upload) are prio
   pink in `place.rs`) and Capstead (mushroom houses; a stair, `stair`, up Old Cap to a gallery). A new isle needs a line in `ISLES`, its
   `inland` and `height`, colours in `land.rs`, `place.rs` (`tint`) and the chart (`hud.rs`), a bench and piles, `WATERS` and a buyer,
   `folk`, three people with talk, a bottle (and `BOTTLES`), and its painted laptop ground.
+- **The South Sea and Sky Peak Island** (Jacob, Dec 30, 2026: "work on the South Sea"; "It was the starter island"; "There should be 4 starter
+  islands"): isle 18, south of the second windless strip. `sky.rs` is its shape, conveyors, bridges, castle, docks, falls and caves; `towns.rs`
+  the detail of its towns and castle ("I want just as much detail as in Driftwood"). The layout is his own: `art/Sky Peak royal archipelago.png`, and
+  the names, people and the order of the bridges from `browser/index.html`. `PEAKS` is in the browser version's order. Not built yet from his
+  plan: the drowned vault under Crown Peak (dawn, wind, crown), the volcano that launches to a floating island, and its monks' temple.
+- **The four starter islands** (`STARTS` in `play.rs`): after a trade is picked, a new game asks which sea to begin in. Doom Island (West) and
+  Frostbite Island (North) are listed but can't be picked till they're built. No ferry goes from one sea to another; a ship can. Each sea
+  has its own chart (`isles.rs`: `SEAS`, `sea_of`).
+- **The bird folk, the Skyborn** (`blender/birdfolk.py`, then `low.py birds`): eagle, hawk, owl, falcon, raven, macaw and horned owl, each townsperson
+  with their own kind, colours and gear (`skyborn` in `play.rs`). A little smaller than people, "not overly small" (Jacob, Dec 30, 2026): `stature`.
+- **Weight**: `DRIFTWOOD_WEIGH=1` prints how many triangles each part of Sky Peak has. It's about 540 thousand on a laptop, 1.1 million otherwise.
+  Small round things go through `sky.rs`'s own `lump`, `lathe` and `tube`, which give them only the sides they need.
+- **The sea is flat** (`place.rs`: `round: 0.0`): the engine bends it from the middle of the map, which laid it 7 m too low in the South Sea.
 - **Old Shellback swims** (Jacob, Dec 29, 2026: "make that move around so you can find it in different spots"): `roam.rs`. It goes to and fro along
   `WAY` at 9 m/s, everything on it with it, and lies still while it's the isle you're nearest, or you or your ship are within 900 m. An isle's
   middle is `Isle::at()`, never `home`: don't keep a copy of one. The ferry and the chart table can't take you there, and the chart shows only

@@ -28,6 +28,9 @@ pub enum Who {
     Charts,
     /// The bell for the ferry, at every pier.
     Ferry,
+    /// Sky Peak's conveyors (which peak's, and whether it's from the bottom), and the boat that goes round its docks.
+    Belt(u8, bool),
+    Shuttle,
     /// The railway up the Great Wall: its foot, and its top.
     ClimbUp,
     ClimbDown,
@@ -70,6 +73,13 @@ pub enum Kin {
     Octopus,
     Eel,
     Puffer,
+    /// The Skyborn, the South Sea's bird folk.
+    Eagle,
+    Hawk,
+    Owl,
+    Falcon,
+    Raven,
+    Macaw,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -77,11 +87,15 @@ pub enum Folk {
     Humans,
     FishFolk,
     Both,
+    /// People and the Skyborn.
+    Winged,
 }
 
 /// Who lives on each isle.
 pub fn folk(isle: usize) -> Folk {
     match isle {
+        // Sky Peak Island
+        18 => Folk::Winged,
         // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven, Cutlass Cay, Capstead
         0 | 4 | 6 | 12 | 13 | 14 | 17 => Folk::Both,
         // Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow, Old Shellback
@@ -120,7 +134,7 @@ pub struct Thing {
 
 const BOTTLES: u32 = 18;
 
-pub static THINGS: [Thing; 23] = [
+pub static THINGS: [Thing; 27] = [
     Thing { prompt: "Pick up the bottle", part: "letter1", isle: 0, at: [70.0, -108.0], z: None, yaw: 0.0, after: "", flag: "bottle1", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter2", isle: 1, at: [-60.0, -68.0], z: None, yaw: 0.7, after: "", flag: "bottle2", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter3", isle: 2, at: [-58.0, -304.0], z: None, yaw: 1.4, after: "", flag: "bottle3", model: "bottle" },
@@ -144,6 +158,10 @@ pub static THINGS: [Thing; 23] = [
     Thing { prompt: "Read the carved stone", part: "stone3", isle: 4, at: [100.0, 12.0], z: None, yaw: 2.4, after: "king", flag: "stone3", model: "stone" },
     Thing { prompt: "Look at the board", part: "wren_plate", isle: 8, at: [-94.0, -104.0], z: None, yaw: 0.1, after: "wren", flag: "wren_found", model: "plate" },
     Thing { prompt: "Dig here", part: "chest_open", isle: 2, at: [-130.0, -266.0], z: None, yaw: 0.8, after: "", flag: "chest", model: "chest" },
+    Thing { prompt: "Search the cave", part: "cave1", isle: 18, at: [-235.9, 209.5], z: Some(1.5), yaw: 0.0, after: "", flag: "cave1", model: "cave" },
+    Thing { prompt: "Search the cave", part: "cave2", isle: 18, at: [-374.2, 39.7], z: Some(1.5), yaw: 0.0, after: "", flag: "cave2", model: "cave" },
+    Thing { prompt: "Search the cave", part: "cave3", isle: 18, at: [129.5, 282.7], z: Some(1.5), yaw: 0.0, after: "", flag: "cave3", model: "cave" },
+    Thing { prompt: "Search the cave", part: "cave4", isle: 18, at: [263.3, -121.2], z: Some(1.5), yaw: 0.0, after: "", flag: "cave4", model: "cave" },
 ];
 
 impl Thing {
@@ -162,7 +180,7 @@ impl Thing {
     }
 }
 
-pub static LOCALS: [Local; 60] = [
+pub static LOCALS: [Local; 73] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -177,7 +195,7 @@ pub static LOCALS: [Local; 60] = [
     Local { name: "Old Barley", part: "barley", isle: 7, at: [-50.0, -80.0], z: None, yaw: -1.6, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Dot Miller", part: "dot", isle: 7, at: [4.0, -194.0], z: None, yaw: 2.8, like: Who::Merchant, kin: Kin::Human },
     Local { name: "Mother Keel", part: "keel", isle: 8, at: [3.5, -104.0], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Eel },
-    Local { name: "Rook", part: "rook", isle: 8, at: [-10.0, 27.0], z: None, yaw: 2.4, like: Who::Sailor, kin: Kin::Shark },
+    Local { name: "Gnash", part: "rook", isle: 8, at: [-10.0, 27.0], z: None, yaw: 2.4, like: Who::Sailor, kin: Kin::Shark },
     Local { name: "Sedge", part: "sedge", isle: 9, at: [0.6, 15.0], z: Some(crate::place::DECK), yaw: 2.9, like: Who::Fisher, kin: Kin::Eel },
     Local { name: "Grist", part: "grist", isle: 0, at: [4.3, -120.0], z: None, yaw: 2.2, like: Who::Sailor, kin: Kin::Shark },
     Local { name: "Old Wen", part: "wen", isle: 0, at: [3.2, -90.8], z: None, yaw: 2.4, like: Who::Merchant, kin: Kin::Puffer },
@@ -223,6 +241,19 @@ pub static LOCALS: [Local; 60] = [
     Local { name: "Morel Tumbledown", part: "morel", isle: 17, at: [4.6, -158.0], z: None, yaw: 2.6, like: Who::Merchant, kin: Kin::Human },
     Local { name: "Spore", part: "spore", isle: 17, at: [-4.8, -104.0], z: None, yaw: -2.4, like: Who::Sailor, kin: Kin::Reef },
     Local { name: "Grandfather Inkwell", part: "inkwell", isle: 17, at: [5.5, 44.0], z: None, yaw: 2.8, like: Who::Fisher, kin: Kin::Octopus },
+    Local { name: "Zephyr", part: "zephyr", isle: 18, at: [4.4, -146.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Eagle },
+    Local { name: "King Aeron", part: "aeron", isle: 18, at: [0.0, 35.4], z: Some(118.0 + crate::sky::FLOOR + crate::sky::DAIS), yaw: 3.1416, like: Who::Vale, kin: Kin::Eagle },
+    Local { name: "the royal guard", part: "skyguard", isle: 18, at: [5.6, 2.6], z: None, yaw: 3.0, like: Who::Marine, kin: Kin::Falcon },
+    Local { name: "Kellan Reed", part: "kellan", isle: 18, at: [-201.5, 146.0], z: None, yaw: 2.6, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Lieutenant Arlen", part: "arlen", isle: 18, at: [-72.0, 223.0], z: None, yaw: 3.0, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Bran Cinderwing", part: "bran", isle: 18, at: [-298.5, 50.5], z: None, yaw: 2.2, like: Who::Dockmaster, kin: Kin::Raven },
+    Local { name: "Rook", part: "rook_guard", isle: 18, at: [240.0, 135.0], z: None, yaw: 2.2, like: Who::Marine, kin: Kin::Hawk },
+    Local { name: "Old Tansy", part: "tansy", isle: 18, at: [91.0, 212.0], z: None, yaw: 2.7, like: Who::Merchant, kin: Kin::Owl },
+    Local { name: "Mira Flint", part: "mira", isle: 18, at: [-200.4, -136.0], z: None, yaw: 2.6, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Sable", part: "sable", isle: 18, at: [199.0, -134.0], z: None, yaw: -2.6, like: Who::Sailor, kin: Kin::Owl },
+    Local { name: "Pico", part: "pico", isle: 18, at: [-78.4, 206.8], z: None, yaw: 0.6, like: Who::Merchant, kin: Kin::Macaw },
+    Local { name: "Gale", part: "gale", isle: 18, at: [-210.2, 148.4], z: None, yaw: -0.9, like: Who::Sailor, kin: Kin::Falcon },
+    Local { name: "Madam Plume", part: "plume", isle: 18, at: [254.5, 117.0], z: None, yaw: 1.0, like: Who::Merchant, kin: Kin::Macaw },
 ];
 
 impl Who {
@@ -244,6 +275,8 @@ impl Who {
             Who::Wheel => "Take the wheel",
             Who::Charts => "Set a course at the chart table",
             Who::Ferry => "Ring for the ferry",
+            Who::Belt(k, up) => return if up { format!("Ride the conveyor up to {}", crate::sky::PEAKS[k as usize].name) } else { "Ride the conveyor down to the dock".into() },
+            Who::Shuttle => "Ring for the dock shuttle",
             Who::ClimbUp => "Ride the Climb to the top",
             Who::ClimbDown => "Ride the Climb down to the quay",
             Who::Dockmaster => "Talk to the dockmaster",
@@ -294,6 +327,10 @@ impl Story {
             Quest::new("king", "The Drowned King").in_order().objective("Read the carved stones on Greenmantle", "stone", 3).objective("Tell Marrable what they say", "king_done", 1).reward("coins", 80),
             Quest::new("axle", "The Sawn Axle").in_order().after("cart").objective("Ask Barnaby Tack on Sawtooth about the saw", "saw", 1).objective("Find the man in the good boots at High Concord", "boots", 1).objective("Tell the dockmaster", "axle_done", 1),
             Quest::new("bottles", "Letters from Captain Marrow").in_order().objective("Find Captain Marrow's letters, one on every isle", "bottle", BOTTLES).objective("Dig on the black beach of Cinder Isle", "chest", 1).reward("coins", 200),
+            // the South Sea's
+            Quest::new("south", "An Audience with the King").in_order().objective("Ride the conveyor up to Crown Peak", "crown_up", 1).objective("Speak to King Aeron in the castle", "audience", 1).reward("coins", 25),
+            Quest::new("gear", "The Silent Conveyor").in_order().objective("Ask Bran Cinderwing on Forge Peak for a gear", "gear_got", 1).objective("Take the gear to Mira Flint on Harbor Bluff", "gear_done", 1).reward("coins", 60),
+            Quest::new("caves", "What the Tide Hides").in_order().objective("Search the sea caves at the mountains' feet", "cave", 4).objective("Tell Sable on Lantern Bluff what's in them", "caves_done", 1).reward("coins", 80),
             // (a shipwright's from the start)
             Quest::new("bench", "The Shipwright's Own").objective("Gather timber", "got_timber", NEEDS[0][0]).objective("Gather canvas", "got_canvas", NEEDS[0][1]).objective("Gather iron", "got_iron", NEEDS[0][2]).objective("Build a ship at the bench by the pier", "built", 1).reward("coins", 20),
         ];
@@ -343,7 +380,7 @@ impl Story {
             Who::Local(n) => self.local(LOCALS[n as usize].part),
             Who::Thing(n) => if THINGS[n as usize].wanted(self) { THINGS[n as usize].part } else { THINGS[n as usize].model },
             Who::Bench => "bench_no",
-            Who::Ferry | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel | Who::Charts => "end",
+            Who::Ferry | Who::Belt(..) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel | Who::Charts => "end",
         }
     }
 
@@ -367,6 +404,18 @@ impl Story {
             "marrable" if has("king_done") => "marrable_after",
             "marrable" if has("stone1") && has("stone2") && has("stone3") => "marrable_done",
             "marrable" if has("king") => "marrable_wait",
+            "zephyr" if not("south") => "zephyr_new",
+            "zephyr" if not("crown_up") => "zephyr_wait",
+            "aeron" if not("audience") => "aeron_new",
+            "aeron" if not("gear") => "aeron_gear",
+            "aeron" if not("gear_done") => "aeron_wait",
+            "bran" if has("gear") && not("gear_got") => "bran_gear",
+            "mira" if has("gear_got") && not("gear_done") => "mira_gear",
+            "mira" if has("gear_done") => "mira_after",
+            "sable" if not("caves") => "sable_caves",
+            "sable" if has("caves_done") => "sable_after",
+            "sable" if (1..=4).all(|n| self.has(&format!("cave{n}"))) => "sable_done",
+            "sable" => "sable_wait",
             "tack" if has("axle") && not("saw") => "tack_saw",
             "reyes" if has("saw") && not("boots") && not("hushed") => "reyes_lisle",
             _ => part,
@@ -429,7 +478,15 @@ impl Story {
             self.news = Some((format!("Quest started: {name}"), 0.0));
         }
         // (letters and stones are all alike to their quests)
-        let what = if flag.starts_with("bottle") { "bottle" } else if flag.starts_with("stone") { "stone" } else { flag };
+        let what = if flag.starts_with("bottle") { "bottle" } else if flag.starts_with("stone") { "stone" } else if flag.starts_with("cave") && flag.len() == 5 && flag != "caves" { "cave" } else { flag };
+        if what == "cave" {
+            // (looked into before anybody's asked: it still counts)
+            self.coins += if flag == "cave1" { 18 } else { 5 };
+        }
+        if flag == "caves" {
+            let before = (1..=4).filter(|n| self.has(&format!("cave{n}"))).count() as u32;
+            if before > 0 { self.journal.happened("cave", before); }
+        }
         if what == "bottle" {
             self.coins += 10;
         }
@@ -532,6 +589,11 @@ impl Story {
             "saw" => local("tack"),
             "boots" => local("reyes"),
             "chest" => thing("chest"),
+            "crown_up" => Some(Who::Belt(crate::sky::CROWN as u8, true)),
+            "audience" => local("aeron"),
+            "gear_got" => local("bran"),
+            "gear_done" => local("mira"),
+            "caves_done" => local("sable"),
             // (the letters are for finding)
             _ => None,
         }
@@ -545,6 +607,12 @@ impl Story {
             let next = q.objectives.iter().find(|o| o.done < o.needed);
             let text = next.map(|o| if o.needed > 1 { format!("{} ({} of {})", o.text, o.done, o.needed) } else { o.text.clone() }).unwrap_or_default();
             return (q.name.clone(), text, next.and_then(|o| self.target(&o.event)));
+        }
+        if self.has("sky_start") {
+            // (begun in the South Sea)
+            if !self.has("south") { return ("Sky Peak Island".into(), "Talk to Zephyr on the dock".into(), LOCALS.iter().position(|l| l.part == "zephyr").map(|n| Who::Local(n as u8))) }
+            if self.has("audience") && !self.has("gear") { return ("Sky Peak Island".into(), "Ask King Aeron if there's anything you can do".into(), LOCALS.iter().position(|l| l.part == "aeron").map(|n| Who::Local(n as u8))) }
+            return ("Sky Peak Island".into(), if self.has("caves") { "Explore the eight peaks" } else { "See who needs a hand on Lantern Bluff" }.into(), None);
         }
         if self.has("done") {
             return ("Driftwood Isle".into(), if self.has("ship") { "Explore the East Sea" } else { "Ask at Port Halcyon about a ship of your own" }.into(), None);

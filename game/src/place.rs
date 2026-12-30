@@ -32,6 +32,8 @@ pub struct Place {
     pub pines: Vec<Mat4>,
     /// A crater's lava: its middle and how far across.
     pub lava: Option<(Vec3, f32)>,
+    /// Waterfalls.
+    pub falls: Vec<crate::sky::Fall>,
     /// Where you stand when the ferry's let you off, and which way you face (0 north, turning left).
     pub landing: (Vec3, f32),
     /// Where the pier starts and ends (y; it runs south along x = 0).
@@ -257,6 +259,10 @@ impl Place {
         Place { skyline: self.skyline, pier: self.pier, landing: self.landing, slim: true, ..Place::default() }
     }
 
+    pub fn solids(&self) -> usize {
+        self.solid.1.len()
+    }
+
     pub fn triangles(&self) -> usize {
         self.parts.iter().map(|(_, m)| m.indices.len() / 3).sum()
     }
@@ -286,7 +292,7 @@ impl Ready {
         let isle = land.isle;
         let at = isle.at().extend(0.0);
         let picture = painted(n).filter(|_| low).unwrap_or_else(|| {
-            let fine = if low { 1024 } else if n == 0 { 3072 } else { 2048 };
+            let fine = if low { 1024 } else if n == 0 || n == crate::sky::SKY { 3072 } else { 2048 };
             (land.picture(fine), fine as u32, fine as u32)
         });
         let on_the_side = sender.is_some();
@@ -297,12 +303,13 @@ impl Ready {
         let parts = p.parts.iter().flat_map(|(kind, m)| pieces(m, (isle.size / 6.0).max(70.0)).into_iter().map(move |m| (*kind, m))).collect();
         // grass: tufts where the ground is green, thickest off the paths
         let mut tufts = Vec::new();
-        let across = isle.size * 0.72;
+        let across = isle.size * if isle.kind == Kind::Peaks { 0.86 } else { 0.72 };
         let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
         let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Shellback { 6.0 } else if isle.kind == Kind::Cutlass { 16.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
         for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
             // (cheapest questions first)
+            if isle.kind == Kind::Peaks && crate::sky::trodden(q) { continue }
             if fbm(q / 12.0, 51) <= 0.30 {
                 continue;
             }
@@ -383,6 +390,8 @@ pub struct Kit {
     shader: Option<hearth_render::MaterialShaderId>,
     cliff: Material,
     lava: Material,
+    /// Falling water.
+    water: Material,
     grown: Vec<Vec<(hearth_render::MeshId, hearth_render::MeshId, Material)>>,
     near_trees: Vec<(hearth_render::MeshId, Material)>,
     little: Vec<(hearth_render::MeshId, Material, f32)>,
@@ -396,7 +405,7 @@ pub struct Kit {
 type Tint = Option<Kind>;
 
 fn tint(k: Kind) -> Tint {
-    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps).then_some(k)
+    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks).then_some(k)
 }
 
 /// A surface's colour on one of them, and how rough it is.
@@ -445,6 +454,15 @@ fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
         (Kind::Caps, Surface::Terracotta) => [1.35, 0.30, 0.24, 0.42],
         (Kind::Caps, Surface::Shutter) => [0.16, 0.62, 0.60, 0.42],
         (Kind::Caps, Surface::Gold) => [1.10, 0.62, 0.22, 0.45],
+        // teal spires and cloth, blue Marine roofs, honey-coloured rock, bright water
+        (Kind::Peaks, Surface::Slate) => [0.16, 0.86, 0.86, 0.45],
+        (Kind::Peaks, Surface::Snow) => [0.02, 0.26, 0.28, 0.85],
+        (Kind::Peaks, Surface::Shutter) => [0.15, 0.40, 1.05, 0.6],
+        (Kind::Peaks, Surface::Rock) => [1.05, 0.88, 0.68, 0.95],
+        (Kind::Peaks, Surface::Brick) => [1.0, 0.82, 0.72, 0.95],
+        (Kind::Peaks, Surface::Terracotta) => [1.20, 0.72, 0.56, 0.75],
+        (Kind::Peaks, Surface::PaleStone) => [1.18, 1.10, 0.96, 0.8],
+        (Kind::Peaks, Surface::Glass) => [0.34, 0.86, 0.98, 0.12],
         (Kind::Caps, Surface::Slate) => [0.92, 0.52, 1.30, 0.42],
         (Kind::Caps, Surface::Plaster) => [1.04, 0.96, 0.82, 0.8],
         (Kind::Caps, Surface::Frame) => [1.0, 0.88, 0.76, 0.8],
@@ -464,6 +482,10 @@ impl Kit {
     let cliff = {
         let n = if low { 1024 } else { 2048 };
         Material { roughness: 0.95, texture: Some(r.add_texture(&crate::land::cliff_picture(n), n as u32, n as u32)?), ..Material::default() }
+    };
+    let water = {
+        let n = if low { 256 } else { 1024 };
+        Material { roughness: 0.35, texture: Some(r.add_texture(&crate::sky::water_picture(n), n as u32, n as u32)?), alpha_cutoff: 0.5, double_sided: true, no_shadow: true, emissive: [0.03, 0.05, 0.06], ..Material::default() }
     };
     let lava = {
         let n = 256usize;
@@ -508,7 +530,7 @@ impl Kit {
     let little = if low { Vec::new() } else { little(r)? };
     let (bush, tuft) = (r.add_mesh(&bush())?, r.add_mesh(&tuft())?);
 
-        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, grown, near_trees, little, bush, tuft, fleet: Default::default(), sender: r.uploader() })
+        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, water, grown, near_trees, little, bush, tuft, fleet: Default::default(), sender: r.uploader() })
     }
 
     /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
@@ -545,7 +567,7 @@ impl Kit {
             _ => ([1.0; 4], 0.9, 0.0),
         }, |c| ([c[0], c[1], c[2], 1.0], c[3], 0.0));
         // (Pearl Hollow's crystals and falling water shine a little)
-        let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else { [0.0; 3] };
+        let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else if s == Surface::Glass && tint == Some(Kind::Peaks) { [0.02, 0.10, 0.12] } else { [0.0; 3] };
         let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, normal_map: lie, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
         self.made.insert((s, tint), m);
         Ok(m)
@@ -557,6 +579,8 @@ impl Kit {
         let low = crate::low();
         let isle = land.isle;
         let at = isle.at().extend(0.0);
+        // (honey-coloured in the south)
+        let cliff = if isle.kind == Kind::Peaks { Material { color: [1.34, 1.12, 0.84, 1.0], ..self.cliff } } else { self.cliff };
         let mut s = Sight { at: isle.at(), reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
         let mut put = |w: &mut World, r: &mut Renderer, close: bool, name: &str, m: &MeshData, material: Material| -> Result<(), String> {
             if m.indices.is_empty() || !(if close { near } else { far }) {
@@ -589,16 +613,16 @@ impl Kit {
         };
         let ground = Material { color: [1.0; 4], roughness: 0.96, texture, shader: self.shader, ..Material::default() };
         s.held.1.extend(texture.filter(|_| near));
-        let grounds = ready.iter_mut().flat_map(|q| { let [a, b] = std::mem::take(&mut q.ground); [(a, "Ground piece", ground), (b, "Cliffs", self.cliff)] });
+        let grounds = ready.iter_mut().flat_map(|q| { let [a, b] = std::mem::take(&mut q.ground); [(a, "Ground piece", ground), (b, "Cliffs", cliff)] });
         for (list, name, material) in grounds {
             for m in list {
                 match &mut later { Some(l) => l.push((name.into(), m, Err(material))), None => put(w, r, true, name, &m, material)? }
             }
         }
         if far {
-        let (flat, steep) = land.mesh((isle.size / 14.0).max(40.0) as usize, true);
+        let (flat, steep) = land.mesh((isle.size / if isle.kind == Kind::Peaks { 7.0 } else { 14.0 }).max(40.0) as usize, true);
         put(w, r, false, "Ground from afar", &flat, Material { shader: None, texture: small.or(ground.texture), ..ground })?;
-        put(w, r, false, "Cliffs from afar", &steep, self.cliff)?;
+        put(w, r, false, "Cliffs from afar", &steep, cliff)?;
         }
         for (kind, m) in ready.iter_mut().flat_map(|q| std::mem::take(&mut q.parts)) {
             let name = format!("Built {kind:?}");
@@ -621,6 +645,11 @@ impl Kit {
                 v.pos = (Vec3::from(v.pos) + c).into();
             }
             put(w, r, true, "Lava", &m, self.lava)?;
+        }
+
+        for (water, white) in &p.falls {
+            put(w, r, true, "Waterfall", water, self.water)?;
+            put(w, r, true, "Where it lands", white, Material { color: [0.92, 0.97, 1.0, 1.0], roughness: 0.7, no_shadow: true, ..Material::default() })?;
         }
 
         let Some(mut ready) = ready else { return Ok(s) };
@@ -1025,7 +1054,7 @@ fn scattered(land: &Land, kind: usize) -> Vec<Mat4> {
         let h = land.at(q);
         let shore = kind >= 4;
         // (nothing grows in the cobbles or the corn)
-        if isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 || isle.kind == Kind::Brine && crate::far::pan(q).is_some() || isle.kind == Kind::Ribs && kind < 4 {
+        if isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 || isle.kind == Kind::Brine && crate::far::pan(q).is_some() || isle.kind == Kind::Ribs && kind < 4 || isle.kind == Kind::Peaks && !shore && crate::sky::trodden(q) {
             continue;
         }
         if shore && !(0.12..1.7).contains(&h) || !shore && !(2.4..80.0).contains(&h) {
@@ -1070,10 +1099,11 @@ fn tree() -> Vec<(MeshData, Material)> {
 pub fn sea() -> Water {
     if crate::low() {
         // small waves only: the open sea's real swell costs a small card more than the whole island
-        return Water { center: Vec3::ZERO, size: [32000.0, 32000.0], absorb: [0.55, 0.13, 0.065], color: [0.006, 0.085, 0.15], roughness: 0.14, ripples: 0.9, ripple_size: 3.2, flow: [0.5, 0.25], refraction: 0.0, reflections: 0.0, caustics: 0.0, planar: false, foam: 0.5, ocean: None, ..Water::default() };
+        return Water { center: Vec3::ZERO, size: [44000.0, 44000.0], absorb: [0.55, 0.13, 0.065], color: [0.006, 0.085, 0.15], roughness: 0.14, ripples: 0.9, ripple_size: 3.2, flow: [0.5, 0.25], refraction: 0.0, reflections: 0.0, caustics: 0.0, planar: false, foam: 0.5, ocean: None, ..Water::default() };
     }
+    // (flat: the engine bends it from the middle of the map, which laid it 7 m too low in the South Sea)
     // clear tropical water: turquoise over sand, deep blue further out
-    Water { center: Vec3::ZERO, size: [40_000.0, 40_000.0], absorb: [0.36, 0.062, 0.042], color: [0.004, 0.060, 0.095], roughness: 0.06, ripples: 0.8, ripple_size: 1.6, refraction: 0.45, reflections: 1.0, caustics: 0.75, foam: 0.40, planar: false, ocean: Some(Ocean { height: 0.55, wind: 1.2, open: 0.6, round: crate::land::PLANET, ..Ocean::default() }), ..Water::default() }
+    Water { center: Vec3::ZERO, size: [48_000.0, 48_000.0], absorb: [0.36, 0.062, 0.042], color: [0.004, 0.060, 0.095], roughness: 0.06, ripples: 0.8, ripple_size: 1.6, refraction: 0.45, reflections: 1.0, caustics: 0.75, foam: 0.40, planar: false, ocean: Some(Ocean { height: 0.55, wind: 1.2, open: 0.6, round: 0.0, ..Ocean::default() }), ..Water::default() }
 }
 
 /// A cargo cart on its side: one wheel on, one lying by it, its crates burst open. About 3 m long.
