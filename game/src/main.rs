@@ -10,6 +10,7 @@ mod roam;
 mod more;
 mod beasts;
 mod weather;
+mod temples;
 mod far;
 mod fish;
 mod hud;
@@ -84,6 +85,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     g.update.add("roam", roam::system);
     g.update.add("sights", place::sights);
     g.update.add("weather", weather::system);
+    g.update.add("murk", temples::murk);
     g.update.add("sea", sea::system);
     g.world.insert_resource(Environment {
         sky: Some(Sky { physical: true, clouds: 0.42, ground: [0.40, 0.42, 0.42], ..Sky::default() }),
@@ -262,6 +264,15 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("crab", 0, [0.0, -190.0], 0.0, 40.0, 8.0, 44.0, "H1"),
         ("charmed", 0, [0.0, -190.0], 0.0, -50.0, 9.0, 56.0, "H1"),
         ("charttable", 6, [0.0, -190.0], 0.0, 45.0, 26.0, 3.6, "A1"),
+        ("choir", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"),
+        ("steps", 0, [0.0, -190.0], 0.0, 16.0, 8.0, 6.0, "D"),
+        ("mouth", 0, [0.0, -190.0], 0.0, 16.0, 7.0, 6.0, "D"),
+        ("nave", 0, [0.0, -190.0], 0.0, 8.0, 9.0, 5.0, "D"),
+        ("hands", 0, [0.0, -190.0], 0.0, 14.0, 7.0, 6.0, "D"),
+        ("innave", 0, [0.0, -190.0], 0.0, 18.0, 10.0, 4.0, "D"),
+        ("inchoir", 0, [0.0, -190.0], 0.0, 22.0, 10.0, 3.0, "D"),
+        ("overit", 0, [0.0, -190.0], 0.0, 10.0, 34.0, 9.0, "D"),
+        ("looking", 0, [0.0, -190.0], 0.0, 12.0, 8.0, 4.0, "D"),
         ("belt", 0, [0.0, -190.0], 0.0, 40.0, 7.0, 50.0, "H1"),
         ("wildfair", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
         ("squall", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
@@ -466,7 +477,23 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             if !keys.starts_with('V') { if let Some(o) = g.world.get_mut::<Orbit>(camera) { o.yaw = look } }
             if !keys.starts_with('V') { aim(&mut g) }
         }
-        for _ in 0..40 {
+        if let Some(&(_, design, from, to)) = DIVES.iter().find(|d| d.0 == name) {
+            // (a diver by a temple, looking from one place to another in it; `aim`'s pitch and distance as given)
+            let s = *g.world.resource::<temples::Temples>().and_then(|t| t.sites.iter().find(|s| temples::DESIGNS[s.design].0 == design)).ok_or("no temple")?;
+            let (at, to) = (if from[2] > 90.0 { s.place(Vec3::new(from[0], from[1], -s.at.z - 0.36)) } else { s.place(from.into()) }, s.place(to.into()));
+            let yaw = play::heading((to - at).truncate());
+            for k in 0..3000 {
+                if let Some(t) = g.world.get_mut::<Transform>(captain) { t.translation = at }
+                if let Some(p) = g.world.resource_mut::<play::Play>() { (p.swimming, p.diving, p.yaw, p.breath) = (true, from[2] < 90.0, yaw, 71.0) }
+                g.tick(if k < 260 { 1.0 / 60.0 } else { 0.0 });
+                if let Some(mut jobs) = g.world.remove_resource::<hearth_game::RendererJobs>() { jobs.0.drain(..).for_each(|j| j(&mut g.world, &mut r)); }
+                if k > 260 && g.world.resource::<temples::Temples>().is_some_and(|t| t.ready()) { break }
+                if k > 260 { std::thread::sleep(std::time::Duration::from_millis(4)) }
+            }
+            if let Some(o) = g.world.get_mut::<Orbit>(camera) { (o.yaw, o.pitch, o.distance) = (yaw.to_degrees() + look, pitch, far) }
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.news = None }
+        }
+        for _ in 0..if DIVES.iter().any(|d| d.0 == name) { 6 } else { 40 } {
             g.tick(1.0 / 60.0);
         }
         // moving, they go the way they're facing: the camera swings round to the side only for the picture
@@ -677,6 +704,19 @@ const BEASTS: [Staged; 5] = [
     ("snake", beasts::Kind::Serpent, beasts::Mood::Stalks, [-30.0, 6.0], 0.6, 0.0, 330),
     ("crab", beasts::Kind::Crab, beasts::Mood::Strikes, [-25.0, 5.0], 1.0, 0.0, 26),
     ("charmed", beasts::Kind::Megalodon, beasts::Mood::Charmed, [-22.0, 2.0], 0.85, 0.0, 300),
+];
+
+/// Pictures under the water: which temple, where the diver is (a height of 99: on the top), and where they're looking.
+const DIVES: [(&str, &str, [f32; 3], [f32; 3]); 9] = [
+    ("choir", "choir", [2.0, 17.0, 3.0], [0.0, 0.0, 2.5]),
+    ("steps", "steps", [3.0, 22.0, 4.0], [0.0, 0.0, 3.0]),
+    ("mouth", "mouth", [2.5, 18.0, 3.2], [0.0, 0.0, 2.6]),
+    ("nave", "nave", [0.0, 7.0, 2.2], [0.0, -10.0, 2.0]),
+    ("hands", "hands", [3.0, 15.0, 3.0], [0.0, 0.0, 2.6]),
+    ("innave", "nave", [1.0, -1.5, 1.6], [0.0, -8.0, 1.6]),
+    ("inchoir", "choir", [0.6, 3.4, 1.7], [0.0, -1.4, 1.2]),
+    ("overit", "hands", [4.0, 12.0, 99.0], [0.0, 0.0, 0.0]),
+    ("looking", "mouth", [0.5, 5.0, 1.8], [0.0, -4.0, 1.4]),
 ];
 
 fn main() -> Result<(), String> {

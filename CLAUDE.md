@@ -126,6 +126,17 @@ The archived source packages and art (some still pending GitHub upload) are prio
   cast is going, `Story.creel` what's been caught (saved as `creel`). Shoals keep to the pier's shallows, or round the ship out at sea.
   Sharks are only animals: they stay where it's over 4.5 m deep, swim alongside ships, and have a go at a swimmer a long way out (it costs
   strength, no more), never by a pier or a beach; a musician they leave alone. The monsters are somewhere else.
+- **The sunken temples** (Jacob, Dec 29, 2026: "Go ahead and make a few temples that are under the water", "In random spots."): `temples.rs`;
+  models, what's solid of them and `data/temples.txt` from `blender/temples.py` (`--quick` for looking; `look_temple.py` makes a picture). Five,
+  in `DESIGNS`: the Drowned Choir, the Stepped House, the Angler's Mouth, the Long Nave, Four Hands. `sites` puts three in the East Sea, one in
+  the Calm Belt and one in the Wild Water from a number that's new for every new game and kept in the save (`temples`); an old save gets one.
+  `room` keeps them clear of isles, piers, the Wall and all of Old Shellback's way (`roam::WAY`, never where he is just now: that would move
+  them). A new isle must be well clear of the temples too, and as each place is tried in turn, adding one can move temples in games already
+  begun. `OVER` is the water over their tops,
+  more than any hull draws. What's found is a flag (`temple_...`), once each.
+- **Diving** (same work): C or Ctrl down, Space up, W the way you look; every trade; 50 seconds of breath (`play.rs`: `BREATH`). Out of breath
+  you wake ashore, or aboard if your ship's at anchor by you. `murk` and `clear` are how it looks from under, set after `weather.rs` each frame,
+  so there's nothing to put back. `clear` is called on the way out of `sea::water`, never from `seen`, which `sunk` itself needs.
 - **The workbench** (the owner, Dec 28, 2026: only the shipwright can work on them): `bench.rs` has where each isle's stands, what lies about
   to be gathered and what each hull takes; models from `blender/bench.py`. Bess Oakum's yard is still every trade's way to a ship. A new isle
   needs a bench and piles there.

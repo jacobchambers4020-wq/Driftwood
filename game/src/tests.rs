@@ -1254,3 +1254,208 @@ fn the_turtle_swims_and_everything_on_it_goes_too() {
     wait(&mut g, 20.0);
     assert_eq!(now(), moored, "it waits while she's moored there");
 }
+
+// ---- under the water ----
+
+use crate::temples::{sites, sunk, Temples, DESIGNS};
+
+fn temple(g: &Game, n: usize) -> crate::temples::Site {
+    g.world.resource::<Temples>().unwrap().sites[n]
+}
+
+fn pitch(g: &mut Game, down: f32) {
+    let c = play(g).camera;
+    g.world.get_mut::<Orbit>(c).unwrap().pitch = down;
+}
+
+/// Swims under water to each place in turn, looking the way they're going; from where they are.
+fn dive_to(g: &mut Game, points: &[Vec3], near: f32) {
+    for &p in points {
+        let mut left = 60.0 * 40.0;
+        while at(g).distance(p) > near {
+            let d = p - at(g);
+            look(g, d.truncate());
+            pitch(g, 0.0);
+            let along = d.truncate().length() > near * 0.6;
+            key(g, K::KeyW, along);
+            key(g, K::KeyC, d.z < -0.35);
+            key(g, K::Space, d.z > 0.35);
+            g.tick(DT);
+            left -= 1.0;
+            assert!(left > 0.0, "stuck at {:?} on the way to {p:?}, breath {}", at(g), play(g).breath);
+            assert!(play(g).swimming, "out of the water at {:?}, news {:?}", at(g), play(g).story.news);
+        }
+    }
+    for k in [K::KeyW, K::KeyC, K::Space] { key(g, k, false) }
+}
+
+#[test]
+fn temples_lie_in_random_spots_out_of_everybodys_way() {
+    let mut all = std::collections::HashSet::new();
+    for seed in 0..60 {
+        let s = sites(seed);
+        assert_eq!(s, sites(seed), "the same all through a game");
+        let mut kinds: Vec<usize> = s.iter().map(|s| s.design).collect();
+        kinds.sort();
+        assert_eq!(kinds, [0, 1, 2, 3, 4]);
+        for (n, q) in s.iter().enumerate() {
+            let p = q.at.truncate();
+            all.insert((p.x as i32, p.y as i32));
+            assert!((-17.5..-9.0).contains(&q.at.z), "{q:?}");
+            for i in ISLES.iter().filter(|i| i.kind != ISLES[crate::roam::TURTLE].kind) { assert!(p.distance(i.at()) > (i.size * 0.5 + 170.0).max(450.0), "seed {seed}: {n} by {}", i.name) }
+            assert!(crate::temples::off_the_turtle(p) > 470.0, "seed {seed}: {n} under the turtle at {p:?}");
+            assert!(crate::isles::wall_height(p) < -20.0);
+            assert_eq!(crate::weather::belt(p) > 0.5, n == 3, "seed {seed}: {p:?}");
+            assert_eq!(crate::weather::wild(p) > 0.5, n == 4, "seed {seed}: {p:?}");
+        }
+    }
+    assert!(all.len() > 290, "different each game");
+}
+
+#[test]
+fn every_temple_can_be_sailed_to_dived_to_and_robbed() {
+    for n in 0..5 {
+        let hull = n % 3;
+        let mut g = with_ship(hull);
+        g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Marksman);
+        take_wheel(&mut g);
+        let s = temple(&g, n);
+        // over the top of it under full sail, and she never touches
+        let on = Vec2::from_angle(s.yaw + 0.4);
+        {
+            let h = g.world.resource_mut::<Ship>().unwrap().helm.as_mut().unwrap();
+            (h.at, h.yaw, h.set, h.speed) = (s.at.truncate() - on * 130.0, heading(on), 2, 10.0);
+        }
+        let mut near = f32::MAX;
+        for _ in 0..60 * 20 {
+            g.tick(DT);
+            if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
+            let h = helm(&g);
+            near = near.min(h.at.distance(s.at.truncate()));
+            assert!(crate::sail::touches(&g.world, h.at, h.yaw, hull, 0.0).is_none(), "{} touched at {:?}", DESIGNS[s.design].1, h.at);
+            if near < 40.0 && h.at.distance(s.at.truncate()) < 40.0 { break }
+        }
+        assert!(near < 40.0);
+        // anchor, and over the side
+        {
+            let h = g.world.resource_mut::<Ship>().unwrap().helm.as_mut().unwrap();
+            (h.at, h.speed) = (s.at.truncate() + on * 36.0, 0.0);
+        }
+        g.tick(DT);
+        tap(&mut g, K::KeyE);
+        wait(&mut g, 0.6);
+        assert!(g.world.resource::<Ship>().unwrap().aboard(at(&g)));
+        let from = s.at.truncate() - on * 6.0;
+        put(&mut g, from.extend(0.4));
+        wait(&mut g, 1.5);
+        assert!(play(&g).swimming && !play(&g).diving && at(&g).z > -1.0, "{:?}", at(&g));
+        // straight down before the way in, in through it, and to the relic
+        let front = match DESIGNS[s.design].0 { "steps" => 14.0, "nave" => 14.5, "mouth" => 13.0, _ => 7.2 };
+        let inside = [Vec3::new(0.0, front, 1.5), Vec3::new(0.0, front - 5.0, 1.4)];
+        dive_to(&mut g, &[s.place(Vec3::new(0.0, front, -s.at.z - 0.6))], 1.2);
+        dive_to(&mut g, &inside.map(|q| s.place(q)), 0.9);
+        assert!(play(&g).diving && play(&g).breath > 40.0, "{}", play(&g).breath);
+        dive_to(&mut g, &[s.relic() + Vec3::Z * 0.5], 1.9);
+        let (left, coins) = (play(&g).breath, play(&g).story.coins);
+        println!("{}: at the relic with {left:.0} breath", DESIGNS[s.design].1);
+        assert!(left > 30.0);
+        tap(&mut g, K::KeyE);
+        assert!(play(&g).story.has(&s.flag()) && play(&g).story.coins == coins + DESIGNS[s.design].3, "{}: {:?}", DESIGNS[s.design].1, play(&g).story.news);
+        tap(&mut g, K::KeyE);
+        assert_eq!(play(&g).story.coins, coins + DESIGNS[s.design].3, "once each");
+        // out the way they came, and up
+        dive_to(&mut g, &[s.place(inside[1]), s.place(inside[0]), s.place(Vec3::new(0.0, front, -s.at.z - 0.5))], 1.0);
+        key(&mut g, K::Space, true);
+        wait(&mut g, 1.0);
+        key(&mut g, K::Space, false);
+        wait(&mut g, 3.0);
+        assert!(!play(&g).diving && play(&g).swimming && play(&g).breath > 99.0 && at(&g).z > -1.0, "{:?} breath {}", at(&g), play(&g).breath);
+        // (resting on the top there, and back aboard)
+        g.world.resource_mut::<Play>().unwrap().stamina = 40.0;
+        wait(&mut g, 2.0);
+        assert!(play(&g).stamina > 45.0);
+        let (mid, yaw) = { let s = g.world.resource::<Ship>().unwrap(); s.spot(hull, s.lies) };
+        put(&mut g, mid + glam::Quat::from_rotation_z(yaw) * Vec3::new(crate::ship::plan(hull).side() + 2.6, 0.0, -0.4));
+        wait(&mut g, 0.3);
+        tap(&mut g, K::KeyE);
+        wait(&mut g, 0.6);
+        assert!(g.world.resource::<Ship>().unwrap().aboard(at(&g)) && !play(&g).swimming, "{:?}", at(&g));
+        // kept
+        let text = crate::save::write(&g.world);
+        let (mut h, _) = new();
+        assert!(crate::save::read(&mut h.world, &text));
+        assert!(play(&h).story.has(&s.flag()) && temple(&h, n) == s);
+    }
+}
+
+#[test]
+fn a_breath_runs_out_and_somebody_hauls_you_up() {
+    let (mut g, _) = new();
+    let s = temple(&g, 0);
+    let over = s.at.truncate() + Vec2::new(4.0, 20.0);
+    put(&mut g, over.extend(-0.4));
+    wait(&mut g, 0.5);
+    key(&mut g, K::KeyC, true);
+    wait(&mut g, 3.0);
+    assert!(play(&g).diving && at(&g).z < -5.0 && sunk(&g.world).is_some(), "{:?}", at(&g));
+    let mut spent = 0.0;
+    while play(&g).swimming {
+        assert!(play(&g).stamina > 99.0);
+        g.tick(DT);
+        spent += DT;
+        assert!(spent < 60.0);
+    }
+    assert!((40.0..52.0).contains(&spent), "{spent}");
+    key(&mut g, K::KeyC, false);
+    wait(&mut g, 0.6);
+    // (no ship of their own about: the nearest pier)
+    assert!((at(&g).z - 0.9 - DECK).abs() < 0.2 && play(&g).breath > 99.0 && !play(&g).diving, "{:?}", at(&g));
+    // and to her deck when she's at anchor there
+    let mut g = with_ship(1);
+    { let q = g.world.resource_mut::<Ship>().unwrap(); q.lies = Lies::Sea { at: s.at.truncate() + Vec2::X * 40.0, yaw: 0.3 }; }
+    put(&mut g, over.extend(-0.4));
+    wait(&mut g, 0.5);
+    key(&mut g, K::KeyC, true);
+    wait(&mut g, 1.0);
+    g.world.resource_mut::<Play>().unwrap().breath = 1.0;
+    wait(&mut g, 1.5);
+    key(&mut g, K::KeyC, false);
+    wait(&mut g, 0.6);
+    assert!(g.world.resource::<Ship>().unwrap().aboard(at(&g)), "{:?}", at(&g));
+}
+
+#[test]
+fn diving_by_a_pier_and_games_kept_before_there_were_temples() {
+    let (mut g, pier) = new();
+    // off the end of the pier: down to the sand, along it, and up on the beach again
+    let y = (0..200).map(|k| pier.0 - k as f32).find(|y| Land::new(0).at(Vec2::new(8.0, *y)) < -4.0).expect("deep water");
+    put(&mut g, Vec3::new(8.0, y, -0.4));
+    wait(&mut g, 0.5);
+    let top = at(&g).z;
+    key(&mut g, K::KeyC, true);
+    wait(&mut g, 4.0);
+    key(&mut g, K::KeyC, false);
+    let bed = Land::new(0).at(at(&g).truncate());
+    assert!(play(&g).diving && at(&g).z < top - 0.8 && at(&g).z > bed + 0.6, "{:?} over {bed}", at(&g));
+    // looking up and going forward comes up
+    look(&mut g, Vec2::Y);
+    pitch(&mut g, -30.0);
+    key(&mut g, K::KeyW, true);
+    wait(&mut g, 6.0);
+    key(&mut g, K::KeyW, false);
+    wait(&mut g, 1.0);
+    assert!(!play(&g).diving, "{:?}", at(&g));
+    // a kept game that says nothing of temples still loads, and one from another game has them where that game had
+    let text = crate::save::write(&g.world);
+    let old: String = text.lines().filter(|l| !l.starts_with("temples")).map(|l| format!("{l}\n")).collect();
+    let (mut h, _) = new();
+    assert!(old.len() < text.len() && crate::save::read(&mut h.world, &old));
+    let other = text.replace("temples 0", "temples 41");
+    // (and where the turtle's got to makes no odds to where they are)
+    let were = sites(41);
+    crate::roam::put(&mut h.world, 300.0);
+    assert_eq!(were, sites(41));
+    assert!(crate::save::read(&mut h.world, &other));
+    assert_eq!(h.world.resource::<Temples>().unwrap().sites, sites(41));
+    assert!(crate::save::write(&h.world).contains("temples 41"));
+}

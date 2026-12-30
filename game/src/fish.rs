@@ -661,7 +661,7 @@ fn prowl(f: &mut Fish, p: &mut Play, w: &mut World, at: Vec3, dt: f32, t: f32) {
     let dock = p.docks[p.isle];
     let on = -ahead(dock.1);
     let by_pier = (me - dock.0.truncate()).dot(on).clamp(-20.0, isle.pier.2 + 12.0);
-    let prey = p.swimming && ground(w, me) < DEEP && me.distance(dock.0.truncate() + on * by_pier) > 34.0;
+    let prey = p.swimming && !crate::temples::held_up(w, me) && ground(w, me) < DEEP && me.distance(dock.0.truncate() + on * by_pier) > 34.0;
     let sees = if crate::low() { 120.0 } else { 240.0 };
     let mut sharks = std::mem::take(&mut f.sharks);
     for (n, s) in sharks.iter_mut().enumerate() {

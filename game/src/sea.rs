@@ -128,8 +128,14 @@ fn settle(w: &mut World) {
     w.insert_resource(Swell(now + (want - now) * (1.0 - (-dt / if want < MILD || helm.is_some_and(|h| crate::weather::wild(h) > 0.0) || helm.is_none() { 1.6 } else { 4.0 }).exp())));
 }
 
-/// The water with its waves as they are just now.
+/// The water with its waves as they are just now, clearer when it's looked through from inside.
 fn water(w: &World) -> hearth_render::water::Water {
+    let mut s = seen(w);
+    crate::temples::clear(w, &mut s);
+    s
+}
+
+fn seen(w: &World) -> hearth_render::water::Water {
     let (mut s, high) = (sea(), swell(w));
     if let Some(o) = &mut s.ocean {
         o.height = high;
@@ -150,7 +156,7 @@ fn water(w: &World) -> hearth_render::water::Water {
 /// How high the sea stands at a place just now, over its level.
 pub fn rise(w: &World, p: Vec2) -> f32 {
     let Some(s) = w.resource::<Sea>() else { return 0.0 };
-    let Some(ocean) = water(w).ocean else { return 0.0 };
+    let Some(ocean) = seen(w).ocean else { return 0.0 };
     let [deep, off] = s.shore(p);
     ocean.at(p.x, p.y, w.resource::<Time>().map_or(0.0, |t| t.elapsed as f32), ocean.open_over(deep, off)).0
 }
