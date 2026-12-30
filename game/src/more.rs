@@ -16,6 +16,14 @@ fn fine(n: usize, low: usize) -> usize {
     if crate::low() { low } else { n }
 }
 
+/// Whether something's to be got at there: a bench, a pile, a bottle, somebody stood about.
+fn wanted(land: &Land, q: Vec2, r: f32) -> bool {
+    use crate::{bench, isles::ISLES, story};
+    let Some(n) = ISLES.iter().position(|i| i.kind == land.isle.kind) else { return false };
+    let near = |p: [f32; 2]| Vec2::from(p).distance(q) < r;
+    near(bench::BENCHES[n]) || bench::PILES.iter().any(|p| p.1 == n && near(p.2)) || story::THINGS.iter().any(|t| t.isle == n && near(t.at)) || story::LOCALS.iter().any(|l| l.isle == n && near(l.at))
+}
+
 // ---- Cutlass Cay ----
 
 /// A flag on a pole, a skull and crossed bones on it, blown along `to`.
@@ -361,7 +369,7 @@ pub fn petalmere(p: &mut Place, land: &Land) {
     for i in 0..1700 {
         let q = (Vec2::new(hash(i, 1, 875), hash(i, 2, 875)) - 0.5) * 520.0;
         let near = land.road(q).0;
-        if land.inland(q) < 26.0 || near < 4.6 || land.plot(q) < 2.0 || land.slope(q).length() > 0.45 || hash(i, 3, 875) > (0.13 + 0.40 * (1.0 - smooth(6.0, 26.0, near))) { continue }
+        if land.inland(q) < 26.0 || near < 4.6 || land.plot(q) < 2.0 || land.slope(q).length() > 0.45 || hash(i, 3, 875) > (0.13 + 0.40 * (1.0 - smooth(6.0, 26.0, near))) || wanted(land, q, 4.0) { continue }
         let c = land.on(q);
         let tall = 7.0 + 5.5 * hash(i, 4, 875);
         p.trees.push(Mat4::from_scale_rotation_translation(Vec3::new(tall * 1.25, tall * 1.25, tall), Quat::from_rotation_z(i as f32), c - Vec3::Z * 0.3));
@@ -556,7 +564,7 @@ pub fn capstead(p: &mut Place, land: &Land) {
         let q = (Vec2::new(hash(i, 1, 881), hash(i, 2, 881)) - 0.5) * 480.0;
         let big = hash(i, 3, 881).powi(2);
         let (h, w) = (4.0 + 20.0 * big, 1.9 + 9.5 * big);
-        if land.inland(q) < 12.0 + w || land.road(q).0 < 3.6 + w * 0.32 || land.plot(q) < w * 0.75 || put.iter().any(|(o, r)| o.distance(q) < (r + w) * 0.86) { continue }
+        if land.inland(q) < 12.0 + w || land.road(q).0 < 3.6 + w * 0.32 || land.plot(q) < w * 0.75 || wanted(land, q, 3.5 + big * 3.0) || put.iter().any(|(o, r)| o.distance(q) < (r + w) * 0.86) { continue }
         n += 1;
         if n > fine(74, 34) { break }
         put.push((q, w));
