@@ -19,13 +19,13 @@ fn down(p: Vec2) -> f32 {
 /// How far into the Calm Belt a place is, either side of it (0 out of it, 1 well in): no wind blows there.
 pub fn belt(p: Vec2) -> f32 {
     let y = down(p);
-    (smooth(-2480.0, -2620.0, y) * smooth(-3200.0, -3060.0, y)).max(smooth(-4560.0, -4700.0, y))
+    (smooth(-4300.0, -4440.0, y) * smooth(-5020.0, -4880.0, y)).max(smooth(-6380.0, -6520.0, y))
 }
 
 /// How far into the Wild Water, between the two.
 pub fn wild(p: Vec2) -> f32 {
     let y = down(p);
-    smooth(-3060.0, -3200.0, y) * smooth(-4700.0, -4560.0, y)
+    smooth(-4880.0, -5020.0, y) * smooth(-6520.0, -6380.0, y)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

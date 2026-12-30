@@ -45,6 +45,8 @@ pub fn write(w: &World) -> String {
     if p.story.creel != Default::default() {
         out += &p.story.creel.write();
     }
+    // (how the sea's laid out: a place at sea from before the isles were spread out means nothing now)
+    out += "sea 2\n";
     // where she's been left, and whether the captain's aboard out there
     let aboard = s.helm.is_some() || matches!(s.lies, Lies::Sea { .. }) && w.get::<hearth_world::Transform>(p.captain).is_some_and(|t| s.aboard(t.translation));
     out += &match s.lies {
@@ -72,6 +74,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
     let mut isle = 0;
     let (mut lies, mut aboard) = (None, false);
     let mut turtle: Vec<f32> = Vec::new();
+    let spread = text.lines().any(|l| l == "sea 2");
     for l in text.lines().skip(1) {
         let (what, rest) = l.split_once(' ').unwrap_or((l, ""));
         match what {
@@ -114,6 +117,10 @@ pub fn read(w: &mut World, text: &str) -> bool {
             }
             _ => {}
         }
+    }
+    if !spread {
+        turtle.truncate(2);
+        if matches!(lies, Some(Lies::Sea { .. })) { (lies, aboard) = (None, false) }
     }
     // (the turtle first, with whoever's on it)
     if turtle.len() >= 2 {

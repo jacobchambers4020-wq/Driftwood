@@ -6,6 +6,7 @@
 mod bench;
 mod body;
 mod craft;
+mod bones;
 mod roam;
 mod more;
 mod beasts;
@@ -218,6 +219,9 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("rakers", 12, [0.0, -196.0], 0.0, 0.0, 2.0, 5.0, ""),
         ("pans", 12, [0.0, -84.0], 0.0, 28.0, 20.0, 9.0, ""),
         ("whitehall", 12, [0.0, 128.0], 180.0, 172.0, 22.0, 9.0, ""),
+        ("boneair", 13, [-30.0, -180.0], 0.0, -14.0, 10.0, 46.0, ""),
+        ("hand", 13, [70.0, 40.0], 0.0, -40.0, 24.0, 26.0, ""),
+        ("lesser", 13, [92.0, -92.0], 0.0, -30.0, 8.0, 8.0, ""),
         ("tail", 13, [0.0, -214.0], 0.0, 0.0, -4.0, 5.0, ""),
         ("marrow", 13, [11.0, -76.0], 0.0, 4.0, -4.0, 6.0, ""),
         ("jaws", 13, [-3.0, 88.0], 0.0, 4.0, -8.0, 7.0, ""),
@@ -469,7 +473,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                 for _ in 0..30_000 {
                     g.tick(1.0 / 60.0);
                     let t = g.world.resource::<hearth_world::Time>().map_or(0.0, |t| t.elapsed as f32);
-                    let there = glam::Vec2::new(300.0, -3900.0);
+                    let there = glam::Vec2::new(300.0, -5720.0);
                     if weather::turned(t).1 == k && t % 24.0 > 9.0 && (name != "storm" || weather::flash(there, t + 0.7).0 > 0.6) { break }
                 }
             }
@@ -694,7 +698,7 @@ fn bench(size: &str) -> Result<(), String> {
 }
 
 /// Pictures out at sea: where, and how many frames after setting off.
-const OUT: [(&str, [f32; 2], usize); 12] = [("megalodon", [300.0, -2850.0], 260), ("kraken", [300.0, -2850.0], 260), ("snake", [300.0, -2850.0], 260), ("crab", [300.0, -2850.0], 260), ("charmed", [300.0, -2850.0], 260), ("rough", [-1150.0, -1050.0], 1000), ("calmed", [-1150.0, -1050.0], 1000), ("belt", [300.0, -2850.0], 700), ("wildfair", [300.0, -3900.0], 1), ("squall", [300.0, -3900.0], 1), ("storm", [300.0, -3900.0], 1), ("fogbank", [300.0, -3900.0], 1)];
+const OUT: [(&str, [f32; 2], usize); 12] = [("megalodon", [300.0, -4670.0], 260), ("kraken", [300.0, -4670.0], 260), ("snake", [300.0, -4670.0], 260), ("crab", [300.0, -4670.0], 260), ("charmed", [300.0, -4670.0], 260), ("rough", [-2100.0, -1800.0], 1000), ("calmed", [-2100.0, -1800.0], 1000), ("belt", [300.0, -4670.0], 700), ("wildfair", [300.0, -5720.0], 1), ("squall", [300.0, -5720.0], 1), ("storm", [300.0, -5720.0], 1), ("fogbank", [300.0, -5720.0], 1)];
 
 /// And with the beasts: which, doing what, how far off her beam and ahead, how far up, how long at it, and how many frames more.
 type Staged = (&'static str, beasts::Kind, beasts::Mood, [f32; 2], f32, f32, usize);

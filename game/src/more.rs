@@ -118,6 +118,13 @@ fn skull(b: &mut Builder, c: Vec3, r: f32) {
     });
     // the upper jaw and its teeth
     lump(b.mesh(Surface::Snow), c + Vec3::new(0.0, -r * 0.62, r * 0.36), Vec3::new(r * 0.52, r * 0.50, r * 0.30), Quat::IDENTITY, fine(15, 9), |_| 1.0);
+    // crossed bones behind it, cracks down its brow, a chipped cheek
+    crate::bones::crossed(b, c + Vec3::new(0.0, r * 1.05, r * 0.10), r * 1.75);
+    for k in 0..6i32 {
+        let mut a = -1.1 + 0.42 * k as f32;
+        let line: Vec<Vec3> = (0..9).map(|j| { let t = 1.25 - 0.10 * j as f32; a += 0.10 * (hash(k, j, 896) - 0.5); c + Vec3::Z * r * 0.95 + Vec3::new(a.sin() * t.cos(), -a.cos() * t.cos(), t.sin()) * Vec3::new(r, r * 1.12, r * 0.98) * 1.012 }).collect();
+        crate::bones::crack(b, &line, r * 0.013);
+    }
     for i in 0..9 {
         let a = -0.95 + i as f32 * 0.2375;
         let t = c + Vec3::new(a.sin() * r * 0.50, -r * 0.62 - a.cos() * r * 0.48, r * 0.12);

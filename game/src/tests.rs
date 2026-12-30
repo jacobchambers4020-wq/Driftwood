@@ -708,7 +708,7 @@ fn the_shallows_turn_her_aside_and_never_hold_her() {
         for k in 0..6 {
             let d = Vec2::from_angle(k as f32 * 1.047 + 0.3);
             let from = ISLES[n].at() + d * (ISLES[n].size * 0.5 + 160.0);
-            if (from - Vec2::new(560.0, 60.0)).abs().max_element() > 3300.0 || crate::isles::wall_height(from) > -20.0 { continue }
+            if (from - Vec2::new(200.0, 100.0)).abs().max_element() > 4600.0 || crate::isles::wall_height(from) > -20.0 { continue }
             { let s = g.world.resource_mut::<Ship>().unwrap(); (s.lies, s.helm) = (Lies::Sea { at: from, yaw: heading(-d) }, None); }
             take_wheel(&mut g);
             tap(&mut g, K::KeyW);
@@ -834,7 +834,7 @@ fn at_sea(c: Class, hull: usize, at: [f32; 2]) -> Game {
 
 #[test]
 fn a_musician_calms_the_sea_and_a_navigator_is_fastest_and_steadiest() {
-    let open = [-1150.0, -1050.0];
+    let open = [-2100.0, -1800.0];
     let mut all = Vec::new();
     for c in Class::ALL {
         let mut g = at_sea(c, 1, open);
@@ -862,7 +862,7 @@ fn a_musician_calms_the_sea_and_a_navigator_is_fastest_and_steadiest() {
 
 #[test]
 fn smaller_ships_are_faster() {
-    let v: Vec<f32> = (0..3).map(|hull| { let mut g = at_sea(Class::Fighter, hull, [-1150.0, -1050.0]); wait(&mut g, 12.0); helm(&g).speed }).collect();
+    let v: Vec<f32> = (0..3).map(|hull| { let mut g = at_sea(Class::Fighter, hull, [-2100.0, -1800.0]); wait(&mut g, 12.0); helm(&g).speed }).collect();
     assert!(v[0] > v[1] + 1.5 && v[1] > v[2] + 1.5, "{v:?}");
 }
 
@@ -880,15 +880,15 @@ fn only_a_navigator_can_read_the_map() {
 fn the_calm_belt_has_two_sides_and_the_wild_water_turns_in_seconds() {
     use crate::weather::*;
     let p = |y: f32| Vec2::new(300.0, y);
-    assert!(belt(p(-2850.0)) > 0.9 && belt(p(-5000.0)) > 0.9 && belt(p(-3900.0)) < 0.01 && belt(p(-1900.0)) < 0.01);
-    assert!(wild(p(-3900.0)) > 0.9 && wild(p(-2850.0)) < 0.01 && wild(p(-5000.0)) < 0.01);
-    assert!((0..60).all(|t| crate::sail::wind_at(p(-2850.0), t as f32 * 7.0).1 < 0.1));
+    assert!(belt(p(-4670.0)) > 0.9 && belt(p(-6820.0)) > 0.9 && belt(p(-5720.0)) < 0.01 && belt(p(-3700.0)) < 0.01);
+    assert!(wild(p(-5720.0)) > 0.9 && wild(p(-4670.0)) < 0.01 && wild(p(-6820.0)) < 0.01);
+    assert!((0..60).all(|t| crate::sail::wind_at(p(-4670.0), t as f32 * 7.0).1 < 0.1));
     for k in 1..200 {
         let (was, is, _) = turned(k as f32 * 24.0 + 9.0);
         assert!(was != is && turned(k as f32 * 24.0 + 3.0) == (was, is, 1.0), "it's turned within three seconds");
     }
     // through all of it and out to the far side and back
-    let mut g = at_sea(Class::Navigator, 0, [300.0, -2500.0]);
+    let mut g = at_sea(Class::Navigator, 0, [300.0, -4320.0]);
     g.world.resource_mut::<Ship>().unwrap().helm.as_mut().unwrap().yaw = std::f32::consts::PI;
     let mut seen = std::collections::HashSet::new();
     let mut low = 0.0f32;
@@ -900,13 +900,13 @@ fn the_calm_belt_has_two_sides_and_the_wild_water_turns_in_seconds() {
         // (nothing about: that's for the next test)
         if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
     }
-    assert!(seen.len() >= 3 && low < -5000.0, "{seen:?} {low}");
+    assert!(seen.len() >= 3 && low < -6820.0, "{seen:?} {low}");
 }
 
 #[test]
 fn beasts_come_in_the_calm_belt_and_spare_a_musician() {
     use crate::beasts::{Beasts, Mood};
-    for (c, y) in [(Class::Fighter, -2850.0), (Class::Musician, -2850.0), (Class::Fighter, -1050.0)] {
+    for (c, y) in [(Class::Fighter, -4670.0), (Class::Musician, -4670.0), (Class::Fighter, 750.0)] {
         let mut g = at_sea(c, 1, [-300.0, y]);
         let mut kinds = std::collections::HashSet::new();
         let (mut worst, mut wrecks, mut charmed) = (0.0f32, 0, false);
@@ -943,7 +943,7 @@ fn beasts_come_in_the_calm_belt_and_spare_a_musician() {
 
 #[test]
 fn every_beast_looks_different() {
-    let mut g = at_sea(Class::Fighter, 1, [-300.0, -2850.0]);
+    let mut g = at_sea(Class::Fighter, 1, [-300.0, -4670.0]);
     let mut b = g.world.remove_resource::<crate::beasts::Beasts>().unwrap_or_default();
     for _ in 0..12 { b.come(&mut g.world, crate::beasts::Kind::Crab, Vec2::ZERO, 0.0) }
     let sizes: std::collections::HashSet<u32> = b.all.iter().map(|q| (q.big * 1000.0) as u32).collect();

@@ -115,6 +115,11 @@ The archived source packages and art (some still pending GitHub upload) are prio
   `WAY` at 9 m/s, everything on it with it, and lies still while it's the isle you're nearest, or you or your ship are within 900 m. An isle's
   middle is `Isle::at()`, never `home`: don't keep a copy of one. The ferry and the chart table can't take you there, and the chart shows only
   where it was last seen. A new isle, or anything else out at sea, has to keep clear of `WAY` (there's a test).
+- **How the sea's laid out** (Jacob, Dec 30, 2026: "spread out the islands ... around the whole east blue. They don't have to be clumped up
+  together"): the isles are about 1.5 to 2 km apart. If one moves, look again at the turtle's `WAY` (`roam.rs`), the temples' `WHERE`, `EDGE`
+  (`sail.rs`) and `CHART` (`hud.rs`). `sea 2` in a kept game means it's from since then; a ship left at sea before it goes to a pier.
+- **Bones** (`bones.rs`; same day: "a little more detail for any island with bones on it"): Ribhaven's skeleton and the skull on Cutlass Cay. Bone
+  is `Surface::Snow` on those two isles, with a picture of its own.
 - **The beasts** (`beasts.rs`, `blender/beasts.py`; same day): megalodon, kraken, sea snake, giant crab, most of them in the Calm Belt, a few in
   the Wild Water, seldom elsewhere. They go only for a ship under sail. No two alike: colours, size, and what grows on them come from `look`
   (the parts whose materials are called `some_...` are had or not). Joints are moved in code from `data/beasts.txt`; a beast's name for a

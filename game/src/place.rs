@@ -419,13 +419,14 @@ fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
         (Kind::Brine, Surface::Gold) => [0.24, 0.78, 1.7, 0.12],
         (Kind::Brine, Surface::Snow) => [1.0, 0.98, 0.97, 0.8],
         // old bone
-        (Kind::Ribs, Surface::Snow) => [0.60, 0.50, 0.35, 0.75],
+        (Kind::Ribs, Surface::Snow) => [0.80, 0.76, 0.66, 0.75],
+        (Kind::Ribs, Surface::Slate) => [0.34, 0.27, 0.22, 0.6],
         (Kind::Ribs, Surface::Plaster) => [0.92, 0.74, 0.54, 0.95],
         (Kind::Ribs, Surface::Rock) => [1.0, 0.86, 0.66, 0.95],
         (Kind::Ribs, Surface::Awning) => [1.05, 0.50, 0.30, 0.95],
         // pirates: black cloth, tarred boards, red rock
         (Kind::Cutlass, Surface::Slate) => [0.10, 0.10, 0.12, 0.95],
-        (Kind::Cutlass, Surface::Snow) => [0.50, 0.42, 0.31, 0.85],
+        (Kind::Cutlass, Surface::Snow) => [0.72, 0.68, 0.60, 0.8],
         (Kind::Cutlass, Surface::Banner) => [0.16, 0.14, 0.16, 0.95],
         (Kind::Cutlass, Surface::Shutter) => [0.62, 0.16, 0.13, 0.75],
         (Kind::Cutlass, Surface::Timber) => [1.05, 0.86, 0.70, 0.85],
@@ -516,7 +517,16 @@ impl Kit {
             return Ok(*m);
         }
         let rgba = self.pictures.pictures.iter().find(|p| p.0 == s).map(|p| &p.1).ok_or("a surface has no picture")?;
-        let texture = Some(r.add_texture(rgba, self.pictures.size, self.pictures.size)?);
+        // (what's of bone looks it)
+        let mut lie = None;
+        let texture = if s == Surface::Snow && matches!(tint, Some(Kind::Ribs | Kind::Cutlass)) {
+            let n = self.pictures.size;
+            let (color, normal) = crate::bones::picture(n as usize);
+            if !crate::low() { lie = Some(r.add_data_texture(&normal, n, n, hearth_render::DataKind::Normal)?) }
+            Some(r.add_texture(&color, n, n)?)
+        } else {
+            Some(r.add_texture(rgba, self.pictures.size, self.pictures.size)?)
+        };
         let own = tint.and_then(|k| tinted(k, s));
         let (color, roughness, metallic) = own.map_or_else(|| match s {
             Surface::Glass => ([0.55, 0.75, 0.80, 1.0], 0.12, 0.0),
@@ -536,7 +546,7 @@ impl Kit {
         }, |c| ([c[0], c[1], c[2], 1.0], c[3], 0.0));
         // (Pearl Hollow's crystals and falling water shine a little)
         let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else { [0.0; 3] };
-        let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
+        let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, normal_map: lie, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
         self.made.insert((s, tint), m);
         Ok(m)
     }

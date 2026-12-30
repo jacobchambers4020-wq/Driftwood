@@ -707,16 +707,13 @@ pub fn ribhaven(p: &mut Place, land: &Land) {
                 let a = i as f32 / 16.0 * cut * FRAC_PI_2 * 1.12;
                 Vec3::new(c.x + s * wide * 1.06 * a.sin().max(0.0).powf(0.85) - s * wide * 0.10 * crate::land::smooth(1.3, 1.76, a), c.y - 2.4 * (i as f32 / 16.0), floor + (c.z - floor) * a.cos().max(0.0).powf(0.75) - 0.02 * tall * i as f32 / 16.0)
             }).collect();
-            tube(b.mesh(Surface::Snow), &line, |v| (0.62 + 0.25 * (v * PI).sin()) * (0.55 + tall / 40.0) * (1.05 - 0.45 * v * v), 9);
+            crate::bones::rib(&mut b, &line, 0.55 + tall / 40.0, k * 2 + (s > 0.0) as i32);
         }
         // the bones of the back, each with its spur
         let ahead = (spine((t + 0.02).min(1.0)) - spine((t - 0.02).max(0.0))).normalize();
         let q = Quat::from_rotation_arc(Vec3::Y, ahead);
         let big = 0.75 + tall / 24.0;
-        lump(b.mesh(Surface::Snow), c, Vec3::new(1.25, 1.9, 1.15) * big, q, 9, |d| 0.88 + 0.16 * d.y.abs().powi(3));
-        let up = [c + q * Vec3::Z * 0.6 * big, c + q * Vec3::new(0.0, -0.7, 2.1) * big, c + q * Vec3::new(0.0, -1.9, 3.3) * big];
-        tube(b.mesh(Surface::Snow), &up, |v| big * (0.55 - 0.42 * v), 7);
-        for s in [-1.0f32, 1.0] { tube(b.mesh(Surface::Snow), &[c, c + q * Vec3::new(s * 1.6, -0.3, 0.5) * big, c + q * Vec3::new(s * 2.3, -0.8, 0.3) * big], |v| big * (0.42 - 0.27 * v), 6) }
+        crate::bones::vertebra(&mut b, c, q, big, k);
     }
     // the tail, dropping away into the shallows
     let mut at = spine(0.0);
@@ -725,7 +722,7 @@ pub fn ribhaven(p: &mut Place, land: &Land) {
         let z = (land.at(next.truncate()).max(-2.4) + 0.5).max(at.z - 1.9);
         let next = next.truncate().extend(z);
         let big = 1.05 - k as f32 * 0.05;
-        lump(b.mesh(Surface::Snow), (at + next) / 2.0, Vec3::new(1.2, 2.3, 1.1) * big, Quat::from_rotation_arc(Vec3::Y, (next - at).normalize()), 7, |d| 0.85 + 0.2 * d.y.abs().powi(3));
+        crate::bones::vertebra(&mut b, (at + next) / 2.0, Quat::from_rotation_arc(Vec3::NEG_Y, (next - at).normalize()), big * 0.62, k);
         at = next;
     }
     // the skull at the head of the street, its jaws open: you walk in between the teeth
@@ -765,6 +762,17 @@ pub fn ribhaven(p: &mut Place, land: &Land) {
             }
         }
     }
+    // its horns, cracks in its brow, and lamps deep in its eyes
+    crate::bones::horns(&mut b, c + up * Vec3::new(0.0, 9.0, 16.5), 7.5, 30.0, 2.3);
+    for k in 0..7i32 {
+        let (mut v, mut a) = (0.10 + 0.13 * k as f32, 0.7 + 1.7 * hash(k, 1, 892));
+        let line: Vec<Vec3> = (0..9).map(|j| { let w = v * 1.0; v = (v + 0.030 * (hash(k, j + 2, 893) - 0.25)).min(0.97); a += 0.13 * (hash(k, j + 2, 894) - 0.42); let (i, l) = (w * 20.0, a / PI * 30.0); dome(1.004)(i as usize, l as usize).lerp(dome(1.004)(i as usize + 1, l as usize + 1), i.fract() * 0.5 + l.fract() * 0.5) }).collect();
+        crate::bones::crack(&mut b, &line, 0.13);
+    }
+    for s in [-1.0f32, 1.0] { glow(&mut b, c + up * Vec3::new(s * 5.2, -3.0, 12.5), Vec3::splat(0.75)) }
+    for s in [-1.0f32, 1.0] { crate::bones::arm(&mut b, land, spine(0.92) + Vec3::new(s * (cage(0.92).1 + 5.0), 0.0, -4.0), s) }
+    for (k, (x, y, a, size)) in [(-104.0f32, -96.0f32, 0.7f32, 34.0f32), (112.0, -62.0, 2.3, 42.0), (-128.0, 10.0, -0.5, 26.0), (98.0, 150.0, 0.4, 30.0), (-96.0, 132.0, 2.6, 36.0), (62.0, -150.0, 1.2, 18.0)].into_iter().enumerate() { crate::bones::lesser(&mut b, land, Vec2::new(x, y), a, size, k as i32) }
+    crate::bones::gate(&mut b, land.on(Vec2::new(0.0, -176.0)));
     p.add(b.finish(), Mat4::IDENTITY, true);
     // houses down both sides, under the ribs
     let mut k = 0u64;
