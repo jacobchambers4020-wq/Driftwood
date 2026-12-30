@@ -17,7 +17,7 @@ fn fine(n: usize, low: usize) -> usize {
 }
 
 /// Whether something's to be got at there: a bench, a pile, a bottle, somebody stood about.
-fn wanted(land: &Land, q: Vec2, r: f32) -> bool {
+pub fn wanted(land: &Land, q: Vec2, r: f32) -> bool {
     use crate::{bench, isles::ISLES, story};
     let Some(n) = ISLES.iter().position(|i| i.kind == land.isle.kind) else { return false };
     let near = |p: [f32; 2]| Vec2::from(p).distance(q) < r;

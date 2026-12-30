@@ -884,6 +884,158 @@ Cave: A straw bed, still warm. On the crate there's a chart, drawn by hand: Crow
 Cave: Nothing more here. Only the sound of the sea.
 -> end
 
+// ---- The isles round Sky Peak ----
+
+== tether
+Skip Tether: Welcome to Kitewind. If your hat comes off, let it go. It'll be back round by Thursday.
+-> end
+
+== odile_kite
+Odile Vane: Everything I've made comes down again. I want one that doesn't. There's something drifting about up there, over the whole South Sea, and I mean to touch it.
+* What would it take? -> odile_need
+* Good luck with that. -> end
+
+== odile_need
+Odile Vane: Three things. The longest down there is, from Granny Floss on Thistledown. Wire that won't snap, from Adit Marl on Copperstep. And a jar of lightning, from Keeper Corvin on Thunderhead. Don't shake the jar. [set kite]
+-> end
+
+== odile_wait
+Odile Vane: Down, wire and lightning. Any order you like, as long as the lightning's last to be dropped.
+-> end
+
+== odile_done
+Odile Vane: You've got it. All of it. Look at that wire, you could hang a galleon from it. [set kite_done]
+Odile Vane: She'll reach, this one. And I'll tell you what I've seen through the glass: it's an island. An island with a temple on it, and when the sea boils under it, the water goes all the way up.
+-> end
+
+== odile_after
+Odile Vane: Watch for the big white column. When the sea starts to bubble under the temple, be on the bubbles.
+-> end
+
+== swift
+Swift: That big one's got four men's worth of pull. I've been up it twice. On purpose once.
+-> end
+
+== twig
+Twig: Mind the roots! Everything here's roots or feathers. The stair's round the big tree, up at the end of the path.
+-> end
+
+== broody
+Mother Broody: Shhh. Three of them, and nobody knows whose. We take turns to sit. It's been forty years, but you don't like to give up.
+-> end
+
+== perch
+Old Perch: My grandfather built this platform. His grandfather said the tree was too young for it. It's still sulking.
+-> end
+
+== nugget
+Nugget Jo: Green roofs are old copper, orange ones are new. You can tell how rich anybody is by how orange they are.
+-> end
+
+== adit
+Adit Marl: Down through the Sun Gate and you're in the workings. Forty steps to the lake. We cut one every ten years, whether we need it or not.
+-> end
+
+== adit_wire
+Adit Marl: Wire that won't snap? Odile, is it? She had the last lot off me. That went up and took a shed with it. This is the triple-drawn. No more sheds. [set wire]
+-> end
+
+== verdi
+Pan Verdi: The lake's green because of the copper. Nothing lives in it. Except whatever keeps moving my boat.
+-> end
+
+== rill
+Rill: You feel that in your feet? That's the big one. They play it to call the fish in. The fish have started asking for requests.
+-> end
+
+== boomer
+Tam Boomer: Every drum's got a name, and she's called Patience. You hit her once and then you wait.
+* Can I have a go? -> boomer_go
+* She's lovely. -> end
+
+== boomer_go
+Tam Boomer: Everybody has one go. It's a rule. Stand there. Mind the echo, it takes a while to come back from Sky Peak.
+-> end
+
+== cass
+Cass Rattle: Three cays, one lagoon, and nobody's slept through a night since I was born. I wouldn't swap it.
+-> end
+
+== bale
+Bale Hardy: Don't sneeze up by the Great Clock. A fellow did, once. We had seedlings in the soup till spring.
+-> end
+
+== floss
+Granny Floss: Softer than wool, lighter than nothing. The king's own pillow came out of this barn. He says he dreams he's walking.
+-> end
+
+== floss_down
+Granny Floss: The longest there is? That's off the Great Clock, and it only lets go when it wants to. It let go of this one this morning, right on my doorstep. I did wonder what it was for. [set down]
+-> end
+
+== drowse
+Drowse: You're supposed to make a wish. I've been thinking about mine for nine years. I don't want to rush it.
+-> end
+
+== static
+Static: Your hair's going to do that the whole time you're here. Don't touch the rods, don't touch the jars, don't touch me.
+-> end
+
+== corvin
+Keeper Corvin: Every storm in the South Sea comes home here to roost. I count them in and I count them out. One's missing.
+-> end
+
+== corvin_jar
+Keeper Corvin: For a kite. Of course it is. Take this one: it's a small one, and it likes music. Keep the lid on. [set jar]
+Keeper Corvin: If she does touch that temple, tell the monks the storm they borrowed is overdue.
+-> end
+
+== mistral
+Mistral: I watch for the white columns. There are five or six out there, going up like clockwork. Only one of them goes anywhere.
+-> end
+
+== mistral_new
+Mistral: See that? No, it's gone. There's a temple up there, on a rock, in a cloud. It never stays put. Our oldest order lives on it, and they don't fly down for visitors. [set drift]
+* How do I get up to it? -> mistral_how
+* I'll keep an eye out. -> end
+
+== mistral_how
+Mistral: The sea does it for you. Find the cloud that's lower than the rest and get under it. The water goes flat, then it bubbles, then it goes up. Be on the bubbles when it does. Swim or sail, it doesn't mind.
+Mistral: There are others that go up too, and they'll drop you. If there's no cloud on top, it's the wrong one.
+-> end
+
+// ---- The Sky Temple ----
+
+== abbess
+Abbess Cirra: The way down is the way up. Step into the well, or off any edge you like, and hold on to the feather. The sea's always there.
+-> end
+
+== abbess_new
+Abbess Cirra: You came up with the water. Nobody's done that since the last one, and he was a fish.
+* What is this place? -> abbess_place
+* I timed it. -> abbess_gift
+
+== abbess_place
+Abbess Cirra: It was a mountain, once, down there with the other eight. It let go. We're the ones who went with it, to see where it was going. We still don't know. It's very restful.
+-> abbess_gift
+
+== abbess_gift
+Abbess Cirra: You waited, and then you didn't. That's the whole of what we teach. So here: a feather from the first of us. Hold jump while you're falling, and the air will hold you. [set feather]
+-> end
+
+== updraft
+Brother Updraft: I ring it when the sea starts to boil, so nobody's standing in the well. You'd be surprised who's standing in the well.
+-> end
+
+== lull
+Sister Lull: We sit. We say nothing. Then somebody rings that bell.
+* Keeper Corvin says you've got his storm. -> lull_storm
+* I'll leave you to it. -> end
+
+== lull_storm
+Sister Lull: It's asleep under the floor. It was tired. Tell him it can come home when it wakes up.
+-> end
+
 // ---- The workbench, for anybody who isn't a shipwright ----
 
 == bench_no

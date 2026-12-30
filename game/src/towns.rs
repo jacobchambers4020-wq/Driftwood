@@ -12,12 +12,12 @@ use hearth_game::town::{Builder, Surface};
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// How much of the small stuff there is: less on a laptop.
-fn some(n: i32) -> i32 {
+pub fn some(n: i32) -> i32 {
     if crate::low() { (n + 2) / 3 } else { n }
 }
 
 /// Blossom: `kind` is red, rose, gold or violet.
-fn blossom(b: &mut Builder, c: Vec3, r: f32, kind: usize) {
+pub fn blossom(b: &mut Builder, c: Vec3, r: f32, kind: usize) {
     let m = b.mesh(Surface::Bloom);
     let from = m.vertices.len();
     lump(m, c, Vec3::new(r, r, r * 0.7), Quat::IDENTITY, 5, |_| 1.0);
@@ -25,7 +25,7 @@ fn blossom(b: &mut Builder, c: Vec3, r: f32, kind: usize) {
 }
 
 /// A bed of flowers from one place to another, `wide` across, low stones round it.
-fn bed(b: &mut Builder, a: Vec3, c: Vec3, wide: f32, k: i32) {
+pub fn bed(b: &mut Builder, a: Vec3, c: Vec3, wide: f32, k: i32) {
     let (way, long) = ((c - a).normalize(), a.distance(c));
     let side = Vec3::new(-way.y, way.x, 0.0);
     let q = Quat::from_rotation_z(way.y.atan2(way.x));
@@ -43,7 +43,7 @@ fn bed(b: &mut Builder, a: Vec3, c: Vec3, wide: f32, k: i32) {
 }
 
 /// Flagstones over a round of ground, each its own shape, grass between.
-fn flags(b: &mut Builder, land: &Land, c: Vec2, r: f32, k: i32) {
+pub fn flags(b: &mut Builder, land: &Land, c: Vec2, r: f32, k: i32) {
     let step = if crate::low() { 1.9 } else { 1.25 };
     let n = (r / step) as i32 + 1;
     for y in -n..=n {
@@ -58,7 +58,7 @@ fn flags(b: &mut Builder, land: &Land, c: Vec2, r: f32, k: i32) {
 }
 
 /// One flat stone of five to seven sides, just proud of the ground.
-fn slab(b: &mut Builder, c: Vec3, r: f32, k: i32, s: Surface) {
+pub fn slab(b: &mut Builder, c: Vec3, r: f32, k: i32, s: Surface) {
     let n = 5 + k.rem_euclid(3) as usize;
     // (one flat face, its picture laid straight across it; a worn edge falling away all round)
     let m = b.mesh(s);
@@ -80,7 +80,7 @@ fn slab(b: &mut Builder, c: Vec3, r: f32, k: i32, s: Surface) {
 }
 
 /// A path of flagstones along a line.
-fn path(b: &mut Builder, land: &Land, line: &[Vec2], wide: f32, k: i32) {
+pub fn path(b: &mut Builder, land: &Land, line: &[Vec2], wide: f32, k: i32) {
     for w in line.windows(2) {
         let (d, long) = ((w[1] - w[0]).normalize(), w[0].distance(w[1]));
         let step = if crate::low() { 1.15 } else { 0.85 };
@@ -95,7 +95,7 @@ fn path(b: &mut Builder, land: &Land, line: &[Vec2], wide: f32, k: i32) {
 }
 
 /// Flags on a cord, sagging from one place to another.
-fn bunting(b: &mut Builder, a: Vec3, c: Vec3, colours: &[Surface]) {
+pub fn bunting(b: &mut Builder, a: Vec3, c: Vec3, colours: &[Surface]) {
     let long = a.distance(c);
     let at = |t: f32| a.lerp(c, t) - Vec3::Z * long * 0.34 * t * (1.0 - t);
     rope(b, &(0..=14).map(|i| at(i as f32 / 14.0)).collect::<Vec<_>>(), 0.022);
@@ -110,13 +110,13 @@ fn bunting(b: &mut Builder, a: Vec3, c: Vec3, colours: &[Surface]) {
 }
 
 /// A pole for the cords.
-fn pole(b: &mut Builder, c: Vec3, h: f32) -> Vec3 {
+pub fn pole(b: &mut Builder, c: Vec3, h: f32) -> Vec3 {
     b.cyl(Surface::Timber, c - Vec3::Z * 0.3, 0.10, h + 0.3, 8, true);
     lump(b.mesh(Surface::Gold), c + Vec3::Z * (h + 0.1), Vec3::splat(0.17), Quat::IDENTITY, 7, |_| 1.0);
     c + Vec3::Z * (h - 0.1)
 }
 
-fn seat(b: &mut Builder, c: Vec3, turn: f32) {
+pub fn seat(b: &mut Builder, c: Vec3, turn: f32) {
     let q = Quat::from_rotation_z(turn);
     for y in [-0.16f32, 0.06] { b.boxr(Surface::Door, c + q * Vec3::new(0.0, y, 0.48), Vec3::new(1.9, 0.19, 0.07), q) }
     b.boxr(Surface::Door, c + q * Vec3::new(0.0, 0.24, 0.84), Vec3::new(1.9, 0.06, 0.28), q);
@@ -124,7 +124,7 @@ fn seat(b: &mut Builder, c: Vec3, turn: f32) {
 }
 
 /// A shop's sign on an iron arm, a gilt something on it. Hangs out from `c` along `out`.
-fn sign(b: &mut Builder, c: Vec3, out: Vec3, what: u32) {
+pub fn sign(b: &mut Builder, c: Vec3, out: Vec3, what: u32) {
     let q = Quat::from_rotation_arc(Vec3::X, out);
     b.boxr(Surface::Iron, c + out * 0.55, Vec3::new(1.1, 0.05, 0.05), q);
     tube(b.mesh(Surface::Iron), &(0..=8).map(|i| { let a = i as f32 / 8.0 * FRAC_PI_2; c + out * 0.75 * a.sin() - Vec3::Z * 0.55 * a.cos() }).collect::<Vec<_>>(), |_| 0.025, 5);
@@ -144,14 +144,14 @@ fn sign(b: &mut Builder, c: Vec3, out: Vec3, what: u32) {
     }
 }
 
-fn lamp(b: &mut Builder, c: Vec3, h: f32) {
+pub fn lamp(b: &mut Builder, c: Vec3, h: f32) {
     lathe(b.mesh(Surface::Iron), Mat4::from_translation(c), &[(0.22, -0.2), (0.20, 0.18), (0.08, 0.40), (0.06, h - 0.3), (0.15, h - 0.1), (0.15, h)], 9, false);
     glow(b, c + Vec3::Z * (h + 0.24), Vec3::new(0.17, 0.17, 0.24));
     b.cone(Surface::Iron, c + Vec3::Z * (h + 0.44), 0.26, 0.24, 8);
 }
 
 /// Creeper up a wall: from `c`, `w` along `side` and `h` high, on a wall facing `out`.
-fn creeper(b: &mut Builder, c: Vec3, side: Vec3, out: Vec3, w: f32, h: f32, k: i32) {
+pub fn creeper(b: &mut Builder, c: Vec3, side: Vec3, out: Vec3, w: f32, h: f32, k: i32) {
     for i in 0..some((w * h * 5.0) as i32) {
         let (u, v) = (hash(i, k, 1940), hash(i, k + 1, 1940));
         if fbm(Vec2::new(u * w, v * h) / 1.3 + k as f32, 1941) < 0.34 + 0.34 * v { continue }
@@ -164,15 +164,15 @@ fn creeper(b: &mut Builder, c: Vec3, side: Vec3, out: Vec3, w: f32, h: f32, k: i
 
 /// How a peak builds: walls, frame, roof.
 #[derive(Clone, Copy)]
-struct Style {
-    wall: Surface,
-    roof: Surface,
+pub struct Style {
+    pub wall: Surface,
+    pub roof: Surface,
     /// Dark timbers let into the walls.
-    framed: bool,
+    pub framed: bool,
 }
 
 /// A house: its front -y. Everything about it (storeys, roof, porch, balcony, chimney, boxes of flowers) comes from `k`.
-fn house(b: &mut Builder, at: Mat4, w: f32, d: f32, k: u32, s: Style) {
+pub fn house(b: &mut Builder, at: Mat4, w: f32, d: f32, k: u32, s: Style) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     let j = |n: i32| hash(k as i32, n, 1950);
@@ -311,7 +311,7 @@ fn house(b: &mut Builder, at: Mat4, w: f32, d: f32, k: u32, s: Style) {
 }
 
 /// Puts what's been built about the middle where it goes.
-fn put(b: &mut Builder, r: Builder, at: Mat4) {
+pub fn put(b: &mut Builder, r: Builder, at: Mat4) {
     let (_, q, c) = at.to_scale_rotation_translation();
     for (s, m) in &r.finish().parts {
         let to = b.mesh(*s);
@@ -322,7 +322,7 @@ fn put(b: &mut Builder, r: Builder, at: Mat4) {
 }
 
 /// A market stall: a frame, a striped or plain cloth, a counter, and one of six kinds of goods.
-fn stall(b: &mut Builder, at: Mat4, goods: usize, cloth: Surface) {
+pub fn stall(b: &mut Builder, at: Mat4, goods: usize, cloth: Surface) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     for (x, y, h) in [(-1.5f32, -1.0f32, 2.2f32), (1.5, -1.0, 2.2), (-1.5, 0.9, 2.8), (1.5, 0.9, 2.8)] { b.boxr(Surface::Timber, v(x, y, h / 2.0 - 0.1), Vec3::new(0.11, 0.11, h + 0.2), q) }
@@ -354,7 +354,7 @@ fn stall(b: &mut Builder, at: Mat4, goods: usize, cloth: Surface) {
 }
 
 /// A handcart with something in it.
-fn cart(b: &mut Builder, c: Vec3, turn: f32, what: usize) {
+pub fn cart(b: &mut Builder, c: Vec3, turn: f32, what: usize) {
     let q = Quat::from_rotation_z(turn);
     let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     b.boxr(Surface::Door, v(0.0, 0.0, 0.72), Vec3::new(1.9, 1.1, 0.08), q);
@@ -373,7 +373,7 @@ fn cart(b: &mut Builder, c: Vec3, turn: f32, what: usize) {
     }
 }
 
-fn well(b: &mut Builder, c: Vec3, roof: Surface) {
+pub fn well(b: &mut Builder, c: Vec3, roof: Surface) {
     let at = Mat4::from_translation(c);
     lathe(b.mesh(Surface::Stone), at, &[(1.35, -0.4), (1.35, 0.75), (1.45, 0.80), (1.45, 0.95), (1.05, 0.95), (1.0, 0.3)], 18, false);
     lathe(b.mesh(Surface::Glass), at, &[(1.02, 0.45), (0.001, 0.46)], 18, false);
@@ -386,7 +386,7 @@ fn well(b: &mut Builder, c: Vec3, roof: Surface) {
 }
 
 /// A great bird of stone on a plinth, wings half open.
-fn guardian(b: &mut Builder, c: Vec3, turn: f32, big: f32) {
+pub fn guardian(b: &mut Builder, c: Vec3, turn: f32, big: f32) {
     let q = Quat::from_rotation_z(turn);
     let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z) * big;
     b.boxr(Surface::Stone, v(0.0, 0.0, 0.1), Vec3::new(1.9, 1.9, 0.8) * big, q);

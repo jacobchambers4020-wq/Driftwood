@@ -89,13 +89,19 @@ pub enum Folk {
     Both,
     /// People and the Skyborn.
     Winged,
+    /// Only the Skyborn.
+    Skyborn,
 }
 
 /// Who lives on each isle.
 pub fn folk(isle: usize) -> Folk {
     match isle {
-        // Sky Peak Island
-        18 => Folk::Winged,
+        // Sky Peak Island, Kitewind, Thistledown
+        18 | 19 | 23 => Folk::Winged,
+        // Nestfall, Thunderhead
+        20 | 24 => Folk::Skyborn,
+        // Drumreef (Copperstep's all people)
+        22 => Folk::Both,
         // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven, Cutlass Cay, Capstead
         0 | 4 | 6 | 12 | 13 | 14 | 17 => Folk::Both,
         // Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow, Old Shellback
@@ -180,7 +186,7 @@ impl Thing {
     }
 }
 
-pub static LOCALS: [Local; 73] = [
+pub static LOCALS: [Local; 94] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -254,6 +260,28 @@ pub static LOCALS: [Local; 73] = [
     Local { name: "Pico", part: "pico", isle: 18, at: [-78.4, 206.8], z: None, yaw: 0.6, like: Who::Merchant, kin: Kin::Macaw },
     Local { name: "Gale", part: "gale", isle: 18, at: [-210.2, 148.4], z: None, yaw: -0.9, like: Who::Sailor, kin: Kin::Falcon },
     Local { name: "Madam Plume", part: "plume", isle: 18, at: [254.5, 117.0], z: None, yaw: 1.0, like: Who::Merchant, kin: Kin::Macaw },
+    Local { name: "Skip Tether", part: "tether", isle: 19, at: [4.6, -158.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Odile Vane", part: "odile", isle: 19, at: [-62.0, 57.5], z: None, yaw: 2.8, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Swift", part: "swift", isle: 19, at: [79.0, 72.0], z: None, yaw: 0.8, like: Who::Sailor, kin: Kin::Falcon },
+    Local { name: "Twig", part: "twig", isle: 20, at: [4.6, -158.0], z: None, yaw: 2.6, like: Who::Merchant, kin: Kin::Macaw },
+    Local { name: "Mother Broody", part: "broody", isle: 20, at: [-36.5, -61.0], z: None, yaw: -2.2, like: Who::Merchant, kin: Kin::Owl },
+    Local { name: "Old Perch", part: "perch", isle: 20, at: [14.5, 46.0], z: Some(crate::south::CANOPY + 0.02), yaw: -1.2, like: Who::Dockmaster, kin: Kin::Hawk },
+    Local { name: "Nugget Jo", part: "nugget", isle: 21, at: [4.6, -158.0], z: None, yaw: 2.6, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Adit Marl", part: "adit", isle: 21, at: [3.8, -84.0], z: None, yaw: 2.6, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Pan Verdi", part: "verdi", isle: 21, at: [-5.3, 13.0], z: Some(1.6), yaw: 2.6, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Rill", part: "rill", isle: 22, at: [4.6, -158.0], z: None, yaw: 2.6, like: Who::Fisher, kin: Kin::Reef },
+    Local { name: "Tam Boomer", part: "boomer", isle: 22, at: [3.6, 32.0], z: Some(crate::place::DECK), yaw: 2.8, like: Who::Merchant, kin: Kin::Puffer },
+    Local { name: "Cass Rattle", part: "cass", isle: 22, at: [-144.0, 82.0], z: None, yaw: -1.4, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Bale Hardy", part: "bale", isle: 23, at: [4.6, -158.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Granny Floss", part: "floss", isle: 23, at: [41.5, -77.5], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Drowse", part: "drowse", isle: 23, at: [16.5, 86.0], z: None, yaw: 2.6, like: Who::Merchant, kin: Kin::Owl },
+    Local { name: "Static", part: "static", isle: 24, at: [4.6, -158.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Raven },
+    Local { name: "Keeper Corvin", part: "corvin", isle: 24, at: [-6.4, 72.4], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Raven },
+    Local { name: "Mistral", part: "mistral", isle: 24, at: [97.0, 33.0], z: None, yaw: 2.4, like: Who::Sailor, kin: Kin::Falcon },
+    // (the Sky Temple's: from its own middle, wherever that is)
+    Local { name: "Abbess Cirra", part: "abbess", isle: 18, at: [0.0, 22.0], z: Some(crate::drift::HIGH + 0.05), yaw: 3.14, like: Who::Dockmaster, kin: Kin::Owl },
+    Local { name: "Brother Updraft", part: "updraft", isle: 18, at: [35.0, -2.0], z: Some(crate::drift::HIGH + 0.05), yaw: 1.4, like: Who::Sailor, kin: Kin::Falcon },
+    Local { name: "Sister Lull", part: "lull", isle: 18, at: [-24.0, 6.0], z: Some(crate::drift::HIGH + 0.05), yaw: -2.2, like: Who::Merchant, kin: Kin::Raven },
 ];
 
 impl Who {
@@ -275,7 +303,7 @@ impl Who {
             Who::Wheel => "Take the wheel",
             Who::Charts => "Set a course at the chart table",
             Who::Ferry => "Ring for the ferry",
-            Who::Belt(k, up) => return if up { format!("Ride the conveyor up to {}", crate::sky::PEAKS[k as usize].name) } else { "Ride the conveyor down to the dock".into() },
+            Who::Belt(k, up) => return if up { format!("Ride the conveyor up to {}", crate::sky::belt_of(k as usize).1.name) } else if (k as usize) < crate::sky::PEAKS.len() { "Ride the conveyor down to the dock".into() } else { "Ride the conveyor down".into() },
             Who::Shuttle => "Ring for the dock shuttle",
             Who::ClimbUp => "Ride the Climb to the top",
             Who::ClimbDown => "Ride the Climb down to the quay",
@@ -331,6 +359,8 @@ impl Story {
             Quest::new("south", "An Audience with the King").in_order().objective("Ride the conveyor up to Crown Peak", "crown_up", 1).objective("Speak to King Aeron in the castle", "audience", 1).reward("coins", 25),
             Quest::new("gear", "The Silent Conveyor").in_order().objective("Ask Bran Cinderwing on Forge Peak for a gear", "gear_got", 1).objective("Take the gear to Mira Flint on Harbor Bluff", "gear_done", 1).reward("coins", 60),
             Quest::new("caves", "What the Tide Hides").in_order().objective("Search the sea caves at the mountains' feet", "cave", 4).objective("Tell Sable on Lantern Bluff what's in them", "caves_done", 1).reward("coins", 80),
+            Quest::new("kite", "The Kite That Reaches").objective("Ask Granny Floss on Thistledown for the longest down", "down", 1).objective("Ask Adit Marl on Copperstep for wire that won't snap", "wire", 1).objective("Ask Keeper Corvin on Thunderhead for a jar of lightning", "jar", 1).objective("Take it all to Odile Vane on Kitewind", "kite_done", 1).reward("coins", 150),
+            Quest::new("drift", "The Temple That Drifts").in_order().objective("Find the temple in the clouds, and be on the sea when it goes up", "aloft", 1).objective("Speak to Abbess Cirra", "feather", 1).reward("coins", 100),
             // (a shipwright's from the start)
             Quest::new("bench", "The Shipwright's Own").objective("Gather timber", "got_timber", NEEDS[0][0]).objective("Gather canvas", "got_canvas", NEEDS[0][1]).objective("Gather iron", "got_iron", NEEDS[0][2]).objective("Build a ship at the bench by the pier", "built", 1).reward("coins", 20),
         ];
@@ -404,6 +434,15 @@ impl Story {
             "marrable" if has("king_done") => "marrable_after",
             "marrable" if has("stone1") && has("stone2") && has("stone3") => "marrable_done",
             "marrable" if has("king") => "marrable_wait",
+            "abbess" if not("feather") => "abbess_new",
+            "mistral" if not("drift") => "mistral_new",
+            "odile" if not("kite") => "odile_kite",
+            "odile" if has("kite_done") => "odile_after",
+            "odile" if has("down") && has("wire") && has("jar") => "odile_done",
+            "odile" => "odile_wait",
+            "floss" if has("kite") && not("down") => "floss_down",
+            "adit" if has("kite") && not("wire") => "adit_wire",
+            "corvin" if has("kite") && not("jar") => "corvin_jar",
             "zephyr" if not("south") => "zephyr_new",
             "zephyr" if not("crown_up") => "zephyr_wait",
             "aeron" if not("audience") => "aeron_new",
@@ -589,6 +628,11 @@ impl Story {
             "saw" => local("tack"),
             "boots" => local("reyes"),
             "chest" => thing("chest"),
+            "feather" => local("abbess"),
+            "down" => local("floss"),
+            "wire" => local("adit"),
+            "jar" => local("corvin"),
+            "kite_done" => local("odile"),
             "crown_up" => Some(Who::Belt(crate::sky::CROWN as u8, true)),
             "audience" => local("aeron"),
             "gear_got" => local("bran"),

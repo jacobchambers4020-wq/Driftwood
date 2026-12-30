@@ -208,7 +208,7 @@ fn my_ship(w: &World, p: Vec2, near: f32) -> Option<(Vec3, f32)> {
 
 /// Whether somebody swimming here is held up: over a temple, or by their own ship at anchor near one. (No current there, and they don't tire.)
 pub fn held_up(w: &World, p: Vec2) -> bool {
-    over(w, p, 32.0) || over(w, p, 110.0) && my_ship(w, p, 26.0).is_some()
+    crate::drift::holds(w, p) || over(w, p, 32.0) || over(w, p, 110.0) && my_ship(w, p, 26.0).is_some()
 }
 
 /// Where a swimmer who's had enough is put: aboard, if her ship's by.

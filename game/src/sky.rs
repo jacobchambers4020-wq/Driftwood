@@ -26,7 +26,7 @@ pub struct Peak {
     pub foot: f32,
 }
 
-const fn peak(name: &'static str, x: f32, y: f32, top: f32, high: f32, foot: f32) -> Peak {
+pub const fn peak(name: &'static str, x: f32, y: f32, top: f32, high: f32, foot: f32) -> Peak {
     Peak { name, at: Vec2::new(x, y), top, high, foot }
 }
 
@@ -58,8 +58,23 @@ pub fn cave(k: usize) -> (Vec2, f32) {
     (p.at + Vec2::from_angle(a) * (p.foot + 3.0), a)
 }
 
+/// The peaks of an isle that has cliffs like these.
+pub fn peaks_of(k: Kind) -> &'static [Peak] {
+    match k { Kind::Peaks => &PEAKS, Kind::Kites => &crate::south::KITES, Kind::Thunder => &crate::south::THUNDER, _ => &[] }
+}
+
+/// The conveyors that aren't on Sky Peak: the isle, which of its peaks, and how high the ground is at the bottom.
+pub const LIFTS: [(usize, usize, f32); 2] = [(crate::south::KITEWIND, 0, 8.0), (crate::south::THUNDERHEAD, 0, 12.0)];
+
+/// Which isle a conveyor's on, and where it goes.
+pub fn belt_of(k: usize) -> (usize, &'static Peak) {
+    if k < PEAKS.len() { return (SKY, &PEAKS[k]) }
+    let (isle, n, _) = LIFTS[k - PEAKS.len()];
+    (isle, &peaks_of(ISLES[isle].kind)[n])
+}
+
 /// How far out from a peak's middle a place is, its buttresses and gullies counted in.
-fn off(p: &Peak, q: Vec2) -> f32 {
+pub fn off(p: &Peak, q: Vec2) -> f32 {
     let d = q - p.at;
     let a = d.y.atan2(d.x);
     let round = Vec2::new(a.cos(), a.sin()) * p.foot;
@@ -76,17 +91,20 @@ pub fn inland(q: Vec2) -> f32 {
     (0..CAVES.len()).fold(d, |d, k| d.max(11.0 - q.distance(cave(k).0)))
 }
 
+/// How high a peak stands at a place (far below everything, off it).
+pub fn cliff(p: &Peak, q: Vec2) -> f32 {
+    let o = off(p, q);
+    if o > p.foot { return -99.0 }
+    let t = ((o - p.top) / (p.foot - p.top)).clamp(0.0, 1.0);
+    // sheer at the top, easing out to its foot, with ledges
+    let ledge = 0.055 * (t * 15.0 + 5.0 * fbm(q / 21.0, 1813)).sin() * smooth(0.03, 0.18, t) * smooth(1.0, 0.7, t);
+    let up = ((1.0 - t).powf(1.7) + ledge).clamp(0.0, 1.0);
+    p.high * up + if t <= 0.0 { (fbm(q / 17.0, 1814) - 0.5) * 0.7 } else { 0.0 }
+}
+
 pub fn height(q: Vec2, d: f32) -> f32 {
     let mut h = if d < 0.0 { (d * 0.17).max(-22.0) } else { 2.4 * (1.0 - (-d / 9.0).exp()) };
-    for p in &PEAKS {
-        let o = off(p, q);
-        if o > p.foot { continue }
-        let t = ((o - p.top) / (p.foot - p.top)).clamp(0.0, 1.0);
-        // sheer at the top, easing out to its foot, with ledges
-        let ledge = 0.055 * (t * 15.0 + 5.0 * fbm(q / 21.0, 1813)).sin() * smooth(0.03, 0.18, t) * smooth(1.0, 0.7, t);
-        let up = ((1.0 - t).powf(1.7) + ledge).clamp(0.0, 1.0);
-        h = h.max(p.high * up + if t <= 0.0 { (fbm(q / 17.0, 1814) - 0.5) * 0.7 } else { 0.0 });
-    }
+    for p in &PEAKS { h = h.max(cliff(p, q)) }
     // the tops, the docks and the caves' ledges are level
     for (k, p) in PEAKS.iter().enumerate() {
         let r = p.top - 9.0;
@@ -106,24 +124,29 @@ pub fn trodden(q: Vec2) -> bool {
 }
 
 /// Where on the cliffs' picture a place is: round the peak it's on, and up it. (There and back again, so there's no seam.)
-pub fn cliff_uv(p: Vec3) -> [f32; 2] {
+pub fn cliff_uv(p: Vec3, kind: Kind) -> [f32; 2] {
     let q = p.truncate();
-    let k = PEAKS.iter().min_by(|a, b| (q.distance(a.at) - a.foot).total_cmp(&(q.distance(b.at) - b.foot))).unwrap_or(&PEAKS[0]);
+    let k = peaks_of(kind).iter().min_by(|a, b| (q.distance(a.at) - a.foot).total_cmp(&(q.distance(b.at) - b.foot))).unwrap_or(&PEAKS[0]);
     let d = q - k.at;
     [d.x.atan2(-d.y).abs() / PI * (k.foot / 32.0).round().max(1.0) + k.at.x * 0.013, p.z / 118.0 + 0.05 * (d.x / 17.0).sin()]
 }
 
 /// The line a peak's conveyor runs along, from its dock to its top, a metre or so at a time. From the isle's middle.
 pub fn belt(land: &Land, k: usize) -> Vec<Vec3> {
-    let p = &PEAKS[k];
-    let (a, b) = (p.foot + if k == CROWN { 4.0 } else { 0.5 }, p.top + 2.5);
-    let swing = p.high * if k == CROWN { 0.27 } else { 0.30 };
-    let flat = |t: f32| p.at + Vec2::new(-swing * (t * TAU).sin() * if k % 2 == 0 { 1.0 } else { -1.0 }, -(a + (b - a) * t));
+    if k >= PEAKS.len() { return climb(land, belt_of(k).1, LIFTS[k - PEAKS.len()].2, 0.5, 0.30, 1.0) }
+    climb(land, &PEAKS[k], shelf(k).2, if k == CROWN { 4.0 } else { 0.5 }, if k == CROWN { 0.27 } else { 0.30 }, if k % 2 == 0 { 1.0 } else { -1.0 })
+}
+
+/// A conveyor's line up a peak from ground so high at its foot, `out` metres beyond it, swinging from side to side by a share of its height.
+fn climb(land: &Land, p: &Peak, from: f32, out: f32, swing: f32, side: f32) -> Vec<Vec3> {
+    let (a, b) = (p.foot + out, p.top + 2.5);
+    let swing = p.high * swing;
+    let flat = |t: f32| p.at + Vec2::new(-swing * (t * TAU).sin() * side, -(a + (b - a) * t));
     let n = 160;
     let mut far = vec![0.0f32];
     for i in 1..=n { far.push(far[i - 1] + flat(i as f32 / n as f32).distance(flat((i - 1) as f32 / n as f32))) }
     let long = far[n];
-    let (low, high) = (shelf(k).2 + 0.50, p.high + 0.50);
+    let (low, high) = (from + 0.50, p.high + 0.50);
     let mut line: Vec<Vec3> = (0..=n).map(|i| {
         let (q, t) = (flat(i as f32 / n as f32), i as f32 / n as f32);
         // (well clear of the rock, but down to the ground at both ends)
@@ -167,12 +190,13 @@ pub const LANE: f32 = 1.05;
 
 /// The ends of a bridge, at the very edges of the two tops.
 pub fn span(land: &Land, a: usize, c: usize) -> (Vec3, Vec3) {
+    let all = peaks_of(land.isle.kind);
     let edge = |p: &Peak, to: &Peak| {
         let d = (to.at - p.at).normalize();
         let far = (0..80).map(|i| p.top - 8.0 + i as f32 * 0.25).find(|r| land.at(p.at + d * *r) < p.high - 0.35).unwrap_or(p.top);
         (p.at + d * (far - 0.5)).extend(p.high + 0.05)
     };
-    (edge(&PEAKS[a], &PEAKS[c]), edge(&PEAKS[c], &PEAKS[a]))
+    (edge(&all[a], &all[c]), edge(&all[c], &all[a]))
 }
 
 // ---- What it's built of ----
@@ -496,7 +520,7 @@ fn castle(p: &mut Place, land: &Land) {
 }
 
 /// A conveyor: two belts of slats side by side on a trestle, a toothed wheel at each end.
-fn conveyor(b: &mut Builder, land: &Land, k: usize) {
+pub fn conveyor(b: &mut Builder, land: &Land, k: usize) {
     let line = belt(land, k);
     let long = length(&line);
     let turned = |way: Vec3| { let s = beside(way); Quat::from_mat3(&glam::Mat3::from_cols(way, -s, way.cross(-s))) };
@@ -560,12 +584,17 @@ fn conveyor(b: &mut Builder, land: &Land, k: usize) {
 }
 
 /// A bridge of planks and rope from one summit to the next, teal flags all the way over.
-fn bridge(p: &mut Place, land: &Land, a: usize, c: usize) {
+pub fn bridge(p: &mut Place, land: &Land, a: usize, c: usize) {
     let (a, c) = span(land, a, c);
+    rope_bridge(p, a, c, 0.15);
+}
+
+/// The same between any two places, sagging by a share of its length.
+pub fn rope_bridge(p: &mut Place, a: Vec3, c: Vec3, sag: f32) {
     let (d, long) = ((c - a).truncate().normalize(), a.truncate().distance(c.truncate()));
     let turn = Quat::from_rotation_z(d.y.atan2(d.x));
     let side = Vec3::new(-d.y, d.x, 0.0);
-    let hang = |t: f32| a + (c - a) * t - Vec3::Z * long * 0.15 * t * (1.0 - t);
+    let hang = |t: f32| a + (c - a) * t - Vec3::Z * long * sag * t * (1.0 - t);
     let mut b = Builder::new();
     let planks = (long / 0.55) as i32;
     for i in 0..=planks {
@@ -629,8 +658,7 @@ pub fn water_picture(n: usize) -> Vec<u8> {
 }
 
 /// The way a waterfall goes: along the top, over the edge and down the cliff to the sea, just off the rock.
-fn run(land: &Land, k: usize, a: f32, wide: f32) -> Vec<Vec3> {
-    let p = &PEAKS[k];
+pub fn run(land: &Land, p: &Peak, a: f32, wide: f32) -> Vec<Vec3> {
     let (d, side) = (Vec2::from_angle(a), Vec2::from_angle(a + FRAC_PI_2));
     let mut run: Vec<Vec3> = Vec::new();
     let mut z = p.high + 0.25;
@@ -646,8 +674,7 @@ fn run(land: &Land, k: usize, a: f32, wide: f32) -> Vec<Vec3> {
 }
 
 /// Water over the edge of a peak, the way `a` (from east, anticlockwise), down the cliff to the sea.
-fn falls(out: &mut Vec<Fall>, run: &[Vec3], k: usize, a: f32, wide: f32) {
-    let p = &PEAKS[k];
+pub fn falls(out: &mut Vec<Fall>, run: &[Vec3], p: &Peak, a: f32, wide: f32, k: usize) {
     let (d, side) = (Vec2::from_angle(a), Vec2::from_angle(a + FRAC_PI_2));
     let n = run.len();
     // (it leaves the lip with some way on it, so it hangs clear of the rock)
@@ -681,7 +708,7 @@ fn falls(out: &mut Vec<Fall>, run: &[Vec3], k: usize, a: f32, wide: f32) {
 }
 
 /// A roof on four posts with a gilt wing standing on its ridge: how the Skyborn build. `w` by `d`, its front -y.
-fn perch(b: &mut Builder, at: Mat4, w: f32, d: f32, walls: bool, winged: bool) {
+pub fn perch(b: &mut Builder, at: Mat4, w: f32, d: f32, walls: bool, winged: bool) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     b.boxr(Surface::Stone, v(0.0, 0.0, -0.3), Vec3::new(w + 1.0, d + 1.0, 1.1), q);
@@ -717,7 +744,7 @@ fn perch(b: &mut Builder, at: Mat4, w: f32, d: f32, walls: bool, winged: bool) {
 }
 
 /// A crane with a net of cargo hanging from it. It reaches along `turn`'s +x.
-fn crane(b: &mut Builder, c: Vec3, turn: f32) {
+pub fn crane(b: &mut Builder, c: Vec3, turn: f32) {
     let q = Quat::from_rotation_z(turn);
     let v = |x: f32, z: f32| c + q * Vec3::new(x, 0.0, z);
     b.boxr(Surface::Timber, v(0.0, 0.2), Vec3::new(1.5, 1.5, 0.4), q);
@@ -1012,7 +1039,7 @@ for a in 0..3 { let (o, l) = (Vec3::new((a as f32 * 2.1).cos(), (a as f32 * 2.1)
     crate::towns::detail(p, land);
     weigh(p, "detail");
     for k in 0..PEAKS.len() { dock(p, land, k) }
-    for (k, a, w) in FALLS { let run = run(land, k, a, w); falls(&mut p.falls, &run, k, a, w) }
+    for (k, a, w) in FALLS { let run = run(land, &PEAKS[k], a, w); falls(&mut p.falls, &run, &PEAKS[k], a, w, k) }
     weigh(p, "docks and water");
     rocks(p, land, Surface::Rock, 1500, 1.7);
     weigh(p, "rocks");
@@ -1079,7 +1106,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     }
     let mut all = Vec::new();
     let each = if crate::low() { 3 } else { 7 };
-    for k in 0..PEAKS.len() {
+    for k in 0..PEAKS.len() + LIFTS.len() {
         for i in 0..each * 2 {
             for m in &parts {
                 let e = w.spawn_named("Cargo", Transform::default());
@@ -1109,10 +1136,12 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
 pub fn system(w: &mut World) {
     let Some(c) = w.remove_resource::<Cargo>() else { return };
     let t = w.resource::<Time>().map_or(0.0, |t| t.elapsed as f32);
-    let near = w.resource::<crate::play::Play>().is_some_and(|p| p.isle == SKY);
+    let isle = w.resource::<crate::play::Play>().map_or(0, |p| p.isle);
+    let near = isle == SKY;
     let lines = w.resource::<crate::play::Play>().map(|p| p.belts.clone()).unwrap_or_default();
     let long: Vec<f32> = lines.iter().map(|l| length(l)).collect();
     for &(e, k, from, up) in &c.0 {
+        let near = isle == belt_of(k).0;
         if w.has::<hearth_game::Hidden>(e) == near {
             if near { w.remove::<hearth_game::Hidden>(e); } else { w.insert(e, hearth_game::Hidden) }
         }
@@ -1148,12 +1177,10 @@ pub fn system(w: &mut World) {
 /// Which way the falls run in the world.
 pub fn runs(lands: &[Land]) -> Vec<Vec<Vec3>> {
     let mid = ISLES[SKY].at().extend(0.0);
-    FALLS.iter().map(|&(k, a, w)| run(&lands[SKY], k, a, w).into_iter().map(|q| q + mid).collect()).collect()
+    FALLS.iter().map(|&(k, a, w)| run(&lands[SKY], &PEAKS[k], a, w).into_iter().map(|q| q + mid).collect()).collect()
 }
 
 /// Where the conveyors run in the world.
 pub fn belts(lands: &[Land]) -> Vec<Vec<Vec3>> {
-    let mid = ISLES[SKY].at().extend(0.0);
-    debug_assert!(ISLES[SKY].kind == Kind::Peaks);
-    (0..PEAKS.len()).map(|k| belt(&lands[SKY], k).into_iter().map(|q| q + mid).collect()).collect()
+    (0..PEAKS.len() + LIFTS.len()).map(|k| { let n = belt_of(k).0; let mid = ISLES[n].at().extend(0.0); belt(&lands[n], k).into_iter().map(|q| q + mid).collect() }).collect()
 }

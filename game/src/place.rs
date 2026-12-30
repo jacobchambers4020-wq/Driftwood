@@ -39,6 +39,8 @@ pub struct Place {
     /// Where the pier starts and ends (y; it runs south along x = 0).
     pub pier: (f32, f32),
     pub cart: Vec3,
+    /// Where nothing's to grow, and no rock's to lie.
+    pub clear: Vec<(Vec2, f32)>,
 }
 
 impl Place {
@@ -259,6 +261,18 @@ impl Place {
         Place { skyline: self.skyline, pier: self.pier, landing: self.landing, slim: true, ..Place::default() }
     }
 
+    /// Something solid that's drawn some other way.
+    pub fn stone(&mut self, m: &MeshData) {
+        let base = self.solid.0.len() as u32;
+        self.solid.0.extend(m.vertices.iter().map(|v| Vec3::from(v.pos)));
+        self.solid.1.extend(m.indices.chunks_exact(3).map(|t| [base + t[0], base + t[1], base + t[2]]));
+    }
+
+    /// All that's solid of it.
+    pub fn solid_parts(&self) -> (Vec<Vec3>, Vec<[u32; 3]>) {
+        self.solid.clone()
+    }
+
     pub fn solids(&self) -> usize {
         self.solid.1.len()
     }
@@ -387,6 +401,7 @@ pub fn painted(n: usize) -> Option<(Vec<u8>, u32, u32)> {
 pub struct Kit {
     pictures: Pictures,
     made: std::collections::HashMap<(Surface, Tint), Material>,
+    sheets: std::collections::HashMap<Surface, hearth_render::TextureId>,
     shader: Option<hearth_render::MaterialShaderId>,
     cliff: Material,
     lava: Material,
@@ -405,7 +420,7 @@ pub struct Kit {
 type Tint = Option<Kind>;
 
 fn tint(k: Kind) -> Tint {
-    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks).then_some(k)
+    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder).then_some(k)
 }
 
 /// A surface's colour on one of them, and how rough it is.
@@ -454,6 +469,32 @@ fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
         (Kind::Caps, Surface::Terracotta) => [1.35, 0.30, 0.24, 0.42],
         (Kind::Caps, Surface::Shutter) => [0.16, 0.62, 0.60, 0.42],
         (Kind::Caps, Surface::Gold) => [1.10, 0.62, 0.22, 0.45],
+        // Copperstep: roofs gone green, new copper, orange rock
+        (Kind::Copper, Surface::Slate) => [0.42, 1.15, 0.92, 0.6],
+        (Kind::Copper, Surface::Rock) => [1.35, 0.76, 0.50, 0.95],
+        (Kind::Copper, Surface::Stone) => [1.12, 0.94, 0.80, 0.9],
+        // Drumreef: hot colours on the drums and the coral
+        (Kind::Drums, Surface::Terracotta) => [1.40, 0.44, 0.34, 0.55],
+        (Kind::Drums, Surface::Slate) => [0.12, 0.78, 0.92, 0.5],
+        (Kind::Drums, Surface::Snow) => [0.62, 0.16, 0.34, 0.6],
+        (Kind::Drums, Surface::Gold) => [1.5, 0.86, 0.14, 0.5],
+        (Kind::Drums, Surface::Bloom) => [1.3, 0.9, 1.1, 0.7],
+        // Thistledown: lilac cloth, soft green stalks
+        (Kind::Thistle, Surface::Snow) => [0.44, 0.34, 0.74, 0.85],
+        (Kind::Thistle, Surface::Shutter) => [0.42, 0.62, 0.30, 0.8],
+        (Kind::Thistle, Surface::Frame) => [1.12, 1.10, 1.06, 0.95],
+        // Thunderhead: black columns, violet slates, blue-white glass
+        (Kind::Thunder, Surface::Brick) => [0.40, 0.38, 0.48, 0.85],
+        (Kind::Thunder, Surface::Terracotta) => [0.34, 0.40, 0.95, 0.6],
+        (Kind::Thunder, Surface::Slate) => [0.36, 0.30, 0.62, 0.5],
+        (Kind::Thunder, Surface::Stone) => [0.52, 0.52, 0.60, 0.9],
+        (Kind::Thunder, Surface::Snow) => [0.20, 0.16, 0.44, 0.85],
+        (Kind::Thunder, Surface::Rock) => [0.30, 0.30, 0.37, 0.8],
+        (Kind::Thunder, Surface::Glass) => [0.62, 0.86, 1.05, 0.08],
+        (Kind::Kites | Kind::Nests, Surface::Snow) => [0.02, 0.26, 0.28, 0.85],
+        (Kind::Kites, Surface::Shutter) => [0.15, 0.40, 1.05, 0.6],
+        (Kind::Kites | Kind::Nests, Surface::Rock) => [1.05, 0.88, 0.68, 0.95],
+        (Kind::Kites, Surface::Terracotta) => [1.20, 0.72, 0.56, 0.75],
         // teal spires and cloth, blue Marine roofs, honey-coloured rock, bright water
         (Kind::Peaks, Surface::Slate) => [0.16, 0.86, 0.86, 0.45],
         (Kind::Peaks, Surface::Snow) => [0.02, 0.26, 0.28, 0.85],
@@ -530,7 +571,7 @@ impl Kit {
     let little = if low { Vec::new() } else { little(r)? };
     let (bush, tuft) = (r.add_mesh(&bush())?, r.add_mesh(&tuft())?);
 
-        Ok(Kit { pictures, made: Default::default(), shader, cliff, lava, water, grown, near_trees, little, bush, tuft, fleet: Default::default(), sender: r.uploader() })
+        Ok(Kit { pictures, made: Default::default(), sheets: Default::default(), shader, cliff, lava, water, grown, near_trees, little, bush, tuft, fleet: Default::default(), sender: r.uploader() })
     }
 
     /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
@@ -547,7 +588,15 @@ impl Kit {
             if !crate::low() { lie = Some(r.add_data_texture(&normal, n, n, hearth_render::DataKind::Normal)?) }
             Some(r.add_texture(&color, n, n)?)
         } else {
-            Some(r.add_texture(rgba, self.pictures.size, self.pictures.size)?)
+            // (one picture on the card for each surface, however many isles colour it their own way)
+            Some(match self.sheets.get(&s) {
+                Some(t) => *t,
+                None => {
+                    let t = r.add_texture(rgba, self.pictures.size, self.pictures.size)?;
+                    self.sheets.insert(s, t);
+                    t
+                }
+            })
         };
         let own = tint.and_then(|k| tinted(k, s));
         let (color, roughness, metallic) = own.map_or_else(|| match s {
@@ -567,7 +616,7 @@ impl Kit {
             _ => ([1.0; 4], 0.9, 0.0),
         }, |c| ([c[0], c[1], c[2], 1.0], c[3], 0.0));
         // (Pearl Hollow's crystals and falling water shine a little)
-        let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else if s == Surface::Glass && tint == Some(Kind::Peaks) { [0.02, 0.10, 0.12] } else { [0.0; 3] };
+        let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else if s == Surface::Glass && tint == Some(Kind::Peaks) { [0.02, 0.10, 0.12] } else if s == Surface::Glass && tint == Some(Kind::Thunder) { [0.16, 0.26, 0.55] } else { [0.0; 3] };
         let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, normal_map: lie, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
         self.made.insert((s, tint), m);
         Ok(m)
@@ -580,7 +629,7 @@ impl Kit {
         let isle = land.isle;
         let at = isle.at().extend(0.0);
         // (honey-coloured in the south)
-        let cliff = if isle.kind == Kind::Peaks { Material { color: [1.34, 1.12, 0.84, 1.0], ..self.cliff } } else { self.cliff };
+        let cliff = match isle.kind { Kind::Peaks | Kind::Kites => Material { color: [1.34, 1.12, 0.84, 1.0], ..self.cliff }, Kind::Thunder => Material { color: [0.46, 0.46, 0.54, 1.0], ..self.cliff }, _ => self.cliff };
         let mut s = Sight { at: isle.at(), reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
         let mut put = |w: &mut World, r: &mut Renderer, close: bool, name: &str, m: &MeshData, material: Material| -> Result<(), String> {
             if m.indices.is_empty() || !(if close { near } else { far }) {
@@ -620,7 +669,7 @@ impl Kit {
             }
         }
         if far {
-        let (flat, steep) = land.mesh((isle.size / if isle.kind == Kind::Peaks { 7.0 } else { 14.0 }).max(40.0) as usize, true);
+        let (flat, steep) = land.mesh((isle.size / if matches!(isle.kind, Kind::Peaks | Kind::Kites | Kind::Thunder) { 7.0 } else { 14.0 }).max(40.0) as usize, true);
         put(w, r, false, "Ground from afar", &flat, Material { shader: None, texture: small.or(ground.texture), ..ground })?;
         put(w, r, false, "Cliffs from afar", &steep, cliff)?;
         }
@@ -725,7 +774,7 @@ impl Kit {
 type Solid = (Vec<Vec3>, Vec<[u32; 3]>);
 
 /// The same triangles in lots of no more than so many (what's solid takes a moment to take in: it's done a lot at a time).
-fn lots((points, faces): &Solid, most: usize) -> Vec<Solid> {
+pub fn lots((points, faces): &Solid, most: usize) -> Vec<Solid> {
     faces.chunks(most).map(|some| {
         let (mut out, mut was) = (Solid::default(), std::collections::HashMap::new());
         for f in some {
@@ -902,6 +951,34 @@ pub fn bring(w: &mut World, r: &mut Renderer) -> Result<(), String> {
     w.insert_resource(h);
     self::sights(w);
     Ok(())
+}
+
+/// Something that's drawn on its own, about its own middle (the Sky Temple), in the colours of one of the isles.
+pub fn hang(w: &mut World, r: &mut Renderer, p: &Place, kind: Kind) -> Result<Vec<Entity>, String> {
+    let Some(mut kit) = w.remove_resource::<Kit>() else { return Err("nothing's been drawn yet".into()) };
+    let mut out = Vec::new();
+    let white = Material { color: [0.92, 0.97, 1.0, 1.0], roughness: 0.7, no_shadow: true, ..Material::default() };
+    let water = kit.water;
+    let mut all: Vec<(&MeshData, Material)> = p.falls.iter().flat_map(|(a, b)| [(a, water), (b, white)]).collect();
+    for (s, m) in &p.parts { all.push((m, kit.surface(r, *s, tint(kind))?)) }
+    for (m, material) in all {
+        if m.indices.is_empty() { continue }
+        let e = w.spawn_named("Sky Temple's walls", Transform::default());
+        w.insert(e, Model { mesh: r.add_mesh(m)?, material });
+        out.push(e);
+    }
+    w.insert_resource(kit);
+    Ok(out)
+}
+
+/// The honey-coloured rock of the South Sea.
+pub fn cliffs(w: &World) -> Option<Material> {
+    w.resource::<Kit>().map(|k| Material { color: [1.34, 1.12, 0.84, 1.0], ..k.cliff })
+}
+
+/// What falling water's made of (and water going the other way).
+pub fn falling(w: &World) -> Option<Material> {
+    w.resource::<Kit>().map(|k| k.water)
 }
 
 /// Puts every isle on the graphics card and into the world.

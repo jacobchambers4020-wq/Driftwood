@@ -27,6 +27,8 @@ mod settle;
 mod ship;
 mod sky;
 mod towns;
+mod south;
+mod drift;
 #[cfg(test)]
 mod tests;
 mod story;
@@ -85,6 +87,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
         g.update.add("arrive", place::arrive);
     }
     roam::ready(&mut g.world);
+    drift::ready(&mut g.world);
     g.update.add("roam", roam::system);
     g.update.add("sights", place::sights);
     g.update.add("weather", weather::system);
@@ -138,7 +141,10 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
     let (mut g, lands, places) = game();
     println!("built triangles: {:?}", places.iter().map(|p| p.triangles()).collect::<Vec<_>>());
     let pier = places[0].pier;
+    let memory = |when: &str| if std::env::var_os("DRIFTWOOD_WEIGH").is_some() { println!("{when}: {:?} MB (most, now)", std::fs::read_to_string("/proc/self/status").unwrap_or_default().lines().filter(|l| l.starts_with("VmRSS") || l.starts_with("VmHWM")).filter_map(|l| l.split_whitespace().nth(1)?.parse::<u32>().ok()).map(|k| k / 1024).collect::<Vec<_>>()) };
+    memory("made");
     dress(&mut g, &mut r, &lands, places)?;
+    memory("on the card");
     println!("made in {:.1} s", t.elapsed().as_secs_f32());
     let mut shooter = hearth_game::ui::Shooter::new(&mut r);
     // name, where the captain stands (x, y), which way they and the camera look (degrees, turning left from north), camera
@@ -277,6 +283,42 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("seacave", 18, [-238.0, 214.0], 0.0, 200.0, 4.0, 10.0, ""),
         ("belttop", 18, [0.0, -60.0], 0.0, 180.0, 24.0, 12.0, ""),
         ("starts", 0, [0.0, -101.0], 0.0, 158.0, 3.0, 4.0, "S"),
+        ("kitesea", 19, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
+        ("kitetown", 19, [0.0, -178.0], 0.0, 0.0, 8.0, 14.0, ""),
+        ("nestsea", 20, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
+        ("nesttown", 20, [0.0, -178.0], 0.0, 0.0, 8.0, 14.0, ""),
+        ("coppersea", 21, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
+        ("coppertown", 21, [0.0, -178.0], 0.0, 0.0, 8.0, 14.0, ""),
+        ("drumsea", 22, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
+        ("drumtown", 22, [0.0, -178.0], 0.0, 0.0, 8.0, 14.0, ""),
+        ("thistlesea", 23, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
+        ("thistletown", 23, [0.0, -178.0], 0.0, 0.0, 8.0, 14.0, ""),
+        ("thundersea", 24, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
+        ("thundertown", 24, [0.0, -178.0], 0.0, 0.0, 8.0, 14.0, ""),
+        ("kitehill", 19, [-66.0, 34.0], 0.0, 0.0, 2.0, 14.0, ""),
+        ("kiterock", 19, [-36.0, 40.0], 0.0, -62.0, -6.0, 6.0, ""),
+        ("nestup", 20, [16.0, 28.0], 0.0, 40.0, 8.0, 12.0, ""),
+        ("nestfoot", 20, [10.0, -10.0], 0.0, 8.0, -16.0, 10.0, ""),
+        ("copperpit", 21, [0.0, -56.0], 0.0, 0.0, 12.0, 14.0, ""),
+        ("drumstage", 22, [0.0, 20.0], 0.0, 0.0, 6.0, 14.0, ""),
+        ("clock", 23, [16.0, 66.0], 0.0, -8.0, -12.0, 9.0, ""),
+        ("rods", 24, [-10.0, 56.0], 0.0, 0.0, -5.0, 7.0, ""),
+        ("skyfar", 18, [-420.0, -560.0], 0.0, -37.0, 1.5, 8.0, "D14"),
+        ("skyunder", 18, [-130.0, -330.0], 0.0, -21.0, 1.0, 5.0, "D14"),
+        ("skyboil", 18, [-11.0, -20.0], 0.0, -28.0, 9.0, 8.0, "D4.5"),
+        ("sky_court", 18, [0.0, -30.0], 0.0, 0.0, 6.0, 9.0, "D30"),
+        ("sky_well", 18, [-13.0, -13.0], 0.0, -45.0, 16.0, 9.0, "D14"),
+        ("sky_side", 18, [40.0, -9.0], 0.0, 62.0, 12.0, 10.0, "D30"),
+        ("sky_gate", 18, [0.0, -40.0], 0.0, 180.0, 4.0, 8.0, "D30"),
+        ("sky_isle", 18, [-86.0, 30.0], 0.0, -112.0, 12.0, 10.0, "D30"),
+        ("kitefarm", 19, [150.0, -52.0], 0.0, 20.0, 12.0, 10.0, ""),
+        ("nestfarm", 20, [42.0, -80.0], 0.0, 0.0, 12.0, 10.0, ""),
+        ("copperlake", 21, [-14.0, 6.0], 0.0, -20.0, 10.0, 12.0, ""),
+        ("drumstage2", 22, [0.0, 12.0], 0.0, 0.0, 9.0, 10.0, ""),
+        ("thistlehill", 23, [30.0, 62.0], 0.0, 18.0, 2.0, 9.0, ""),
+        ("thunderfarm", 24, [103.0, -49.0], 0.0, 16.0, 9.0, 9.0, ""),
+        ("canopy", 20, [14.0, 50.0], 0.0, 60.0, 8.0, 9.0, ""),
+        ("rookery", 24, [100.0, 34.0], 0.0, 0.0, 6.0, 10.0, ""),
         ("southmap", 18, [0.0, -140.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         // choosing a trade (C), the workbench (G) and designing at it (V), at the wheel (H, and the way out from the pier), and
@@ -347,7 +389,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
-            t.translation = Vec3::new(at[0], at[1], if name == "aboard" { 3.2 } else if name == "crownhall" || name == "king" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
+            t.translation = Vec3::new(at[0], at[1], if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "crownhall" || name == "king" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
         }
         if let Some(p) = g.world.resource_mut::<play::Play>() {
             p.yaw = yaw.to_radians();
@@ -432,6 +474,16 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if keys == "Q" {
             for _ in 0..4 { g.tick(1.0 / 60.0) }
             fish::bring_shark(&mut g.world, glam::Vec2::new(at[0] + 5.0, at[1] - 1.0), 0.5);
+        }
+        if let Some(k) = keys.strip_prefix('D').and_then(|k| k.parse::<f32>().ok()) {
+            // by the Sky Temple (from its own middle): on it, or in the sea below, with its spout so far into its round
+            let up = name.starts_with("sky_");
+            let on = glam::Vec2::new(at[0], at[1]) - isles::ISLES[18].at();
+            if let Some(d) = g.world.resource_mut::<drift::Drift>() { d.clock = k - 1.0 }
+            let mid = g.world.resource::<drift::Drift>().map_or(glam::Vec2::ZERO, |d| d.at);
+            if let Some(t) = g.world.get_mut::<Transform>(captain) { t.translation = (mid + on).extend(if name == "sky_isle" { drift::HIGH + 6.3 } else if up { drift::HIGH + 1.1 } else { -0.3 }) }
+            for _ in 0..20 { g.tick(1.0 / 60.0) }
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.news = None }
         }
         if let Some(k) = keys.strip_prefix('P').and_then(|k| k.parse::<usize>().ok()) {
             // the bird folk in a row, five at a time
@@ -803,6 +855,7 @@ fn main() -> Result<(), String> {
     let (mut g, lands, places) = game();
     let _ = weather::SEED.set(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| (t.as_secs() % 90_000) as i32));
     roam::anywhere(&mut g.world);
+    drift::anywhere(&mut g.world);
     save::begin(&mut g.world);
     g.update.add("save", save::system);
     let settings = Settings { capture_mouse: true, fullscreen: true, render_scale: laptop::start_scale(), upscale: Upscale::Off, ..Settings::default() };

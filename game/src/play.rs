@@ -22,6 +22,8 @@ pub const MIDDLE: f32 = 0.9;
 const WALK: f32 = 2.0;
 const JOG: f32 = 4.6;
 const SPRINT: f32 = 7.2;
+/// On the air, with the monks' feather.
+const GLIDE: f32 = 9.5;
 const SWIM: f32 = 2.4;
 /// Under the water: how fast along, how fast straight up and down, and how long a breath lasts (seconds).
 const DIVE: f32 = 2.9;
@@ -33,6 +35,8 @@ const NEAR: f32 = 2.8;
 pub struct Person {
     pub who: Who,
     pub root: Entity,
+    /// What stops you walking through them.
+    solid: Entity,
     pub at: Vec3,
     pub yaw: f32,
     pub home: f32,
@@ -47,6 +51,8 @@ pub struct Play {
     pub stamina: f32,
     winded: bool,
     pub swimming: bool,
+    /// Going up a waterspout.
+    pub lifted: bool,
     /// Under the water, not on it; and how much breath is left (100: all of it).
     pub diving: bool,
     pub breath: f32,
@@ -141,7 +147,33 @@ fn skyborn(who: Who, l: Look) -> Look {
         "pico" => Look { pieces: &["macaw", "satchel", "wings", "gloves", "talons", "shirt"], skin: [206, 44, 34], fin: [38, 104, 190], shirt: [238, 196, 84], trousers: [62, 104, 96], head: [1.14; 3], build, ..l },
         "gale" => Look { pieces: &["falcon", "scarf", "wings", "gloves", "talons", "shirt"], skin: [186, 132, 84], fin: [168, 124, 88], trim: [186, 72, 62], shirt: [202, 190, 164], trousers: [86, 82, 98], head: [1.04; 3], build: [1.02, 1.04, 0.98], ..l },
         "plume" => Look { pieces: &["macaw", "scarf", "wings", "gloves", "talons", "coat"], skin: [66, 148, 74], fin: [226, 178, 52], trim: [240, 220, 170], coat: [122, 58, 116], trousers: [92, 72, 88], head: [1.12; 3], build, ..l },
-        _ => Look { pieces: &["hornowl", "satchel", "wings", "gloves", "talons", "coat"], skin: [186, 142, 98], fin: [142, 100, 66], coat: [128, 74, 58], trim: [214, 180, 110], trousers: [120, 104, 84], head: [1.10; 3], build, ..l },
+"abbess" => Look { pieces: &["hornowl", "scarf", "wings", "gloves", "talons", "coat", "epaulettes"], skin: [240, 232, 216], fin: [214, 196, 168], coat: [206, 122, 36], trim: [238, 204, 112], trousers: [150, 60, 44], head: [1.14; 3], build, ..l },
+        "updraft" => Look { pieces: &["falcon", "scarf", "wings", "gloves", "talons", "coat"], skin: [150, 154, 172], fin: [120, 126, 150], coat: [214, 134, 44], trim: [168, 52, 40], trousers: [138, 58, 44], head: [1.10; 3], build, ..l },
+        "lull" => Look { pieces: &["raven", "satchel", "wings", "gloves", "talons", "coat"], skin: [58, 54, 76], fin: [84, 72, 112], coat: [220, 148, 62], trim: [92, 164, 170], trousers: [138, 58, 44], head: [1.10; 3], build, ..l },
+        "tansy" => Look { pieces: &["hornowl", "satchel", "wings", "gloves", "talons", "coat"], skin: [186, 142, 98], fin: [142, 100, 66], coat: [128, 74, 58], trim: [214, 180, 110], trousers: [120, 104, 84], head: [1.10; 3], build, ..l },
+        // (everybody else: their own kind's head, and one of a few suits of clothes and colours)
+        _ => {
+            let k = n as usize;
+            let kin = LOCALS[k].kin;
+            let set: [&'static [&'static str]; 6] = match kin {
+                Kin::Eagle => [&["eagle", "scarf", "wings", "gloves", "talons", "shirt"]; 6],
+                Kin::Hawk => [&["hawk", "satchel", "wings", "gloves", "talons", "coat"]; 6],
+                Kin::Falcon => [&["falcon", "goggles", "scarf", "wings", "gloves", "talons", "shirt"], &["falcon", "scarf", "satchel", "wings", "gloves", "talons", "shirt"], &["falcon", "quiver", "wings", "gloves", "talons", "shirt"], &["falcon", "goggles", "wings", "gloves", "talons", "coat"], &["falcon", "scarf", "wings", "gloves", "talons", "coat"], &["falcon", "satchel", "wings", "gloves", "talons", "shirt"]],
+                Kin::Raven => [&["raven", "goggles", "satchel", "wings", "gloves", "talons", "coat"], &["raven", "scarf", "wings", "gloves", "talons", "shirt"], &["raven", "wings", "gloves", "talons", "coat", "epaulettes"], &["raven", "satchel", "wings", "gloves", "talons", "shirt"], &["raven", "scarf", "wings", "gloves", "talons", "coat"], &["raven", "goggles", "wings", "gloves", "talons", "shirt"]],
+                Kin::Macaw => [&["macaw", "scarf", "wings", "gloves", "talons", "shirt"]; 6],
+                _ => [&["hornowl", "scarf", "wings", "gloves", "talons", "coat"], &["owl", "scarf", "wings", "gloves", "talons", "shirt"], &["owl", "satchel", "wings", "gloves", "talons", "coat"], &["hornowl", "goggles", "wings", "gloves", "talons", "shirt"], &["owl", "scarf", "wings", "gloves", "talons", "coat"], &["hornowl", "wings", "gloves", "talons", "coat"]],
+            };
+            let ([skin, fin], a) = (match kin {
+                Kin::Eagle => [[238, 232, 220], [150, 134, 116]],
+                Kin::Hawk => [[168, 122, 82], [108, 84, 66]],
+                Kin::Falcon => [[[132, 138, 156], [112, 118, 140]], [[196, 150, 104], [156, 116, 84]], [[92, 96, 112], [138, 132, 128]]][k % 3],
+                Kin::Raven => [[[38, 42, 58], [44, 50, 76]], [[52, 44, 58], [70, 52, 82]], [[34, 46, 50], [40, 66, 70]]][k % 3],
+                Kin::Macaw => [[[48, 132, 196], [238, 176, 46]], [[232, 120, 44], [58, 150, 92]], [[206, 44, 34], [38, 104, 190]]][k % 3],
+                _ => [[[214, 196, 170], [138, 112, 88]], [[150, 118, 90], [104, 78, 60]], [[236, 228, 214], [168, 160, 150]]][k % 3],
+            }, k * 7);
+            let c = [[70, 96, 112], [142, 78, 58], [88, 104, 62], [120, 84, 132], [172, 132, 68], [62, 78, 98], [156, 66, 74]];
+            Look { pieces: set[k % 6], skin, fin, coat: c[a % 7], shirt: c[(a + 3) % 7], trim: [[226, 196, 120], [198, 84, 62], [110, 160, 168]][k % 3], trousers: [[98, 84, 68], [72, 78, 92], [116, 98, 72]][k % 3], head: [1.12; 3], build, ..l }
+        }
     }
 }
 
@@ -222,18 +254,18 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     ] {
         let p = Vec2::new(x, y);
         let at = if who == Who::Sailor { p.extend(DECK) } else { land.on(p) };
-        solid_person(w, &format!("{who:?}"), at, false);
+        let solid = solid_person(w, &format!("{who:?}"), at, false);
         let root = w.spawn_named(&format!("{who:?}'s body"), Transform { translation: at, rotation: Quat::from_rotation_z(yaw), scale: Vec3::splat(0.96 + (x.abs() * 7.0).fract() * 0.07) * stature(who.kin()).0 });
         body::joints(w, root, x.abs() * 3.0);
-        people.push(Person { who, root, at, yaw, home: yaw });
+        people.push(Person { who, root, solid, at, yaw, home: yaw });
     }
     for (n, l) in LOCALS.iter().enumerate() {
         let (p, isle) = (Vec2::from(l.at), &ISLES[l.isle]);
-        let at = p.extend(l.z.unwrap_or_else(|| lands[l.isle].at(p))) + isle.at().extend(0.0);
-        solid_person(w, l.name, at, false);
+        let at = p.extend(l.z.unwrap_or_else(|| lands[l.isle].at(p))) + if crate::drift::aloft(l) { crate::drift::first() } else { isle.at() }.extend(0.0);
+        let solid = solid_person(w, l.name, at, false);
         let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(l.yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) * stature(l.kin).0 });
         body::joints(w, root, n as f32 * 1.7);
-        people.push(Person { who: Who::Local(n as u8), root, at, yaw: l.yaw, home: l.yaw });
+        people.push(Person { who: Who::Local(n as u8), root, solid, at, yaw: l.yaw, home: l.yaw });
     }
     let things = THINGS.iter().map(|t| {
         let (p, isle) = (Vec2::from(t.at), &ISLES[t.isle]);
@@ -249,7 +281,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at().extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, diving: false, breath: 100.0, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, shuttle: false, starting: None, belts: crate::sky::belts(lands), riding: None, runs: crate::sky::runs(lands), page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, lifted: false, swimming: false, diving: false, breath: 100.0, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, shuttle: false, starting: None, belts: crate::sky::belts(lands), riding: None, runs: crate::sky::runs(lands), page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -271,7 +303,9 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         input.bind(name, Control::Pad(b));
     }
     g.update.add("conveyors", crate::sky::system);
+    g.update.add("airs", crate::south::system);
     g.update.add("play", system);
+    g.update.add("drift", crate::drift::system);
     g.update.add("ship", ship::system);
     g.update.add("beasts", crate::beasts::system);
     g.update.add("sail", sail::system);
@@ -347,6 +381,8 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     crate::weather::Skies::begin(w, r)?;
     crate::fish::dress(w, r)?;
     crate::sky::dress(w, r)?;
+    crate::south::dress(w, r)?;
+    crate::drift::dress(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -516,7 +552,13 @@ fn frame(p: &mut Play, w: &mut World) {
             k.fall += ((-0.36 + rise - at.z) * 3.5 - k.fall) * (1.0 - (-dt * 6.0).exp());
             k.jump = false;
         } else {
-            k.gravity = 18.0;
+            // (with the monks' feather: held up by the air, for as long as jump's held)
+            let gliding = rise_up && !k.grounded && k.fall < -2.0 && p.story.has("feather");
+            k.gravity = if gliding { 0.0 } else { 18.0 };
+            if gliding {
+                k.fall += (-2.6 - k.fall) * (1.0 - (-dt * 4.0).exp());
+                if moving { k.wish = k.wish.lerp(wish.normalize_or_zero() * GLIDE, 1.0 - (-dt * 2.0).exp()) }
+            }
             k.jump |= jump && !still;
         }
     }
@@ -537,7 +579,7 @@ fn frame(p: &mut Play, w: &mut World) {
             p.riding = None;
             p.steady = 2;
             if up && k == crate::sky::CROWN && p.story.has("south") { p.story.note("crown_up") }
-            if p.story.news.is_none() { p.story.news = Some((if up { crate::sky::PEAKS[k].name.into() } else { format!("{} dock", crate::sky::PEAKS[k].name) }, 0.0)) }
+            if p.story.news.is_none() { p.story.news = Some((if up { crate::sky::belt_of(k).1.name.into() } else if k < crate::sky::PEAKS.len() { format!("{} dock", crate::sky::PEAKS[k].name) } else { "Off you get".into() }, 0.0)) }
         }
         if let Some(t) = w.get_mut::<Transform>(p.captain) { t.translation = feet + Vec3::Z * (MIDDLE + 0.02) }
         if let Some(q) = w.get_mut::<Walker>(p.captain) { (q.wish, q.gravity, q.fall, q.jump) = (Vec3::ZERO, 0.0, 0.0, false) }
@@ -603,7 +645,7 @@ fn frame(p: &mut Play, w: &mut World) {
 
     // the drawn captain
     let feet = now.z - MIDDLE;
-    let airborne = p.since_ground > 0.12;
+    let airborne = p.since_ground > 0.12 || p.lifted;
     p.feet = if airborne || p.swimming || (feet - p.feet).abs() > 1.0 { feet } else { p.feet + (feet - p.feet) * (1.0 - (-dt * 18.0).exp()) };
     // (a diver lies along the way they're going, head first down and feet first never)
     let slope = w.get::<Walker>(p.captain).map_or(0.0, |k| k.fall.atan2(k.wish.length().max(0.35)));
@@ -644,8 +686,10 @@ fn frame(p: &mut Play, w: &mut World) {
 
     // who's near, and talking to them
     let mid = ISLES[crate::sky::SKY].at();
-    let belts: Vec<(Who, Vec3)> = if p.isle != crate::sky::SKY || p.riding.is_some() { Vec::new() } else {
-        p.belts.iter().enumerate().flat_map(|(k, l)| [(Who::Belt(k as u8, true), l[1] - Vec3::Z * 0.5), (Who::Belt(k as u8, false), l[l.len() - 1] - Vec3::Z * 0.5), (Who::Shuttle, (crate::sky::bell(k) + mid).extend(crate::sky::shelf(k).2))]).collect()
+    let belts: Vec<(Who, Vec3)> = if p.riding.is_some() { Vec::new() } else {
+        let ends = p.belts.iter().enumerate().filter(|(k, _)| crate::sky::belt_of(*k).0 == p.isle).flat_map(|(k, l)| [(Who::Belt(k as u8, true), l[1] - Vec3::Z * 0.5), (Who::Belt(k as u8, false), l[l.len() - 1] - Vec3::Z * 0.5)]);
+        let bells = (0..if p.isle == crate::sky::SKY { crate::sky::PEAKS.len() } else { 0 }).map(|k| (Who::Shuttle, (crate::sky::bell(k) + mid).extend(crate::sky::shelf(k).2)));
+        ends.chain(bells).collect()
     };
     let found = p.things.iter().enumerate().filter(|(n, _)| THINGS[*n].there(&p.story)).map(|(n, t)| (Who::Thing(n as u8), t.0));
     let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(belts).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)))
@@ -833,6 +877,14 @@ impl Play {
         self.people.iter_mut().filter(|q| matches!(q.who, Who::Local(n) if LOCALS[n as usize].isle == isle)).for_each(|q| q.at += d);
         self.things.iter_mut().zip(&THINGS).filter(|t| t.1.isle == isle).for_each(|t| t.0.0 += d);
         self.piles.iter_mut().zip(&PILES).filter(|t| t.1.1 == isle).for_each(|t| t.0.0 += d);
+    }
+
+    /// The Sky Temple's moved, and the monks with it.
+    pub fn lift(&mut self, d: Vec3, w: &mut World) {
+        for q in self.people.iter_mut().filter(|q| matches!(q.who, Who::Local(n) if crate::drift::aloft(&LOCALS[n as usize]))) {
+            q.at += d;
+            for e in [q.root, q.solid] { if let Some(t) = w.get_mut::<Transform>(e) { t.translation += d } }
+        }
     }
 
     /// Has the navigator's table fitted, while she's on the slip.

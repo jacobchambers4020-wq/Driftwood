@@ -114,12 +114,12 @@ impl Land {
                 }
                 let q = [i, i + 1, i + r + 1, i, i + r + 1, i + r];
                 let drop = four.iter().fold(f32::MIN, |a, b| a.max(*b)) - four.iter().fold(f32::MAX, |a, b| a.min(*b));
-                if matches!(self.isle.kind, Kind::Concord | Kind::Peaks) && drop > size / points as f32 * 1.2 { cliffs.indices.extend(q) } else { m.indices.extend(q) }
+                if matches!(self.isle.kind, Kind::Concord | Kind::Peaks | Kind::Kites | Kind::Thunder) && drop > size / points as f32 * 1.2 { cliffs.indices.extend(q) } else { m.indices.extend(q) }
             }
         }
         if !cliffs.indices.is_empty() {
             let at = self.isle.at();
-            cliffs.vertices = m.vertices.iter().map(|v| Vertex { uv: if self.isle.kind == Kind::Peaks { crate::sky::cliff_uv(v.pos.into()) } else { cliff_uv(Vec3::from(v.pos) + at.extend(0.0)) }, ..*v }).collect();
+            cliffs.vertices = m.vertices.iter().map(|v| Vertex { uv: if self.isle.kind != Kind::Concord { crate::sky::cliff_uv(v.pos.into(), self.isle.kind) } else { cliff_uv(Vec3::from(v.pos) + at.extend(0.0)) }, ..*v }).collect();
         }
         (m, cliffs)
     }
@@ -169,6 +169,12 @@ impl Land {
             Kind::Shellback => ([v(0.86, 0.79, 0.62), v(0.94, 0.89, 0.75)], [v(0.22, 0.38, 0.22), v(0.40, 0.50, 0.28)], [v(0.36, 0.42, 0.34), v(0.54, 0.58, 0.46)]),
             Kind::Petal => ([v(0.88, 0.80, 0.66), v(0.95, 0.90, 0.78)], [v(0.28, 0.46, 0.18), v(0.46, 0.60, 0.26)], [v(0.52, 0.48, 0.44), v(0.72, 0.68, 0.62)]),
             Kind::Caps => ([v(0.62, 0.56, 0.52), v(0.76, 0.70, 0.64)], [v(0.13, 0.29, 0.22), v(0.28, 0.40, 0.25)], [v(0.30, 0.27, 0.33), v(0.48, 0.44, 0.50)]),
+            Kind::Kites => ([v(0.86, 0.77, 0.59), v(0.94, 0.87, 0.71)], [v(0.30, 0.48, 0.18), v(0.52, 0.62, 0.28)], [v(0.46, 0.41, 0.34), v(0.72, 0.64, 0.53)]),
+            Kind::Nests => ([v(0.80, 0.71, 0.52), v(0.90, 0.82, 0.64)], [v(0.17, 0.34, 0.11), v(0.34, 0.46, 0.17)], [v(0.34, 0.33, 0.27), v(0.54, 0.50, 0.40)]),
+            Kind::Copper => ([v(0.86, 0.66, 0.46), v(0.94, 0.78, 0.58)], [v(0.40, 0.42, 0.20), v(0.60, 0.54, 0.30)], [v(0.66, 0.34, 0.20), v(0.86, 0.56, 0.34)]),
+            Kind::Drums => ([v(0.96, 0.89, 0.76), v(1.0, 0.95, 0.86)], [v(0.30, 0.50, 0.20), v(0.52, 0.64, 0.30)], [v(0.66, 0.58, 0.52), v(0.84, 0.76, 0.68)]),
+            Kind::Thistle => ([v(0.88, 0.81, 0.66), v(0.95, 0.91, 0.79)], [v(0.36, 0.54, 0.22), v(0.58, 0.68, 0.34)], [v(0.56, 0.52, 0.46), v(0.76, 0.72, 0.64)]),
+            Kind::Thunder => ([v(0.24, 0.23, 0.25), v(0.38, 0.36, 0.37)], [v(0.20, 0.29, 0.21), v(0.34, 0.40, 0.29)], [v(0.13, 0.13, 0.16), v(0.29, 0.28, 0.33)]),
             Kind::Peaks => ([v(0.84, 0.74, 0.56), v(0.93, 0.85, 0.68)], [v(0.26, 0.44, 0.15), v(0.47, 0.58, 0.24)], [v(0.46, 0.41, 0.34), v(0.72, 0.64, 0.53)]),
             Kind::Driftwood => ([v(0.86, 0.75, 0.55), v(0.93, 0.85, 0.68)], [v(0.27, 0.40, 0.15), v(0.50, 0.56, 0.24)], [v(0.40, 0.25, 0.19), v(0.66, 0.46, 0.35)]),
         };
@@ -223,6 +229,19 @@ impl Land {
                 let laid = v(0.62, 0.59, 0.54) * (0.82 + 0.24 * hash(i.x as i32, i.y as i32, 84)) * (0.90 + 0.16 * fine);
                 let on = [30.0f32, 17.0, 15.0].iter().zip(crate::far::SPIRES).map(|(r, s)| r - p.distance(s.0)).fold(f32::MIN, f32::max);
                 c = c.lerp(laid, smooth(-1.0, 2.5, on + wobble * 2.0)).lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
+            }
+            Kind::Copper => {
+                // cut rock: raw orange, with bands gone green
+                let r = p.distance(Vec2::new(0.0, 52.0));
+                let cut = smooth(126.0, 112.0, r) * smooth(5.0, 9.0, self.inland(p) * 0.2);
+                let band = noise(Vec2::new(h * 0.62 + broad * 1.6, r * 0.02), 2140);
+                let bed = v(0.80, 0.45, 0.25).lerp(v(0.93, 0.66, 0.42), fine).lerp(v(0.35, 0.62, 0.52), smooth(0.60, 0.74, band) * 0.85).lerp(v(0.52, 0.25, 0.18), smooth(0.34, 0.22, band) * 0.7);
+                c = c.lerp(bed * (0.84 + 0.24 * grain), cut).lerp(dirt, (1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)) * 0.8);
+                c = c.lerp(v(0.30, 0.66, 0.58), smooth(0.6, -0.8, h) * smooth(60.0, 50.0, r)).lerp(dirt, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
+            }
+            Kind::Kites | Kind::Thunder => {
+                for q in crate::sky::peaks_of(kind) { let r = p.distance(q.at); if r < q.top { c = c.lerp(dirt * if kind == Kind::Thunder { 0.62 } else { 1.05 }, smooth(q.top - 13.0, q.top - 19.0, r + wobble * 3.0)) } }
+                c = c.lerp(dirt * if kind == Kind::Thunder { 0.62 } else { 1.0 }, 1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0));
             }
             Kind::Peaks => {
                 // trodden earth in each village, paving in the castle's court, grass round the edges

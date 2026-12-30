@@ -43,6 +43,18 @@ pub enum Kind {
     Caps,
     /// Eight mountains straight up out of the sea, and the bird folk's castle on the highest.
     Peaks,
+    /// Two high rocks with a bridge between, and kites over them.
+    Kites,
+    /// Trees with a town up in them.
+    Nests,
+    /// A quarry cut down in steps to a lake.
+    Copper,
+    /// Three cays about a lagoon.
+    Drums,
+    /// Soft hills, and dandelion clocks as big as houses.
+    Thistle,
+    /// Black columns and lightning rods.
+    Thunder,
 }
 
 pub struct Isle {
@@ -86,7 +98,7 @@ pub const CONCORD: Vec2 = v2(5200.0, 100.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 19] = [
+pub static ISLES: [Isle; 25] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, home: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -235,6 +247,48 @@ pub static ISLES: [Isle; 19] = [
         pier: (v2(0.0, -146.0), SOUTH, 64.0),
         places: &[("Crown Peak", v2(0.0, 0.0)), ("Human Village", v2(-205.0, 150.0)), ("Trading Village", v2(-75.0, 215.0)), ("Forge Peak", v2(-310.0, 50.0)), ("Windwatch", v2(245.0, 130.0)), ("Garden Peak", v2(95.0, 215.0)), ("Harbor Bluff", v2(-205.0, -130.0)), ("Lantern Bluff", v2(205.0, -130.0))],
     },
+    Isle {
+        name: "Kitewind", kind: Kind::Kites, home: v2(2350.0, -8450.0), size: 600.0, points: 241,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(-66.0, -10.0), 10.0, 8.0), (v2(-66.0, 52.0), 23.0, 60.0), (v2(74.0, 78.0), 18.0, 52.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(-22.0, -88.0, 4.6), v3(-52.0, -44.0, 6.8), v3(-66.0, -18.0, 8.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Kitewind", v2(0.0, -144.0)), ("Kite Hill", v2(-66.0, 52.0)), ("Tether Rock", v2(74.0, 78.0))],
+    },
+    Isle {
+        name: "Nestfall", kind: Kind::Nests, home: v2(-1750.0, -8600.0), size: 620.0, points: 249,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(-44.0, -52.0), 8.0, 7.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(8.0, -92.0, 4.8), v3(12.0, -40.0, 7.0), v3(4.0, 20.0, 9.5)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Nestfall", v2(0.0, -144.0)), ("The Canopy", v2(0.0, 40.0)), ("The Big Eggs", v2(-44.0, -52.0))],
+    },
+    Isle {
+        name: "Copperstep", kind: Kind::Copper, home: v2(2650.0, -10750.0), size: 600.0, points: 241,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(0.0, -104.0, 6.5), v3(0.0, -60.0, 8.0), v3(-3.0, -22.0, 5.0), v3(-6.0, 4.0, 1.9)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Copperstep", v2(0.0, -144.0)), ("Sun Gate", v2(0.0, -74.0)), ("The Green Lake", v2(0.0, 52.0))],
+    },
+    Isle {
+        name: "Drumreef", kind: Kind::Drums, home: v2(450.0, -11900.0), size: 600.0, points: 241,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(-150.0, 84.0), 22.0, 2.6), (v2(150.0, 84.0), 22.0, 2.6), (v2(0.0, 172.0), 20.0, 2.6)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Drumreef", v2(0.0, -144.0)), ("The Great Drums", v2(0.0, 34.0)), ("West Cay", v2(-150.0, 84.0)), ("East Cay", v2(150.0, 84.0)), ("Far Cay", v2(0.0, 172.0))],
+    },
+    Isle {
+        name: "Thistledown", kind: Kind::Thistle, home: v2(-1850.0, -10900.0), size: 600.0, points: 241,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(20.0, 92.0), 11.0, 21.0), (v2(46.0, -70.0), 12.0, 7.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(14.0, -96.0, 5.0), v3(22.0, -50.0, 8.0), v3(8.0, 0.0, 12.0), v3(14.0, 50.0, 17.5), v3(20.0, 80.0, 21.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Thistledown", v2(0.0, -144.0)), ("The Spinning Barn", v2(46.0, -70.0)), ("The Great Clock", v2(20.0, 92.0))],
+    },
+    Isle {
+        name: "Thunderhead", kind: Kind::Thunder, home: v2(-3750.0, -9700.0), size: 600.0, points: 241,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(-10.0, -2.0), 10.0, 12.0), (v2(-10.0, 70.0), 27.0, 78.0), (v2(100.0, 40.0), 15.0, 58.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(14.0, -98.0, 5.4), v3(10.0, -52.0, 9.0), v3(-10.0, -10.0, 12.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Thunderhead", v2(0.0, -144.0)), ("The Rods", v2(-10.0, 70.0)), ("Raven Rock", v2(100.0, 40.0))],
+    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -306,6 +360,7 @@ impl Isle {
             Kind::Petal => round(250.0, 0.4, 1540),
             Kind::Caps => round(236.0, 2.9, 1640),
             Kind::Peaks => crate::sky::inland(p),
+            Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::shore(self.kind, p, round(236.0 + 8.0 * (self.kind == Kind::Nests) as i32 as f32, 2.9, 2000 + self.points as u32 + self.kind as u32 * 10)),
             Kind::Ribs => {
                 let q = v2(p.x * 1.42, p.y);
                 226.0 * (1.0 + 0.07 * (3.0 * a + 1.0).sin() + 0.05 * (5.0 * a).sin()) + (fbm(p / 26.0, 1240) - 0.5) * 24.0 - q.length()
@@ -340,6 +395,7 @@ impl Isle {
             }
             Kind::Concord => return self.concord(p),
             Kind::Peaks => return crate::sky::height(p, d),
+            Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::height(self.kind, p, d),
             Kind::Halcyon => {
                 let hills = 27.0 * hill(p, v2(0.0, 66.0), 78.0) + 44.0 * hill(p, v2(-120.0, 130.0), 62.0) + 34.0 * hill(p, v2(136.0, 104.0), 58.0);
                 shore(-22.0) + smooth(12.0, 70.0, d) * (hills * (0.8 + 0.3 * ridges(40.0, 521)) + fbm(p / 40.0, 507) * 5.0)
@@ -475,7 +531,7 @@ impl Isle {
 }
 
 /// The seas there's a chart of: their names, the middle of the chart, and how far across it is.
-pub const SEAS: [(&str, Vec2, f32); 2] = [("The East Sea", v2(500.0, -1200.0), 12400.0), ("The South Sea", v2(300.0, -9500.0), 5200.0)];
+pub const SEAS: [(&str, Vec2, f32); 2] = [("The East Sea", v2(500.0, -1200.0), 12400.0), ("The South Sea", v2(-500.0, -10000.0), 8800.0)];
 
 /// Which sea a place is in: the Wild Water's middle is the line between them.
 pub fn sea_of(p: Vec2) -> usize {

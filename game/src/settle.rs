@@ -33,6 +33,7 @@ pub fn settle(land: &Land) -> Place {
         Kind::Petal => crate::more::petalmere(&mut p, land),
         Kind::Caps => crate::more::capstead(&mut p, land),
         Kind::Peaks => crate::sky::sky_peak(&mut p, land),
+        Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::build(&mut p, land),
         Kind::Driftwood => {}
     }
     p
@@ -151,7 +152,7 @@ pub fn grow(p: &mut Place, land: &Land, tries: i32, palms: f32, trees: f32, high
     for i in 0..tries {
         let q = (Vec2::new(hash(i, 1, 30), hash(i, 2, 30)) - 0.5) * land.isle.size * 0.92;
         let (d, k) = (land.inland(q), hash(i, 3, 30));
-        if d < 5.0 || land.road(q).0 < 4.5 || land.plot(q) < 1.0 || land.slope(q).length() > 0.85 || land.isle.kind == Kind::Brine && crate::far::pan(q).is_some() {
+        if d < 5.0 || p.clear.iter().any(|(c, r)| c.distance(q) < *r) || land.road(q).0 < 4.5 || land.plot(q) < 1.0 || land.slope(q).length() > 0.85 || land.isle.kind == Kind::Brine && crate::far::pan(q).is_some() {
             continue;
         }
         let at = land.on(q);

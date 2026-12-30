@@ -123,6 +123,19 @@ The archived source packages and art (some still pending GitHub upload) are prio
   with their own kind, colours and gear (`skyborn` in `play.rs`). A little smaller than people, "not overly small" (Jacob, Dec 30, 2026): `stature`.
 - **Weight**: `DRIFTWOOD_WEIGH=1` prints how many triangles each part of Sky Peak has. It's about 540 thousand on a laptop, 1.1 million otherwise.
   Small round things go through `sky.rs`'s own `lump`, `lathe` and `tube`, which give them only the sides they need.
+- **The isles round Sky Peak** (`south.rs`; Jacob, Dec 30, 2026: "start making the rest of the islands in the South Sea", "similar to the
+  island, but also make different types"): Kitewind (19) and Thunderhead (24) have peaks, a conveyor (`sky::LIFTS`, after the first eight) and
+  a bridge like Sky Peak's; Nestfall (20) is a town up in giant trees (`stair`, `CANOPY`); Copperstep (21) a stepped quarry round a lake;
+  Drumreef (22) cays and boardwalks round a stage of giant drums; Thistledown (23) giant dandelion clocks. `country` puts the farms, racks,
+  boats and camps between; `Airs` moves the kites, seeds and lightning. The quest "The Kite That Reaches" goes round four of them.
+- **The Sky Temple** (`drift.rs`; "make the Sky Temple move around the South Sea", "big pockets of water shooting up to get up to the
+  island", "you'd have to find it", "and time it") isn't in `ISLES`: it drifts round `WAY`, 190 m up, holds still while you're within
+  `SHY`, and is solid only then. Its waterspout comes up through the well in its middle every `PERIOD` seconds: it boils for `BOIL`, then takes
+  whoever's in it (swimming, aboard or at the wheel) during the first `CATCH` seconds of the blow. `FALSE` are five others that toss you
+  back in the sea. The abbess gives the sky feather: hold jump to glide. Its monks are `LOCALS` with a height over 150 (`aloft`). Anything new
+  out in the South Sea keeps clear of `WAY` and `FALSE` (there's a test).
+- **One picture on the card for each surface** (`Kit::sheets`), shared by every isle's colours: that saved 1.7 GB in the full version. Don't
+  give an isle pictures of its own; tint them.
 - **The sea is flat** (`place.rs`: `round: 0.0`): the engine bends it from the middle of the map, which laid it 7 m too low in the South Sea.
 - **Old Shellback swims** (Jacob, Dec 29, 2026: "make that move around so you can find it in different spots"): `roam.rs`. It goes to and fro along
   `WAY` at 9 m/s, everything on it with it, and lies still while it's the isle you're nearest, or you or your ship are within 900 m. An isle's

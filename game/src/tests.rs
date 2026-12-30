@@ -226,7 +226,7 @@ fn talk_or(g: &mut Game, who: Who) {
 #[test]
 fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
     let (mut g, _) = new();
-    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] {
+    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24] {
         ferry(&mut g, n);
         let isle = &crate::isles::ISLES[n];
         let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at()).collect();
@@ -279,7 +279,7 @@ fn everybody_stands_on_something() {
         if n > 0 {
             ferry(&mut g, n);
         }
-        let there: Vec<(Who, Vec3)> = g.world.resource::<Play>().unwrap().people.iter().map(|q| (q.who, q.at)).filter(|q| crate::isles::nearest(q.1.truncate()) == n).collect();
+        let there: Vec<(Who, Vec3)> = g.world.resource::<Play>().unwrap().people.iter().map(|q| (q.who, q.at)).filter(|q| crate::isles::nearest(q.1.truncate()) == n && q.1.z < 150.0).collect();
         assert!(!there.is_empty(), "nobody on isle {n}");
         for (who, at) in there {
             let hit = g.physics.ray_hit(at + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("no ground under {who:?} at {at:?}"));
@@ -298,7 +298,7 @@ fn each_isle_has_the_folk_it_should() {
             kin.extend([Who::Dockmaster, Who::Vale, Who::Merchant, Who::Sailor, Who::Fisher, Who::Marine].map(Who::kin));
         }
         let (dry, wet) = (kin.contains(&Kin::Human), kin.iter().any(|k| *k != Kin::Human));
-        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk => (false, true), Folk::Both | Folk::Winged => (true, true) }, "isle {n}: {kin:?}");
+        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk | Folk::Skyborn => (false, true), Folk::Both | Folk::Winged => (true, true) }, "isle {n}: {kin:?}");
         kinds.extend(kin);
     }
     assert_eq!(kinds.len(), 13, "people, six kinds of fish folk, and six of bird folk");
@@ -1490,7 +1490,7 @@ fn ride(g: &mut Game, k: usize, up: bool) {
         assert!(n < 60 * 60, "never off conveyor {k}");
     }
     wait(g, 0.6);
-    let want = if up { crate::sky::PEAKS[k].high } else { crate::sky::shelf(k).2 };
+    let want = if up { crate::sky::belt_of(k).1.high } else if k < crate::sky::PEAKS.len() { crate::sky::shelf(k).2 } else { crate::sky::LIFTS[k - crate::sky::PEAKS.len()].2 };
     assert!((at(g).z - 0.9 - want).abs() < 1.2, "off conveyor {k}, up {up}: {:?}, wanted {want}", at(g));
 }
 
@@ -1617,4 +1617,173 @@ fn a_ship_can_be_sailed_to_the_south_sea_and_back() {
     ride(&mut g, crate::sky::CROWN, true);
     take_wheel(&mut g);
     sail_to(&mut g, 0);
+}
+
+#[test]
+fn the_isles_round_sky_peak_can_be_climbed_and_the_kite_made() {
+    use crate::south::{stair, CANOPY, KITEWIND, NESTFALL, THUNDERHEAD, TREES, WALKS};
+    let (mut g, _) = new();
+    let home = |n: usize| ISLES[n].at();
+    // the conveyors up and down, and the bridges both ways
+    for (n, k) in [(KITEWIND, 8usize), (THUNDERHEAD, 9)] {
+        ferry(&mut g, n);
+        let l = Land::new(n);
+        let foot = play(&g).belts[k][1];
+        put(&mut g, foot + Vec3::new(0.0, -4.0, 1.2));
+        wait(&mut g, 0.5);
+        ride(&mut g, k, true);
+        let all = crate::sky::peaks_of(ISLES[n].kind);
+        for (a, c) in [(0usize, 1usize), (1, 0)] {
+            let (p, q) = crate::sky::span(&l, a, c);
+            let d = (q - p).truncate().normalize();
+            put(&mut g, (p.truncate() - d * 3.0 + home(n)).extend(all[a].high + 1.0));
+            wait(&mut g, 0.4);
+            walk(&mut g, &[p.truncate() + home(n), q.truncate() + home(n), q.truncate() + d * 3.0 + home(n)], 1.2);
+            assert!((at(&g).z - 0.9 - all[c].high).abs() < 1.0, "over to {}: {:?}", all[c].name, at(&g));
+        }
+        put(&mut g, (all[0].at + home(n) + Vec2::new(0.0, -all[0].top + 9.0)).extend(all[0].high + 1.0));
+        wait(&mut g, 0.3);
+        ride(&mut g, k, false);
+    }
+    // Nestfall: round and up the big tree on foot, then out over every bridge
+    ferry(&mut g, NESTFALL);
+    let l = Land::new(NESTFALL);
+    let ground = l.at(stair(0.0, 0.0).truncate());
+    let from = stair(ground, 0.0);
+    let back = { let d = (stair(ground, 0.01) - from).truncate().normalize(); from.truncate() - d * 3.0 };
+    put(&mut g, (back + home(NESTFALL)).extend(l.at(back) + 1.2));
+    wait(&mut g, 0.4);
+    let mut up: Vec<Vec2> = (0..=90).map(|k| stair(ground, k as f32 / 90.0).truncate() + home(NESTFALL)).collect();
+    let last = stair(ground, 1.0).truncate() - TREES[0].0;
+    up.extend([0.12f32, 0.3].map(|a| TREES[0].0 + Vec2::from_angle(a).rotate(last) * 1.25 + home(NESTFALL)));
+    walk(&mut g, &up, 0.8);
+    assert!((at(&g).z - 0.9 - CANOPY).abs() < 0.5, "up in the canopy: {:?}", at(&g));
+    for (a, c) in [(0usize, 1usize), (0, 2), (0, 3), (0, 4), (1, 3), (2, 4)] {
+        let ((p, _, r), (q, _, s)) = (TREES[a], TREES[c]);
+        let d = (q - p).normalize();
+        put(&mut g, (p + d * (r - 2.5) + home(NESTFALL)).extend(CANOPY + 1.0));
+        wait(&mut g, 0.4);
+        walk(&mut g, &[p + d * (r + 1.0) + home(NESTFALL), q - d * (s + 1.0) + home(NESTFALL), q - d * (s - 2.5) + home(NESTFALL)], 1.0);
+        assert!((at(&g).z - 0.9 - CANOPY).abs() < 0.6, "from tree {a} to {c}: {:?}", at(&g));
+    }
+    // Drumreef: dry-shod from the harbour to the drums and on to every cay
+    ferry(&mut g, 22);
+    let m = home(22);
+    walk(&mut g, &[m + Vec2::new(0.0, -160.0), m + Vec2::new(-3.6, -146.0), m + Vec2::new(-2.0, -128.0), m + Vec2::new(0.0, -106.0), m + Vec2::new(0.0, 24.0)], 1.5);
+    assert!((at(&g).z - 0.9 - DECK).abs() < 0.3, "among the drums: {:?}", at(&g));
+    for w in &WALKS[1..] {
+        let (a, c) = (Vec2::new(w[0], w[1]), Vec2::new(w[2], w[3]));
+        let d = (c - a).normalize();
+        put(&mut g, (a + d * 12.0 + m).extend(DECK + 1.0));
+        wait(&mut g, 0.4);
+        walk(&mut g, &[a + d * 24.0 + m, c + m], 1.4);
+        assert!(!play(&g).swimming && at(&g).z - 0.9 > 1.0, "to the cay at {c}: {:?}", at(&g));
+    }
+    // and the kite: down, wire, lightning, in any order
+    for (part, flag) in [("odile", "kite"), ("corvin", "jar"), ("floss", "down"), ("adit", "wire"), ("odile", "kite_done")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    assert!(done(&g, "kite") && play(&g).story.coins == 150);
+}
+
+#[test]
+fn the_sky_temple_drifts_and_has_to_be_found_and_timed() {
+    use crate::drift::{along, long, Drift, BLOW, BOIL, CATCH, FALSE, HIGH, LANDING, PERIOD};
+    // over open water all the way round, clear of every isle, and so are the others
+    for k in 0..400 {
+        let p = along(long() * k as f32 / 400.0);
+        for i in ISLES.iter().filter(|i| i.kind != ISLES[crate::roam::TURTLE].kind) { assert!(p.distance(i.at()) > i.size * 0.5 + 260.0, "{p} by {}", i.name) }
+    }
+    for p in FALSE { for i in &ISLES { assert!(p.distance(i.home) > i.size * 0.5 + 200.0, "{p} by {}", i.name) } }
+    let (mut g, _) = new();
+    let d = |g: &Game| { let d = g.world.resource::<Drift>().unwrap(); (d.at, d.phase(0), d.still) };
+    let clock = |g: &mut Game, k: usize, t: f32| g.world.resource_mut::<Drift>().unwrap().clock = t - k as f32 * 7.3 + PERIOD;
+    // it moves while nobody's by, and the monks with it
+    let abbess = |g: &Game| where_is(play(g), local("abbess"));
+    let (was, she) = (d(&g).0, abbess(&g));
+    wait(&mut g, 20.0);
+    let moved = d(&g).0 - was;
+    assert!(moved.length() > 80.0 && !d(&g).2 && (abbess(&g) - she).truncate().distance(moved) < 0.1);
+    // come near, and it holds still
+    let sea = |g: &mut Game, p: Vec2| { put(g, p.extend(-0.3)); wait(g, 0.6) };
+    let to = d(&g).0;
+    sea(&mut g, to + Vec2::new(40.0, 0.0));
+    assert!(d(&g).2 && play(&g).swimming);
+    // too soon: nothing takes you, and waiting there doesn't tire you
+    let mid = d(&g).0;
+    clock(&mut g, 0, BOIL + BLOW + 2.0);
+    sea(&mut g, mid);
+    wait(&mut g, 8.0);
+    assert!(play(&g).swimming && play(&g).stamina > 99.0 && at(&g).truncate().distance(mid) < 6.0, "{:?}", at(&g));
+    // too late: it's gone up without you
+    clock(&mut g, 0, BOIL + CATCH + 0.5);
+    sea(&mut g, mid);
+    wait(&mut g, 3.0);
+    assert!(at(&g).z < 2.0, "{:?}", at(&g));
+    // on the bubbles as it blows: up through the well, and down on your feet
+    clock(&mut g, 0, BOIL - 3.0);
+    sea(&mut g, mid + Vec2::new(2.0, 1.0));
+    wait(&mut g, 3.6 + 9.7 + 1.5);
+    assert!(at(&g).truncate().distance(mid + LANDING) < 1.5 && (at(&g).z - 0.9 - HIGH).abs() < 0.4, "{:?}, wanted {}", at(&g), mid + LANDING);
+    assert!(has(&g, "aloft") && has(&g, "drift"));
+    // the monks stand on something
+    for part in ["abbess", "updraft", "lull"] {
+        let q = where_is(play(&g), local(part));
+        let hit = g.physics.ray_hit(q + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("nothing under {part}"));
+        assert!((hit.distance - 1.0).abs() < 0.3, "{part}: {}", hit.distance);
+    }
+    // round the well to the abbess, on foot, and the feather's yours
+    walk(&mut g, &[[-14.0f32, -8.0], [-15.0, 6.0], [-7.0, 15.5], [-1.0, 18.6]].map(|p| mid + Vec2::from(p)), 1.4);
+    let she = abbess(&g).truncate();
+    walk(&mut g, &[she], 2.2);
+    talk(&mut g, local("abbess"));
+    assert!(has(&g, "feather") && done(&g, "drift") && play(&g).story.coins == 100);
+    // over both bridges to the hermits' rocks
+    for (c, r) in [(Vec2::new(-92.0, 34.0), 13.0f32), (Vec2::new(88.0, 46.0), 12.0)] {
+        let e = c.normalize();
+        put(&mut g, (mid + e * 47.0).extend(HIGH + 1.2));
+        wait(&mut g, 0.4);
+        walk(&mut g, &[mid + c - e * (r - 3.0)], 1.2);
+        assert!(at(&g).z > HIGH + 4.0, "{:?}", at(&g));
+    }
+    // kept up there, and there again
+    let text = crate::save::write(&g.world);
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    wait(&mut h, 1.5);
+    assert!((at(&h).z - 0.9 - HIGH).abs() < 0.4 && at(&h).truncate().distance(d(&h).0 + LANDING) < 2.0, "{:?} by {}", at(&h), d(&h).0);
+    // off the edge, on the feather: down slowly, and a long way along
+    put(&mut g, (mid + Vec2::new(0.0, -66.0)).extend(HIGH));
+    look(&mut g, -Vec2::Y);
+    wait(&mut g, 0.6);
+    key(&mut g, K::Space, true);
+    key(&mut g, K::KeyW, true);
+    wait(&mut g, 10.0);
+    assert!(at(&g).z > HIGH - 60.0 && at(&g).y < mid.y - 130.0, "{:?} from {mid}", at(&g));
+    key(&mut g, K::Space, false);
+    key(&mut g, K::KeyW, false);
+    wait(&mut g, 9.0);
+    assert!(play(&g).swimming && at(&g).z > -3.0, "in the sea: {:?}", at(&g));
+    // one of the others: up, and off again
+    let p = FALSE[0];
+    clock(&mut g, 1, BOIL - 1.0);
+    sea(&mut g, p);
+    let mut top = 0.0f32;
+    for _ in 0..60 * 14 { g.tick(DT); top = top.max(at(&g).z) }
+    assert!(top > 50.0 && top < 90.0 && play(&g).swimming, "{top}, {:?}", at(&g));
+}
+
+#[test]
+fn a_waterspout_takes_a_captain_off_the_wheel() {
+    use crate::drift::{Drift, BOIL, HIGH, PERIOD};
+    let mut g = at_sea(Class::Navigator, 0, [1450.0, -11200.0]);
+    crate::drift::put(&mut g.world, 0.0);
+    let mid = g.world.resource::<Drift>().unwrap().at;
+    let mut g = { drop(g); let mut g = at_sea(Class::Navigator, 0, [mid.x + 6.0, mid.y]); crate::drift::put(&mut g.world, 0.0); g };
+    g.world.resource_mut::<Drift>().unwrap().clock = PERIOD + BOIL - 0.5;
+    wait(&mut g, 13.0);
+    assert!((at(&g).z - 0.9 - HIGH).abs() < 0.5, "{:?} by {mid}", at(&g));
+    let s = g.world.resource::<Ship>().unwrap();
+    assert!(s.helm.is_none() && matches!(s.lies, Lies::Sea { at, .. } if at.distance(mid) < 40.0), "she waits below");
 }
