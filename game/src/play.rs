@@ -23,6 +23,10 @@ const WALK: f32 = 2.0;
 const JOG: f32 = 4.6;
 const SPRINT: f32 = 7.2;
 const SWIM: f32 = 2.4;
+/// Under the water: how fast along, how fast straight up and down, and how long a breath lasts (seconds).
+const DIVE: f32 = 2.9;
+const SINK: f32 = 2.5;
+const BREATH: f32 = 50.0;
 /// How near you have to be to talk to somebody.
 const NEAR: f32 = 2.8;
 
@@ -43,6 +47,9 @@ pub struct Play {
     pub stamina: f32,
     winded: bool,
     pub swimming: bool,
+    /// Under the water, not on it; and how much breath is left (100: all of it).
+    pub diving: bool,
+    pub breath: f32,
     since_ground: f32,
     /// The drawn captain's feet, eased so steps don't jolt.
     feet: f32,
@@ -207,7 +214,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at.extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, diving: false, breath: 100.0, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -234,6 +241,8 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     g.update.add("sail", sail::system);
     crate::fish::Fish::begin(&mut g.world);
     g.update.add("fish", crate::fish::system);
+    crate::temples::Temples::begin(&mut g.world);
+    g.update.add("temples", crate::temples::system);
 }
 
 /// Puts everybody's drawn shapes on.
@@ -327,6 +336,7 @@ fn frame(p: &mut Play, w: &mut World) {
     let Some(i) = w.resource::<Input>() else { return };
     let motion = Vec2::new(i.axis("move_x"), i.axis("move_y")).clamp_length_max(1.0);
     let (sprint, stroll, jump, act) = (i.held("sprint"), i.held("walk"), i.pressed("jump"), i.pressed("interact"));
+    let (sink, rise_up) = (i.held("crouch"), i.held("jump"));
     let (map, menu, rescue) = (i.pressed("map"), i.pressed("menu"), i.pressed("reload"));
     let (quit, journal, over) = (i.pressed("quit"), i.pressed("journal"), i.pressed("over"));
     let fetch = i.pressed("fetch");
@@ -405,24 +415,40 @@ fn frame(p: &mut Play, w: &mut World) {
 
     // in the water: afloat when it's over the chest, out again when the bottom lifts them
     p.swimming = if p.swimming { at.z < -0.24 + crate::sea::rise(w, at.truncate()).max(0.0) || !grounded && at.z < 0.1 } else { at.z < -0.30 };
+    // C goes under; the top of the water's where a dive ends
+    let (sink, rise_up) = (sink && !still, rise_up && !still);
+    p.diving = p.swimming && (sink || p.diving && at.z < -0.62);
+    let held_up = p.swimming && crate::temples::held_up(w, at.truncate());
     let moving = !still && motion.length() > 0.12;
     let running = sprint && moving && !p.swimming && !p.winded;
     let tough = if p.story.class == Some(Class::Fighter) { 0.5 } else { 1.0 };
-    p.stamina = (p.stamina + if p.paused { 0.0 } else { dt } * if p.swimming { -4.0 * tough } else if running { -9.0 * tough } else { 16.0 }).clamp(0.0, 100.0);
+    p.stamina = (p.stamina + if p.paused { 0.0 } else { dt } * if p.diving { 0.0 } else if held_up { 5.0 } else if p.swimming { -4.0 * tough } else if running { -9.0 * tough } else { 16.0 }).clamp(0.0, 100.0);
+    p.breath = (p.breath + if p.paused { 0.0 } else if p.diving && at.z < -0.75 { -dt * 100.0 / BREATH * tough } else { dt * 45.0 }).clamp(0.0, 100.0);
     // (once out of breath, no sprinting till it's a quarter back)
     p.winded = p.stamina < 1.0 || p.winded && p.stamina < 25.0;
-    let speed = if p.swimming { SWIM } else if running { SPRINT } else if stroll { WALK } else { JOG };
+    let speed = if p.diving { DIVE } else if p.swimming { SWIM } else if running { SPRINT } else if stroll { WALK } else { JOG };
     let mut wish = if moving { (Quat::from_rotation_z(look) * motion.extend(0.0)) * speed } else { Vec3::ZERO };
+    // (under water you go the way you're looking, down as well as along)
+    let mut climb = (rise_up as i32 - sink as i32) as f32 * SINK;
+    if p.diving && moving {
+        let pitch = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.pitch.to_radians());
+        let ahead = motion.y * speed;
+        // (looking a little down at your own back is still straight ahead)
+        let pitch = if pitch > 0.0 { (pitch - 0.26).max(0.0) * 1.35 } else { pitch * 1.35 }.clamp(-1.35, 1.35);
+        climb = (climb - ahead * pitch.sin()).clamp(-DIVE, DIVE);
+        wish = Quat::from_rotation_z(look) * Vec3::new(motion.x * speed, ahead * pitch.cos(), 0.0);
+    }
     p.isle = nearest(at.truncate());
     let isle = &ISLES[p.isle];
     // (the current turns swimmers back)
-    if let Some(away) = isle.beyond(at.truncate() - isle.at).filter(|_| p.swimming) {
+    if let Some(away) = isle.beyond(at.truncate() - isle.at).filter(|_| p.swimming && !held_up) {
         wish -= (away * (wish.truncate().dot(away).max(0.0) + 1.5)).extend(0.0);
     }
     if moving {
         p.yaw = turn_to(p.yaw, heading(wish.truncate()), dt * if p.swimming { 4.0 } else { 11.0 });
     }
     let rise = if p.swimming { crate::sea::rise(w, at.truncate()) } else { 0.0 };
+    let crate_rise = rise;
     if let Some(k) = w.get_mut::<Walker>(p.captain) {
         // (starts and stops are quick, not instant)
         let quick = 1.0 - (-dt * if k.grounded || p.swimming { 14.0 } else { 3.0 }).exp();
@@ -430,6 +456,12 @@ fn frame(p: &mut Play, w: &mut World) {
         if sailing || p.steady > 0 {
             // (carried, or waiting for a deck to stand on)
             (k.wish, k.gravity, k.fall, k.jump) = (Vec3::ZERO, 0.0, 0.0, false);
+        } else if p.diving {
+            k.gravity = 0.0;
+            // (as far up as the top, and no further)
+            let want = climb.min((-0.40 + crate_rise - at.z) * 3.5);
+            k.fall += (want - k.fall) * (1.0 - (-dt * 5.0).exp());
+            k.jump = false;
         } else if p.swimming {
             k.gravity = 0.0;
             // (up and down with the waves)
@@ -443,12 +475,15 @@ fn frame(p: &mut Play, w: &mut World) {
     p.steady = p.steady.saturating_sub(1);
     p.since_ground = if grounded || p.swimming || sailing || p.steady > 0 { 0.0 } else { p.since_ground + dt };
     // out of strength in the water, fallen out of the world, or asked for: back to the pier
-    let washed = p.swimming && p.stamina <= 0.0;
+    let washed = p.swimming && (p.stamina <= 0.0 || p.breath <= 0.0);
     let mut now = at;
     if washed || at.z < -30.0 || (rescue && !still) {
-        let (dock, yaw) = p.docks[p.isle];
+        // (their own crew's nearer than any pier, if she's at anchor there)
+        let aboard = crate::temples::haven(w, at.truncate()).filter(|_| washed);
+        let (dock, yaw) = aboard.unwrap_or(p.docks[p.isle]);
         now = p.go(w, dock, yaw);
-        p.story.news = Some((if washed { "A fishing crew pulls you from the water" } else { "Back at the pier" }.into(), 0.0));
+        if aboard.is_some() { p.steady = 6 }
+        p.story.news = Some((if aboard.is_some() { "Your crew haul you out" } else if washed { "A fishing crew pulls you from the water" } else { "Back at the pier" }.into(), 0.0));
     }
     // where to, on the ferry
     if let (true, Some(10), false) = (p.ferry, answer, p.paused) {
@@ -484,7 +519,9 @@ fn frame(p: &mut Play, w: &mut World) {
     let feet = now.z - MIDDLE;
     let airborne = p.since_ground > 0.12;
     p.feet = if airborne || p.swimming || (feet - p.feet).abs() > 1.0 { feet } else { p.feet + (feet - p.feet) * (1.0 - (-dt * 18.0).exp()) };
-    p.tip += (if p.swimming { 0.35 + 0.80 * (wish.length() / SWIM).min(1.0) } else { 0.0 } - p.tip) * (1.0 - (-dt * 5.0).exp());
+    // (a diver lies along the way they're going, head first down and feet first never)
+    let slope = w.get::<Walker>(p.captain).map_or(0.0, |k| k.fall.atan2(k.wish.length().max(0.35)));
+    p.tip += (if p.diving { if moving || sink || rise_up { (1.30 - slope).clamp(0.12, 2.75) } else { 0.90 } } else if p.swimming { 0.35 + 0.80 * (wish.length() / SWIM).min(1.0) } else { 0.0 } - p.tip) * (1.0 - (-dt * 5.0).exp());
     let along = Quat::from_rotation_z(p.yaw);
     let lean = along * Quat::from_rotation_x(-p.tip);
     // (tipped about the chest, so a swimmer lies along the top of the water)
@@ -756,6 +793,7 @@ impl Play {
             o.yaw = yaw.to_degrees();
         }
         (self.stamina, self.swimming, self.feet, self.dark, self.yaw) = (100.0, false, feet.z, 1.0, yaw);
+        (self.diving, self.breath) = (false, 100.0);
         now
     }
 }

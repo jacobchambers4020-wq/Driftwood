@@ -197,6 +197,8 @@ pub fn system(w: &mut World) {
             f.color = mix(mix(fair.color, [0.62, 0.68, 0.70], now.fog.max(still * 0.5)), [0.085, 0.105, 0.125], now.dark);
             f.color = mix(f.color, [0.75, 0.82, 1.0], bright * 0.45);
             f.sun_glow = fair.sun_glow * (1.0 - now.dark);
+            // (`temples::murk` changes this from under the water)
+            f.height_falloff = fair.height_falloff;
         }
         if let (Some(k), Some(fair)) = (&mut e.sky, s.fair.sky) {
             k.clouds = if fair.physical { fair.clouds + (1.0 - fair.clouds) * (now.dark * 1.3).min(1.0) } else { 0.0 };
@@ -215,7 +217,7 @@ pub fn system(w: &mut World) {
     let show = |w: &mut World, e: Entity, on: bool| if on == w.has::<Hidden>(e) { if on { w.remove::<Hidden>(e); } else { w.insert(e, Hidden); } };
     let slant = Vec3::new(-now.blows.sin(), now.blows.cos(), 0.0) * now.hard * 5.0 - Vec3::Z * 21.0;
     for (n, &e) in s.rain.iter().enumerate() {
-        show(w, e, now.rain > 0.12 + n as f32 * 0.28);
+        show(w, e, now.rain > 0.12 + n as f32 * 0.28 && eye.z > 0.0);
         if let Some(q) = w.get_mut::<Transform>(e) {
             // (each falls through its box and starts again; the three are never together)
             let k = ((t * 21.0 / BOX + n as f32 / 3.0).fract() - 0.5) * BOX;

@@ -1,0 +1,6 @@
+// The sunken temples, from blender/temples.py: which, where its relic stands, how far out its floor goes, its lamp, how high it is
+choir 0.00 -1.40 0.98 11.00 0.00 0.00 2.60 6.50
+steps 0.00 -2.60 0.98 15.00 0.00 -0.50 3.40 9.02
+mouth 0.00 -3.20 0.98 12.00 0.00 -0.60 2.80 8.95
+nave 0.00 -6.30 0.98 14.00 0.00 -5.30 3.20 7.52
+hands 0.00 0.00 1.54 11.50 0.00 0.00 3.60 7.51

@@ -30,6 +30,9 @@ pub fn write(w: &World) -> String {
     if s.table {
         out += &format!("table {}\n", s.course.map_or(-1, |n| n as i32));
     }
+    if let Some(t) = w.resource::<crate::temples::Temples>() {
+        out += &format!("temples {}\n", t.seed);
+    }
     if s.hurt > 0.0 {
         out += &format!("hurt {:.2}\n", s.hurt);
     }
@@ -76,6 +79,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
             }
             "class" => p.story.class = Class::read(rest),
             "table" => (s.table, s.course) = (true, rest.parse().ok().filter(|n| *n < p.docks.len())),
+            "temples" => if let (Ok(n), Some(t)) = (rest.parse(), w.resource_mut::<crate::temples::Temples>()) { t.set(n) },
             "hurt" => s.hurt = rest.parse::<f32>().unwrap_or(0.0).clamp(0.0, 0.95),
             "stock" => rest.split_whitespace().zip(&mut p.story.stock).for_each(|(v, n)| *n = v.parse().unwrap_or(0)),
             "creel" => p.story.creel = crate::fish::Creel::read(rest),
@@ -169,6 +173,11 @@ pub fn now(w: &mut World) {
 pub fn start_over(w: &mut World, p: &mut Play) {
     p.story = crate::story::Story::new();
     p.choosing = Some(0);
+    // (and the temples are somewhere else)
+    if let Some(t) = w.resource_mut::<crate::temples::Temples>() {
+        let other = t.seed.wrapping_mul(31).wrapping_add(7) % 90_001;
+        t.set(other);
+    }
     if let Some(s) = w.resource_mut::<Ship>() {
         (s.owned, s.design, s.trial, s.hulls, s.helm, s.lies) = (false, Design::FIRST, Design::FIRST, [true, false, false], None, Lies::Pier(crate::ship::YARD));
     }

@@ -226,6 +226,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         }
 
         crate::fish::hud(&g, r, u, w, p);
+        crate::temples::hud(&g, r, u, w, p);
 
         if p.map > 0 || p.ferry {
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(170));
@@ -273,6 +274,16 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     words(&g, pos2(x, r.center().y + 182.0 * u), Align2::LEFT_CENTER, "Q   Send for your ship", 18.0 * u, GOLD);
                 }
                 words(&g, pos2(x, r.center().y + 218.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
+            }
+            // the temples that have been dived to
+            for (q, name) in crate::temples::charted(w, p).into_iter().filter(|_| reads && whole) {
+                let c = on(q);
+                for k in 0..3 {
+                    let x = c.x + (k - 1) as f32 * 4.0 * u;
+                    g.line_segment([pos2(x, c.y + 5.0 * u), pos2(x, c.y - 4.0 * u)], Stroke::new(2.0 * u, CREAM));
+                }
+                g.line_segment([c + vec2(-6.5, -5.0) * u, c + vec2(6.5, -5.0) * u], Stroke::new(2.5 * u, CREAM));
+                words(&g, c + vec2(0.0, 14.0 * u), Align2::CENTER_CENTER, name, 12.0 * u, CREAM);
             }
             // her own ship, where she lies
             if let Some(s) = ship.filter(|s| reads && s.owned && s.helm.is_none()) {

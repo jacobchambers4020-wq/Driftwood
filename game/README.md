@@ -26,6 +26,7 @@ On a weak graphics card: `DRIFTWOOD_LOW=1 cargo run --release`.
 | Space | jump |
 | E, 1 to 4 | talk, search, gather, take the wheel; pick an answer |
 | Tab | map (again: the whole sea) |
+| C or Ctrl | in the water: dive, and down (Space: up; W: the way you're looking) |
 | F | fish, anywhere dry with water in front of you (G: sell what you've caught, to somebody who buys) |
 | J | quests: pick one for the compass to follow |
 | R | back to the pier (at the wheel: the ship too) |
@@ -33,6 +34,10 @@ On a weak graphics card: `DRIFTWOOD_LOW=1 cargo run --release`.
 
 At the wheel: W and S set more sail or less, A and D steer, S with no sail backs her off, and E moors her when a pier's near or else
 drops anchor.
+
+Diving: you've breath for 50 seconds, shown by a bar; it comes back at the surface. Out of it, you wake ashore, or aboard if your ship's at
+anchor by you. Five sunken temples lie out at sea, somewhere else in every new game: look for pale water and bubbles, anchor over them, jump in,
+and bring up what's inside (E takes it, and climbs back aboard at the ship's side).
 
 Fishing: F casts. Watch the float; when it goes under, F again strikes. Hold F to wind the fish in, and let go while it runs or the line
 snaps. There are six kinds, different ones by each isle and out at sea, and once in a while an Old King. Somebody on every isle buys them
@@ -62,7 +67,8 @@ curves away. The one island is about 300 m across. The rest needs Hearth's world
   `src/body.rs` people and how they move, `src/story.rs` quests, `src/hud.rs` what's on screen,
   `src/ship.rs` the captain's ship, `src/sail.rs` sailing her, `src/bench.rs` the workbenches,
   `src/weather.rs` the waters and their weather, `src/beasts.rs` the great beasts,
-  `src/fish.rs` shoals, sharks and fishing
+  `src/fish.rs` shoals, sharks and fishing,
+  `src/temples.rs` the sunken temples and how it is under water
 - `data/talk.txt` everything people say, `data/people.glb` the people (made by `../blender/people.py`)
 
 ## Checking it
