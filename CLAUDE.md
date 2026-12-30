@@ -111,6 +111,10 @@ The archived source packages and art (some still pending GitHub upload) are prio
   pink in `place.rs`) and Capstead (mushroom houses; a stair, `stair`, up Old Cap to a gallery). A new isle needs a line in `ISLES`, its
   `inland` and `height`, colours in `land.rs`, `place.rs` (`tint`) and the chart (`hud.rs`), a bench and piles, `WATERS` and a buyer,
   `folk`, three people with talk, a bottle (and `BOTTLES`), and its painted laptop ground.
+- **Old Shellback swims** (Jacob, Dec 29, 2026: "make that move around so you can find it in different spots"): `roam.rs`. It goes to and fro along
+  `WAY` at 9 m/s, everything on it with it, and lies still while it's the isle you're nearest, or you or your ship are within 900 m. An isle's
+  middle is `Isle::at()`, never `home`: don't keep a copy of one. The ferry and the chart table can't take you there, and the chart shows only
+  where it was last seen. A new isle, or anything else out at sea, has to keep clear of `WAY` (there's a test).
 - **The beasts** (`beasts.rs`, `blender/beasts.py`; same day): megalodon, kraken, sea snake, giant crab, most of them in the Calm Belt, a few in
   the Wild Water, seldom elsewhere. They go only for a ship under sail. No two alike: colours, size, and what grows on them come from `look`
   (the parts whose materials are called `some_...` are had or not). Joints are moved in code from `data/beasts.txt`; a beast's name for a

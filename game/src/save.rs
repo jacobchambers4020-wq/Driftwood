@@ -27,6 +27,12 @@ pub fn write(w: &World) -> String {
         out += &format!("class {}\n", c.name());
     }
     out += &format!("stock {}\n", p.story.stock.map(|n| n.to_string()).join(" "));
+    if let Some(r) = w.resource::<crate::roam::Roams>() {
+        // (to the nearest hundred metres while it swims, so there isn't something new to write down every moment)
+        out += &format!("turtle {:.1} {}", if r.still { r.s } else { (r.s / 100.0).round() * 100.0 }, r.way);
+        if let Some(q) = r.seen { out += &format!(" {:.1} {:.1}", q.x, q.y) }
+        out += "\n";
+    }
     if s.table {
         out += &format!("table {}\n", s.course.map_or(-1, |n| n as i32));
     }
@@ -62,6 +68,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
     let (Some(mut p), Some(mut s)) = (w.remove_resource::<Play>(), w.remove_resource::<Ship>()) else { return false };
     let mut isle = 0;
     let (mut lies, mut aboard) = (None, false);
+    let mut turtle: Vec<f32> = Vec::new();
     for l in text.lines().skip(1) {
         let (what, rest) = l.split_once(' ').unwrap_or((l, ""));
         match what {
@@ -76,6 +83,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
             }
             "class" => p.story.class = Class::read(rest),
             "table" => (s.table, s.course) = (true, rest.parse().ok().filter(|n| *n < p.docks.len())),
+            "turtle" => turtle = rest.split_whitespace().filter_map(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).collect(),
             "hurt" => s.hurt = rest.parse::<f32>().unwrap_or(0.0).clamp(0.0, 0.95),
             "stock" => rest.split_whitespace().zip(&mut p.story.stock).for_each(|(v, n)| *n = v.parse().unwrap_or(0)),
             "creel" => p.story.creel = crate::fish::Creel::read(rest),
@@ -102,6 +110,17 @@ pub fn read(w: &mut World, text: &str) -> bool {
             }
             _ => {}
         }
+    }
+    // (the turtle first, with whoever's on it)
+    if turtle.len() >= 2 {
+        w.insert_resource(p);
+        w.insert_resource(s);
+        crate::roam::put(w, turtle[0]);
+        if let Some(r) = w.resource_mut::<crate::roam::Roams>() {
+            (r.way, r.seen) = (if turtle[1] < 0.0 { -1.0 } else { 1.0 }, (turtle.len() >= 4).then(|| glam::Vec2::new(turtle[2], turtle[3])));
+        }
+        let (Some(a), Some(b)) = (w.remove_resource::<Play>(), w.remove_resource::<Ship>()) else { return false };
+        (p, s) = (a, b);
     }
     let (dock, yaw) = p.docks[isle];
     p.go(w, dock, yaw);

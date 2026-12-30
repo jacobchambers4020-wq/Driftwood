@@ -23,7 +23,7 @@ const SHOVE: f32 = 0.085;
 /// How near her berth she has to be to be brought alongside.
 pub const ALONGSIDE: f32 = 75.0;
 /// The part of the sea there's a chart of: its middle, and how far it goes each way.
-const EDGE: (Vec2, Vec2) = (Vec2::new(560.0, -1000.0), Vec2::new(3500.0, 4350.0));
+const EDGE: (Vec2, Vec2) = (Vec2::new(130.0, -625.0), Vec2::new(3930.0, 4725.0));
 
 /// At the wheel.
 #[derive(Clone, Debug)]
@@ -71,7 +71,7 @@ fn ahead(yaw: f32) -> Vec2 {
 /// The top of whatever's there: ground, pier, rock or another ship.
 fn top(w: &World, p: Vec2) -> f32 {
     let n = nearest(p);
-    let (i, q) = (&ISLES[n], p - ISLES[n].at);
+    let (i, q) = (&ISLES[n], p - ISLES[n].at());
     let mut z = crate::isles::wall_height(p);
     if q.abs().max_element() < i.size * 0.5 {
         if let Some(h) = w.resource::<Here>().and_then(|h| h.lands.get(n)) {
@@ -238,21 +238,21 @@ pub fn leave(p: &mut Play, w: &mut World, alongside: Option<usize>) {
 fn holds(h: &Helm, to: usize) -> f32 {
     let i = &ISLES[to];
     let (way, long) = (i.pier.1, if i.kind == crate::isles::Kind::Driftwood { 62.0 } else { i.pier.2 });
-    let end = i.at + i.pier.0 + way * (long + 60.0);
+    let end = i.at() + i.pier.0 + way * (long + 60.0);
     // (from outside, first to a spot well off the pier's end; then in)
     let off = h.at - end;
     let lined = off.dot(way) > 0.0 && off.perp_dot(way).abs() < 45.0 + off.dot(way) * 0.35;
     let mut aim = if lined { end - way * long * 0.5 } else { end + way * 90.0 };
     let mut nearest_in_way = f32::MAX;
     for (n, o) in ISLES.iter().enumerate() {
-        let (d, m) = (aim - h.at, o.at - h.at);
+        let (d, m) = (aim - h.at, o.at() - h.at);
         let r = o.size * if n == to { 0.42 } else { 0.52 };
         let on = d.normalize_or_zero();
         let along = m.dot(on);
         let beside = m - on * along;
         if !lined && along > 0.0 && along < d.length() && beside.length() < r && m.length() > 30.0 && along < nearest_in_way {
             nearest_in_way = along;
-            aim = o.at - beside.normalize_or(Vec2::Y) * (r + 60.0);
+            aim = o.at() - beside.normalize_or(Vec2::Y) * (r + 60.0);
         }
     }
     let turn = (heading(aim - h.at) - h.yaw + PI).rem_euclid(TAU) - PI;
@@ -362,7 +362,7 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
     let n = nearest(h.at);
     let from = h.at.distance(w.resource::<Ship>().map_or(Vec2::ZERO, |s| s.berth(n, hull).at.truncate()));
     h.offer = (from < ALONGSIDE).then_some(n);
-    if n != h.seen && h.at.distance(ISLES[n].at) < ISLES[n].size * 0.5 + 260.0 {
+    if n != h.seen && h.at.distance(ISLES[n].at()) < ISLES[n].size * 0.5 + 260.0 {
         h.seen = n;
         p.story.news = Some((ISLES[n].name.into(), 0.0));
     }
@@ -503,5 +503,5 @@ pub fn point(yaw: f32) -> &'static str {
 pub fn off_pier(n: usize) -> Vec2 {
     let i = &ISLES[n];
     let long = if i.kind == crate::isles::Kind::Driftwood { 62.0 } else { i.pier.2 };
-    i.at + i.pier.0 + i.pier.1 * (long + 60.0)
+    i.at() + i.pier.0 + i.pier.1 * (long + 60.0)
 }

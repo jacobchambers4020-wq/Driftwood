@@ -691,7 +691,7 @@ Auntie Tide: Mind the steps, dear, they're toenails. No, I'm teasing. They're on
 * It's lovely. -> end
 
 == tide_what
-Auntie Tide: It came up out of the deep one morning in my grandmother's time, and stopped. We moved in. You don't argue with a good roof.
+Auntie Tide: It came up out of the deep in my grandmother's time, and we moved in. It swims, you know. We go to bed in one place and wake up in another. It only stops when it hears a boat.
 -> end
 
 == limpet

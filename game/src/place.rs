@@ -243,7 +243,7 @@ impl Place {
     /// The solid world: the ground and everything built on it.
     pub fn solid(&self, w: &mut World, land: &Land) {
         let n = land.isle.points as u32;
-        let at = Transform::at(land.isle.at.extend(0.0));
+        let at = Transform::at(land.isle.at().extend(0.0));
         let g = w.spawn_named("Ground", at);
         w.insert(g, Body::Fixed);
         w.insert(g, Shape::new(ShapeKind::Heights { columns: n, rows: n, heights: land.heights.clone(), size: Vec2::splat(land.isle.size) }));
@@ -284,7 +284,7 @@ impl Ready {
     fn new(land: &Land, p: &Place, n: usize, sender: Option<hearth_render::Uploader>) -> Ready {
         let low = crate::low();
         let isle = land.isle;
-        let at = isle.at.extend(0.0);
+        let at = isle.at().extend(0.0);
         let picture = painted(n).filter(|_| low).unwrap_or_else(|| {
             let fine = if low { 1024 } else if n == 0 { 3072 } else { 2048 };
             (land.picture(fine), fine as u32, fine as u32)
@@ -332,6 +332,15 @@ struct Sight {
 
 /// Every isle, so only the one you're at is drawn in full.
 pub struct Sights(Vec<Sight>);
+
+impl Sights {
+    /// One of them's moved.
+    pub fn carry(&mut self, n: usize, d: Vec2) {
+        if let Some(s) = self.0.get_mut(n) {
+            s.at += d;
+        }
+    }
+}
 
 /// Shows each isle close up or from afar, by where the captain is.
 pub fn sights(w: &mut World) {
@@ -537,8 +546,8 @@ impl Kit {
     fn isle(&mut self, w: &mut World, r: &mut Renderer, n: usize, p: &Place, land: &Land, (near, far): (bool, bool), boats: &mut Boats, shores: &mut Vec<crate::sea::Shore>, ready: Option<Ready>, mut later: Option<&mut Vec<Later>>) -> Result<Sight, String> {
         let low = crate::low();
         let isle = land.isle;
-        let at = isle.at.extend(0.0);
-        let mut s = Sight { at: isle.at, reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
+        let at = isle.at().extend(0.0);
+        let mut s = Sight { at: isle.at(), reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
         let mut put = |w: &mut World, r: &mut Renderer, close: bool, name: &str, m: &MeshData, material: Material| -> Result<(), String> {
             if m.indices.is_empty() || !(if close { near } else { far }) {
                 return Ok(());
@@ -691,7 +700,7 @@ fn lots((points, faces): &Solid, most: usize) -> Vec<Solid> {
 }
 
 fn solid(w: &mut World, isle: &crate::isles::Isle, s: Solid) -> Entity {
-    let b = w.spawn_named("Built", Transform::at(isle.at.extend(0.0)));
+    let b = w.spawn_named("Built", Transform::at(isle.at().extend(0.0)));
     w.insert(b, Body::Fixed);
     w.insert(b, Shape::new(ShapeKind::Mesh { vertices: s.0, triangles: s.1 }));
     b
@@ -713,6 +722,11 @@ pub struct Here {
 
 impl Here {
     /// Whether there's still some of an isle to come.
+    /// Whether it's an isle that's here, or on its way.
+    pub fn is(&self, n: usize) -> bool {
+        self.isle == n || self.coming.as_ref().is_some_and(|c| c.0 == n)
+    }
+
     pub fn busy(&self) -> bool {
         self.coming.is_some() || !self.rest.is_empty() || !self.later.is_empty()
     }
@@ -791,7 +805,7 @@ fn more(w: &mut World, r: &mut Renderer, slowly: bool) -> Result<(), String> {
         let made = look.map_or_else(Ok, |kind| kit.surface(r, kind, tint(isle.kind))).and_then(|material| Ok((r.add_mesh(&m)?, material)));
         match made {
             Ok((mesh, material)) => {
-                let e = w.spawn_named(&name, Transform::at(isle.at.extend(0.0)));
+                let e = w.spawn_named(&name, Transform::at(isle.at().extend(0.0)));
                 w.insert(e, Model { mesh, material });
                 if s.close != Some(true) {
                     w.insert(e, Hidden);

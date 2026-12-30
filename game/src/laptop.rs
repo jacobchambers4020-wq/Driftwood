@@ -116,7 +116,7 @@ fn count(w: &mut World) {
 /// The ground's picture with the sun's shadows and the dimmer light near walls and rocks in it, `n` pixels square.
 pub fn shaded_ground(g: &Game, land: &Land, palms: &[Mat4], n: usize) -> Vec<u8> {
     let mut rgba = land.picture(n);
-    let (size, mid) = (land.isle.size, land.isle.at.extend(0.0));
+    let (size, mid) = (land.isle.size, land.isle.at().extend(0.0));
     let sun = g.world.query::<SunLight>().next().and_then(|(e, _)| g.world.get::<Transform>(e)).map_or(Vec3::Z, |t| -(t.rotation * Vec3::NEG_Z)).normalize();
     let mine: Vec<_> = g.world.resource::<crate::play::Play>().map(|p| p.captain).into_iter().collect();
     let solid = !layers::bit(layers::TRIGGER);

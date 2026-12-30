@@ -192,6 +192,16 @@ fn saying_no_leaves_the_job_open() {
 
 /// Rings for the ferry where the captain stands, and picks an isle.
 fn ferry(g: &mut Game, to: usize) {
+    // (no ferry finds the turtle: they're simply put there)
+    if to == crate::roam::TURTLE {
+        let mut p = g.world.remove_resource::<Play>().unwrap();
+        let (dock, yaw) = p.docks[to];
+        p.go(&mut g.world, dock, yaw);
+        p.isle = to;
+        g.world.insert_resource(p);
+        wait(g, 0.5);
+        return;
+    }
     let dock = g.world.resource::<Play>().unwrap().docks[g.world.resource::<Play>().unwrap().isle].0;
     put(g, dock + Vec3::Z);
     wait(g, 0.5);
@@ -217,29 +227,29 @@ fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
     for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17] {
         ferry(&mut g, n);
         let isle = &crate::isles::ISLES[n];
-        let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at).collect();
-        if n == 3 { way.push(Vec2::new(0.0, 28.0) + isle.at) }
-        if n == 9 { way.extend([[0.0, -104.0], [-5.0, -66.0], [4.0, -30.0], [0.0, 16.0]].map(|p| Vec2::from(p) + isle.at)) }
+        let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at()).collect();
+        if n == 3 { way.push(Vec2::new(0.0, 28.0) + isle.at()) }
+        if n == 9 { way.extend([[0.0, -104.0], [-5.0, -66.0], [4.0, -30.0], [0.0, 16.0]].map(|p| Vec2::from(p) + isle.at())) }
         // (round the clock in the middle of the square)
-        if n == 6 { way.splice(1..3, [Vec2::new(-9.0, -160.0) + isle.at, Vec2::new(-9.0, -140.0) + isle.at]); }
+        if n == 6 { way.splice(1..3, [Vec2::new(-9.0, -160.0) + isle.at(), Vec2::new(-9.0, -140.0) + isle.at()]); }
         // (over both bridges, to the Great Bell)
-        if n == 11 { way.extend([crate::far::span(0, 1).0, crate::far::span(0, 1).1, (crate::far::SPIRES[1].0 + Vec2::new(18.0, -12.0)).extend(0.0), (crate::far::SPIRES[1].0 + Vec2::new(19.0, 4.0)).extend(0.0), crate::far::span(1, 2).0, crate::far::span(1, 2).1].map(|p| p.truncate() + isle.at)) }
+        if n == 11 { way.extend([crate::far::span(0, 1).0, crate::far::span(0, 1).1, (crate::far::SPIRES[1].0 + Vec2::new(18.0, -12.0)).extend(0.0), (crate::far::SPIRES[1].0 + Vec2::new(19.0, 4.0)).extend(0.0), crate::far::span(1, 2).0, crate::far::span(1, 2).1].map(|p| p.truncate() + isle.at())) }
         walk(&mut g, &way, 2.4);
         // (and up round Old Cap to its gallery)
         if n == 17 {
             let l = Land::new(17);
             let foot = l.at(crate::more::OLD_CAP.0);
             let start = crate::more::stair(-0.04).truncate();
-            walk(&mut g, &[Vec2::new(start.x * 1.25, start.y - 2.0) + isle.at, start + isle.at], 0.8);
-            let up: Vec<Vec2> = (0..=60).map(|k| crate::more::stair(k as f32 / 60.0).truncate() + isle.at).collect();
+            walk(&mut g, &[Vec2::new(start.x * 1.25, start.y - 2.0) + isle.at(), start + isle.at()], 0.8);
+            let up: Vec<Vec2> = (0..=60).map(|k| crate::more::stair(k as f32 / 60.0).truncate() + isle.at()).collect();
             walk(&mut g, &up, 0.9);
             assert!((at(&g).z - 0.9 - foot - crate::more::GALLERY).abs() < 0.6, "up Old Cap: {:?}, {foot}", at(&g));
         }
         if n == 11 { assert!((at(&g).z - 0.9 - crate::far::SPIRES[2].2).abs() < 1.5, "across: {:?}", at(&g)) }
         // (and out along the boards to the moot)
         if n == 10 {
-            put(&mut g, (isle.at + Vec2::new(0.0, -100.0)).extend(4.6));
-            walk(&mut g, &[isle.at + Vec2::new(0.0, -60.0), isle.at + Vec2::new(0.0, 28.0)], 1.5);
+            put(&mut g, (isle.at() + Vec2::new(0.0, -100.0)).extend(4.6));
+            walk(&mut g, &[isle.at() + Vec2::new(0.0, -60.0), isle.at() + Vec2::new(0.0, 28.0)], 1.5);
         }
         assert!(at(&g).z > 1.5, "{}: {:?}", isle.name, at(&g));
     }
@@ -488,11 +498,13 @@ fn take_wheel(g: &mut Game) {
 /// Sails her with the keys to an isle's pier, and moors.
 fn sail_to(g: &mut Game, to: usize) {
     let long = ISLES[to].pier.2;
-    let (way, end) = (ISLES[to].pier.1, crate::sail::off_pier(to));
-    let clear = end + way * 90.0;
+    let way = ISLES[to].pier.1;
     let (mut near, mut spent, mut slowest, mut rubbed) = (false, 0.0, 0.0f32, 0);
     while helm(g).set < 2 { tap(g, K::KeyW) }
     loop {
+        // (one of them swims)
+        let end = crate::sail::off_pier(to);
+        let clear = end + way * 90.0;
         // (beasts have tests of their own)
         if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
         let h = helm(g);
@@ -501,12 +513,12 @@ fn sail_to(g: &mut Game, to: usize) {
         // round the outside of any isle that's in the way
         let mut aim = if near { end - way * long * 0.5 } else { clear };
         for (n, i) in ISLES.iter().enumerate() {
-            let (d, m) = (aim - h.at, i.at - h.at);
+            let (d, m) = (aim - h.at, i.at() - h.at);
             let r = i.size * if n == to { 0.42 } else { 0.52 };
             let along = m.dot(d.normalize_or_zero());
             let off = m - d.normalize_or_zero() * along;
             if !near && along > 0.0 && along < d.length() && off.length() < r && m.length() > 30.0 {
-                aim = i.at - off.normalize_or(Vec2::Y) * (r + 60.0);
+                aim = i.at() - off.normalize_or(Vec2::Y) * (r + 60.0);
                 break;
             }
         }
@@ -633,7 +645,7 @@ fn she_sails_to_every_isle_and_moors() {
     for to in [1, 2, 3, 4, 6, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 0] {
         take_wheel(&mut g);
         let h = helm(&g);
-        assert!(h.offer.is_none() || h.at.distance(ISLES[from].at) > 40.0);
+        assert!(h.offer.is_none() || h.at.distance(ISLES[from].at()) > 40.0);
         sail_to(&mut g, to);
         from = to;
         assert_eq!(play(&g).isle, to);
@@ -648,7 +660,7 @@ fn she_sails_to_every_isle_and_moors() {
     let dock = play(&g).docks[1].0;
     put(&mut g, dock + Vec3::Z);
     wait(&mut g, 0.4);
-    let way: Vec<Vec2> = ISLES[1].roads[0].iter().map(|p| p.truncate() + ISLES[1].at).collect();
+    let way: Vec<Vec2> = ISLES[1].roads[0].iter().map(|p| p.truncate() + ISLES[1].at()).collect();
     walk(&mut g, &way, 2.4);
 }
 
@@ -694,7 +706,7 @@ fn the_shallows_turn_her_aside_and_never_hold_her() {
         if n > 0 { ferry(&mut g, n) }
         for k in 0..6 {
             let d = Vec2::from_angle(k as f32 * 1.047 + 0.3);
-            let from = ISLES[n].at + d * (ISLES[n].size * 0.5 + 160.0);
+            let from = ISLES[n].at() + d * (ISLES[n].size * 0.5 + 160.0);
             if (from - Vec2::new(560.0, 60.0)).abs().max_element() > 3300.0 || crate::isles::wall_height(from) > -20.0 { continue }
             { let s = g.world.resource_mut::<Ship>().unwrap(); (s.lies, s.helm) = (Lies::Sea { at: from, yaw: heading(-d) }, None); }
             take_wheel(&mut g);
@@ -707,14 +719,14 @@ fn the_shallows_turn_her_aside_and_never_hold_her() {
                 if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
                 let h = helm(&g);
                 let l = &g.world.resource::<crate::place::Here>().unwrap().lands[n];
-                let q = h.at - ISLES[n].at;
+                let q = h.at - ISLES[n].at();
                 let deep = if q.abs().max_element() < ISLES[n].size * 0.5 { l.at(q) } else { -9.0 };
                 assert!(deep < 0.0, "aground at {q:?} on {}", ISLES[n].name);
                 // (long after she's met it, she's sailing freely again)
                 if k as f32 * DT > 60.0 { best = best.max(h.speed) }
             }
             let h = helm(&g);
-            assert!(best > 7.0, "still held at {:?} on {}: {h:?}", h.at - ISLES[n].at, ISLES[n].name);
+            assert!(best > 7.0, "still held at {:?} on {}: {h:?}", h.at - ISLES[n].at(), ISLES[n].name);
             tap(&mut g, K::KeyE);
         }
     }
@@ -1158,7 +1170,7 @@ fn sharks_keep_to_the_deep_and_only_come_for_a_swimmer_far_out() {
         assert!(!play(&g).story.news.as_ref().is_some_and(|n| n.0.contains("shark") || n.0.contains("fin!")), "troubled by the pier");
         for s in g.world.resource::<Fish>().unwrap().sharks_at() {
             let n = crate::isles::nearest(s.truncate());
-            let q = s.truncate() - ISLES[n].at;
+            let q = s.truncate() - ISLES[n].at();
             assert!(s.x > 9e4 || q.abs().max_element() > ISLES[n].size * 0.5 || n != 0 || l.at(q) < s.z + 0.1, "aground at {s:?}");
             assert!(s.x > 9e4 || s.distance(at(&g)) > 5.0, "too near the pier: {s:?}");
         }
@@ -1181,4 +1193,63 @@ fn sharks_keep_to_the_deep_and_only_come_for_a_swimmer_far_out() {
         if bitten { break }
     }
     assert!(warned && bitten, "warned {warned}, bitten {bitten}");
+}
+
+#[test]
+fn the_turtle_swims_and_everything_on_it_goes_too() {
+    use crate::roam::{along, long, now, Roams, TURTLE};
+    // its way keeps clear of every other isle and its pier
+    for k in 0..=((long() / 20.0) as usize) {
+        let q = along(k as f32 * 20.0);
+        for (n, i) in ISLES.iter().enumerate().filter(|i| i.0 != TURTLE) {
+            assert!(q.distance(i.at()) > i.size * 0.5 + 340.0, "too near {} at {q:?}", i.name);
+            assert!(q.distance(crate::sail::off_pier(n)) > 380.0, "over {}'s pier end at {q:?}", i.name);
+        }
+    }
+    let (mut g, _) = new();
+    let from = now();
+    wait(&mut g, 60.0);
+    let gone = now().distance(from);
+    assert!((400.0..600.0).contains(&gone), "swum {gone}");
+    // a visitor: it lies still, and everybody's where they should be on it, on solid ground
+    ferry(&mut g, TURTLE);
+    let here = now();
+    wait(&mut g, 20.0);
+    assert_eq!(now(), here);
+    assert!((at(&g).z - 0.9 - DECK).abs() < 0.2);
+    let there: Vec<(Who, Vec3)> = play(&g).people.iter().map(|q| (q.who, q.at)).filter(|q| crate::isles::nearest(q.1.truncate()) == TURTLE).collect();
+    assert_eq!(there.len(), 3);
+    println!("{here:?} me {:?} {there:?}", at(&g));
+    for (who, at) in &there {
+        assert!(at.truncate().distance(here) < 300.0);
+        let hit = g.physics.ray_hit(*at + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("nothing under {who:?}"));
+        assert!((hit.distance - 1.0).abs() < 0.3);
+        // (their own solid selves came along)
+        let hit = g.physics.ray_hit(*at + Vec3::new(2.0, 0.0, 1.0), -Vec3::X, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).map(|h| h.distance);
+        assert!(hit.is_some_and(|d| d < 2.0), "{who:?} isn't solid: {hit:?}");
+    }
+    let way: Vec<Vec2> = ISLES[TURTLE].roads[0].iter().map(|p| p.truncate() + here).collect();
+    walk(&mut g, &way, 2.4);
+    // seen, kept, and somewhere else in another game's hands
+    assert!(g.world.resource::<Roams>().unwrap().seen.is_some());
+    ferry(&mut g, 0);
+    let text = crate::save::write(&g.world);
+    wait(&mut g, 90.0);
+    assert!(now().distance(here) > 600.0, "off again: {}", now().distance(here));
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    assert!(now().distance(here) < 80.0, "{:?} {here:?}", now());
+    assert_eq!(crate::save::write(&h.world), text);
+    // the ferry won't
+    tap(&mut h, K::Escape);
+    assert!(play(&h).docks[TURTLE].0.truncate().distance(now()) < 400.0);
+    // found by ship: sailed to, and moored at
+    let mut g = with_ship(0);
+    take_wheel(&mut g);
+    sail_to(&mut g, TURTLE);
+    assert!(g.world.resource::<Ship>().unwrap().lies == Lies::Pier(TURTLE) || play(&g).isle == TURTLE);
+    let moored = now();
+    ferry(&mut g, 0);
+    wait(&mut g, 20.0);
+    assert_eq!(now(), moored, "it waits while she's moored there");
 }

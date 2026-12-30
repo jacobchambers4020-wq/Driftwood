@@ -43,8 +43,8 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
 }
 
 /// How far across the chart of the whole sea is, and its middle.
-const CHART: f32 = 9200.0;
-const CHART_MID: glam::Vec2 = glam::Vec2::new(720.0, -1000.0);
+const CHART: f32 = 9900.0;
+const CHART_MID: glam::Vec2 = glam::Vec2::new(300.0, -620.0);
 
 /// The chart of this part of the sea: every isle where it lies, and the Great Wall.
 fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
@@ -53,8 +53,10 @@ fn chart(lands: &[Land], n: usize) -> egui::ColorImage {
     for y in (0..n).rev() {
         for x in 0..n {
             let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * CHART + CHART_MID;
-            let i = crate::isles::nearest(q);
-            let p = q - ISLES[i].at;
+            // (not the one that swims)
+            let off = |n: usize| q.distance(ISLES[n].at()) - ISLES[n].size * 0.5;
+            let i = (0..ISLES.len()).filter(|n| *n != crate::roam::TURTLE).min_by(|&a, &b| off(a).total_cmp(&off(b))).unwrap_or(0);
+            let p = q - ISLES[i].at();
             let within = p.abs().max_element() < ISLES[i].size * 0.5;
             let h = if within { lands[i].at(p) } else { crate::isles::wall_height(q) };
             let paper = 0.95 + 0.07 * crate::land::fbm(q / 90.0, 900);
@@ -173,7 +175,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         // the course that's laid
         let course = ship.filter(|_| p.story.class == Some(Class::Navigator)).and_then(|s| s.course);
         if let (Some(n), Some(h)) = (course, helm) {
-            let away = ISLES[n].at - h.at;
+            let away = ISLES[n].at() - h.at;
             let d = ((look - heading(away) + PI).rem_euclid(TAU) - PI).clamp(-1.2, 1.2);
             let c = mid + vec2(d / 1.2 * half, 15.0 * u);
             g.add(egui::Shape::convex_polygon(vec![c, c + vec2(7.0, 11.0) * u, c + vec2(-7.0, 11.0) * u], Color32::from_rgb(120, 220, 210), Stroke::new(1.0 * u, Color32::from_black_alpha(180))));
@@ -235,7 +237,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             g.rect_filled(r, CornerRadius::ZERO, Color32::from_black_alpha(170));
             let whole = p.map == 2 || p.ferry;
             let (n, isle) = (if whole { ISLES.len() } else { p.isle }, &ISLES[p.isle]);
-            let (mid, across) = if whole { (CHART_MID, CHART) } else { (isle.at, isle.size) };
+            let (mid, across) = if whole { (CHART_MID, CHART) } else { (isle.at(), isle.size) };
             let s = r.height() * 0.80;
             let b = Rect::from_center_size(r.center() + vec2(if p.ferry { 120.0 * u } else { 0.0 }, 8.0 * u), vec2(s, s));
             // (the ferryman's list is everybody's, his chart isn't)
@@ -248,9 +250,16 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             let on = |q: glam::Vec2| b.center() + vec2(q.x - mid.x, mid.y - q.y) / across * s;
             if !reads {
             } else if whole {
-                for i in &ISLES {
+                // where the turtle was when it was last seen
+                if let Some(q) = w.resource::<crate::roam::Roams>().and_then(|r| r.seen) {
+                    let c = on(q);
+                    for (dx, dy, s) in [(6.0f32, 7.5f32, 3.6f32), (-9.0, 3.0, 2.8), (9.0, -2.0, 2.8), (-6.0, -7.0, 2.6), (6.0, -8.0, 2.6)] { g.circle_filled(c + vec2(dx, dy) * u, s * u, Color32::from_rgb(108, 132, 104)); }
+                    g.circle(c, 9.0 * u, Color32::from_rgb(150, 122, 68), Stroke::new(1.5 * u, Color32::from_rgb(84, 64, 34)));
+                    words(&g, c + vec2(0.0, 19.0 * u), Align2::CENTER_CENTER, "Old Shellback, last seen", 13.0 * u, CREAM);
+                }
+                for i in ISLES.iter().filter(|i| i.kind != Kind::Shellback) {
                     let down = if i.kind == Kind::Concord { 0.0 } else { i.size * 0.5 / across * s + 9.0 * u };
-                    words(&g, on(i.at) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
+                    words(&g, on(i.at()) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
                 words(&g, on(glam::Vec2::new(3330.0, 1900.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
                 words(&g, on(glam::Vec2::new(-2400.0, 2850.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
@@ -259,7 +268,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                 words(&g, on(glam::Vec2::new(500.0, -3880.0)), Align2::CENTER_CENTER, "T H E   W I L D   W A T E R", 20.0 * u, CREAM);
             } else {
                 for (n, q) in isle.places {
-                    words(&g, on(isle.at + *q), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
+                    words(&g, on(isle.at() + *q), Align2::CENTER_CENTER, n, 15.0 * u, CREAM);
                 }
             }
             if !p.ferry {
@@ -270,7 +279,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                 words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, if p.laying { "Lay a course" } else { "Where to?" }, 26.0 * u, GOLD);
                 for (row, (k, i)) in ISLES.iter().enumerate().skip(p.page * PAGE).take(PAGE).enumerate() {
                     let here = k == p.isle;
-                    words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", row + 1, i.name, if here { "  (here)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
+                    words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}{}", row + 1, i.name, if here { "  (here)" } else if k == crate::roam::TURTLE { "  (somewhere)" } else { "" }), 18.0 * u, if here { CREAM.gamma_multiply(0.5) } else { CREAM });
                 }
                 words(&g, pos2(x, r.center().y + 150.0 * u), Align2::LEFT_CENTER, "0   More isles", 18.0 * u, GOLD);
                 if !p.laying && ship.is_some_and(|s| s.owned && s.lies != Lies::Pier(p.isle)) {
@@ -288,7 +297,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                 }
             }
             if let (Some(n), true, Some(s)) = (course, whole && reads, ship) {
-                let (a, z) = (on(s.spot(s.design.hull(), s.lies).0.truncate()), on(ISLES[n].at));
+                let (a, z) = (on(s.spot(s.design.hull(), s.lies).0.truncate()), on(ISLES[n].at()));
                 let steps = ((z - a).length() / (9.0 * u)).max(1.0) as i32;
                 for k in (0..steps).step_by(2) {
                     let f = |k: i32| a + (z - a) * (k as f32 / steps as f32);

@@ -6,6 +6,7 @@
 mod bench;
 mod body;
 mod craft;
+mod roam;
 mod more;
 mod beasts;
 mod weather;
@@ -55,6 +56,7 @@ pub fn one_at_a_time() -> bool {
 
 /// The whole game, except what's drawn (that needs a graphics card: `dress`).
 pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
+    roam::begin();
     let mut g = Game::new("Driftwood Isle");
     // (the isles are made side by side; a small laptop makes a few at a time, and keeps only the first whole)
     let mut made: Vec<(Land, Place)> = Vec::new();
@@ -78,6 +80,8 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
         place::Here::begin(&mut g.world, &lands);
         g.update.add("arrive", place::arrive);
     }
+    roam::ready(&mut g.world);
+    g.update.add("roam", roam::system);
     g.update.add("sights", place::sights);
     g.update.add("weather", weather::system);
     g.update.add("sea", sea::system);
@@ -278,7 +282,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("tide", 3, [0.0, -150.0], 0.0, 8.0, 12.0, 5.0, "m"),
         ("concordmap", 5, [-330.0, 0.0], 0.0, 8.0, 12.0, 5.0, "m"),
     ] {
-        let mid = isles::ISLES[n].at;
+        let mid = isles::ISLES[n].at();
         views.push((name, [at[0] + mid.x, at[1] + mid.y], yaw, look, pitch, far, keys));
     }
     let wants = |name: &str| only.as_ref().is_none_or(|o| o.split(',').any(|s| s == name));
@@ -290,7 +294,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         use winit::keyboard::KeyCode as K;
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
         let n = isles::nearest(at.into());
-        let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at);
+        let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at());
         let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
@@ -419,7 +423,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                     let h = s.helm.as_mut().ok_or("no helm")?;
                     (h.set, h.speed) = if keys.starts_with('H') { (2, 9.0) } else { (1, 5.0) };
                     // (nearer to Port Halcyon, so that's made ready and brought up as it would be under way)
-                    if name == "crossing" { (h.at, h.yaw, h.speed) = (isles::ISLES[0].at.lerp(isles::ISLES[6].at, 0.62), 0.1, 16.0) }
+                    if name == "crossing" { (h.at, h.yaw, h.speed) = (isles::ISLES[0].at().lerp(isles::ISLES[6].at(), 0.62), 0.1, 16.0) }
                     if let Some(at) = OUT.iter().find(|o| o.0 == name) { (h.at, h.yaw, h.speed) = (at.1.into(), 0.1, 14.0) }
                     if keys.starts_with('N') { h.at += (b.at.truncate() - h.at).normalize_or_zero() * 14.0 }
                 }
@@ -697,6 +701,7 @@ fn main() -> Result<(), String> {
     }
     let (mut g, lands, places) = game();
     let _ = weather::SEED.set(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| (t.as_secs() % 90_000) as i32));
+    roam::anywhere(&mut g.world);
     save::begin(&mut g.world);
     g.update.add("save", save::system);
     let settings = Settings { capture_mouse: true, fullscreen: true, render_scale: laptop::start_scale(), upscale: Upscale::Off, ..Settings::default() };

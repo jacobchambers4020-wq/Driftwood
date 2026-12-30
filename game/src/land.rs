@@ -120,7 +120,7 @@ impl Land {
             }
         }
         if !cliffs.indices.is_empty() {
-            let at = self.isle.at;
+            let at = self.isle.at();
             cliffs.vertices = m.vertices.iter().map(|v| Vertex { uv: cliff_uv(Vec3::from(v.pos) + at.extend(0.0)), ..*v }).collect();
         }
         (m, cliffs)
@@ -269,7 +269,7 @@ impl Land {
 const CLIFF: f32 = 230.0;
 
 fn cliff_uv(p: Vec3) -> [f32; 2] {
-    [p.y / CLIFF + 0.13 * (p.z / 90.0).sin(), p.z / CLIFF + (p.x - ISLES[5].at.x).abs() * 0.35 / CLIFF]
+    [p.y / CLIFF + 0.13 * (p.z / 90.0).sin(), p.z / CLIFF + (p.x - ISLES[5].at().x).abs() * 0.35 / CLIFF]
 }
 
 /// The Great Wall's cliffs: beds of rock, cracks down them, stains; `n` pixels square, and it repeats.
@@ -303,7 +303,7 @@ pub fn cliff_picture(n: usize) -> Vec<u8> {
 
 /// The rest of the Great Wall, both ways from the citadel to beyond where anyone can see: its cliffs, and its top.
 pub fn great_wall() -> (MeshData, MeshData) {
-    let mid = ISLES[5].at.y;
+    let mid = ISLES[5].at().y;
     let edge = ISLES[5].size * 0.5;
     let across: Vec<f32> = (-52i32..=52).filter(|k| k.abs() > 24 || k % 8 == 0).map(|k| k as f32 * 13.0).collect();
     let (mut cliffs, mut top) = (MeshData::default(), MeshData::default());

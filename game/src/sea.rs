@@ -28,7 +28,7 @@ impl Shore {
         for (i, d) in deep.iter_mut().enumerate() {
             let p = (Vec2::new((i % N) as f32 + 0.5, (i / N) as f32 + 0.5) / N as f32 - 0.5) * wide;
             let inside = p.abs().max_element() < land.isle.size * 0.5;
-            *d = if inside { -land.at(p) } else { -crate::isles::wall_height(p + land.isle.at).max(land.isle.height(p)) };
+            *d = if inside { -land.at(p) } else { -crate::isles::wall_height(p + land.isle.at()).max(land.isle.height(p)) };
         }
         // how far it is to dry land: passed along from cell to cell, there and back
         let mut off: Vec<f32> = deep.iter().map(|d| if *d <= 0.0 { 0.0 } else { 1e6 }).collect();
@@ -50,7 +50,7 @@ impl Shore {
             let k = smooth(60.0, 4.0, e);
             [deep[i].max(0.0) * (1.0 - k) + 40.0 * k, off[i].min(400.0) * (1.0 - k) + 300.0 * k]
         }).collect();
-        Shore { mid: land.isle.at, wide, cells, map: None, isle }
+        Shore { mid: land.isle.at(), wide, cells, map: None, isle }
     }
 
     pub fn upload(&mut self, r: &mut Renderer) -> Result<(), String> {
@@ -103,7 +103,7 @@ pub fn rough(w: &World) -> f32 {
 
 /// How far out in the open a place is (0 by any isle, 1 well out).
 pub fn out(p: Vec2) -> f32 {
-    let off = crate::isles::ISLES.iter().map(|i| p.distance(i.at) - i.size * 0.5).fold(f32::MAX, f32::min);
+    let off = crate::isles::ISLES.iter().map(|i| p.distance(i.at()) - i.size * 0.5).fold(f32::MAX, f32::min);
     crate::land::smooth(90.0, 330.0, off)
 }
 

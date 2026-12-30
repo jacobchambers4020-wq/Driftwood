@@ -49,6 +49,7 @@ shipwright can build her instead at the workbench by any pier, from timber, canv
 between the isles: there's wind, rough water far out, shallows that turn her aside, and a mooring at every pier. The game is saved by itself (`~/.local/share/driftwood/save.txt`).
 South of the isles are the two sides of the Calm Belt, where no wind blows and most of the great beasts live, and the Wild Water between them,
 where the weather turns in seconds. A chart table on the ship lets a navigator lay a course she holds by herself.
+One isle, Old Shellback, is on a turtle's back and swims: it's never quite where you left it, and only a ship can find it.
 Not yet: fighting, sound, going inside buildings.
 
 ## The world's size

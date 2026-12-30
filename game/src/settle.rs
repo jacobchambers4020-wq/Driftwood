@@ -978,7 +978,7 @@ fn concord(p: &mut Place, _: &Land) {
     for i in 0..900 {
         let q = Vec2::new((hash(i, 1, 33) - 0.5) * 800.0, (hash(i, 2, 33) - 0.5) * 1300.0);
         if q.y.abs() > 400.0 && q.x.abs() < 340.0 {
-            let h = crate::isles::wall_height(q + crate::isles::ISLES[5].at);
+            let h = crate::isles::wall_height(q + crate::isles::ISLES[5].at());
             let z = if q.y.abs() < 470.0 { TOP } else { h.min(TOP + 200.0) };
             if q.y.abs() < 465.0 {
                 let tall = 11.0 + hash(i, 3, 33) * 9.0;

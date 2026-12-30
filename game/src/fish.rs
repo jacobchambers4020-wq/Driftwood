@@ -249,7 +249,7 @@ impl Fish {
 /// The ground under a place in the sea (or over it).
 fn ground(w: &World, p: Vec2) -> f32 {
     let n = nearest(p);
-    let (i, q) = (&ISLES[n], p - ISLES[n].at);
+    let (i, q) = (&ISLES[n], p - ISLES[n].at());
     let z = crate::isles::wall_height(p);
     match w.resource::<Here>().and_then(|h| h.lands.get(n)) {
         Some(l) if q.abs().max_element() < i.size * 0.5 => z.max(l.at(q)),
@@ -710,7 +710,7 @@ fn prowl(f: &mut Fish, p: &mut Play, w: &mut World, at: Vec3, dt: f32, t: f32) {
                 s.think = 5.0 + 6.0 * f.roll(t);
                 // somewhere else out where it's deep
                 for _ in 0..8 {
-                    let q = isle.at + Vec2::from_angle((me - isle.at).to_angle() + (f.roll(t) - 0.5) * 2.4) * isle.size * (0.34 + 0.30 * f.roll(t));
+                    let q = isle.at() + Vec2::from_angle((me - isle.at()).to_angle() + (f.roll(t) - 0.5) * 2.4) * isle.size * (0.34 + 0.30 * f.roll(t));
                     if ground(w, q) < DEEP {
                         s.aim = q;
                         break;
@@ -724,7 +724,7 @@ fn prowl(f: &mut Fish, p: &mut Play, w: &mut World, at: Vec3, dt: f32, t: f32) {
         let shoals = ground(w, nose) > -3.2;
         if shoals {
             let deep = [0.7f32, -0.7, 1.4, -1.4, 2.4, -2.4, PI].into_iter().map(|a| ahead(s.yaw + a)).find(|d| ground(w, s.at + *d * 9.0) < -3.6);
-            to = deep.unwrap_or(s.at - isle.at);
+            to = deep.unwrap_or(s.at - isle.at());
             quick = quick.min(2.4);
         }
         let d = (crate::play::heading(to) - s.yaw + PI).rem_euclid(TAU) - PI;

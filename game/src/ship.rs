@@ -155,8 +155,8 @@ pub fn berth(isle: usize, pier: (f32, f32), hull: usize) -> Berth {
         }
     };
     let gap = 1.0;
-    let at = gate + side * (half + gap + p.side) - ahead * p.gate + i.at;
-    let edge = gate + i.at;
+    let at = gate + side * (half + gap + p.side) - ahead * p.gate + i.at();
+    let edge = gate + i.at();
     Berth { at: at.extend(0.0), yaw: crate::play::heading(ahead), plank: [(edge + side * (half - 1.0)).extend(DECK + 0.03), (edge + side * (half + gap + 0.55)).extend(p.deck + 0.09)] }
 }
 

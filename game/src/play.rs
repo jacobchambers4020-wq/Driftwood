@@ -187,7 +187,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     }
     for (n, l) in LOCALS.iter().enumerate() {
         let (p, isle) = (Vec2::from(l.at), &ISLES[l.isle]);
-        let at = p.extend(l.z.unwrap_or_else(|| lands[l.isle].at(p))) + isle.at.extend(0.0);
+        let at = p.extend(l.z.unwrap_or_else(|| lands[l.isle].at(p))) + isle.at().extend(0.0);
         solid_person(w, l.name, at, false);
         let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(l.yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) * stature(l.kin).0 });
         body::joints(w, root, n as f32 * 1.7);
@@ -195,9 +195,9 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     }
     let things = THINGS.iter().map(|t| {
         let (p, isle) = (Vec2::from(t.at), &ISLES[t.isle]);
-        (p.extend(t.z.unwrap_or_else(|| lands[t.isle].at(p))) + isle.at.extend(0.0), Vec::new())
+        (p.extend(t.z.unwrap_or_else(|| lands[t.isle].at(p))) + isle.at().extend(0.0), Vec::new())
     }).collect();
-    let on = |isle: usize, p: [f32; 2]| (Vec2::from(p) + ISLES[isle].at).extend(lands[isle].at(p.into()));
+    let on = |isle: usize, p: [f32; 2]| (Vec2::from(p) + ISLES[isle].at()).extend(lands[isle].at(p.into()));
     let benches: Vec<Vec3> = BENCHES.iter().enumerate().map(|(n, p)| on(n, *p)).collect();
     for (n, at) in benches.iter().enumerate() {
         let e = w.spawn_named("Workbench", Transform { translation: *at + Vec3::Z * 0.5, rotation: Quat::from_rotation_z(crate::bench::turned(n)), ..Transform::default() });
@@ -206,7 +206,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     }
     let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
-    let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at.extend(0.0), p.landing.1)).collect();
+    let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at().extend(0.0), p.landing.1)).collect();
     w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, swimming: false, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
@@ -416,7 +416,7 @@ fn frame(p: &mut Play, w: &mut World) {
     p.isle = nearest(at.truncate());
     let isle = &ISLES[p.isle];
     // (the current turns swimmers back)
-    if let Some(away) = isle.beyond(at.truncate() - isle.at).filter(|_| p.swimming) {
+    if let Some(away) = isle.beyond(at.truncate() - isle.at()).filter(|_| p.swimming) {
         wish -= (away * (wish.truncate().dot(away).max(0.0) + 1.5)).extend(0.0);
     }
     if moving {
@@ -455,7 +455,9 @@ fn frame(p: &mut Play, w: &mut World) {
         p.page = (p.page + 1) % ISLES.len().div_ceil(PAGE);
     } else if let (true, Some(n), false) = (p.ferry, answer.map(|n| n + p.page * PAGE).filter(|n| *n <= ISLES.len()), p.paused) {
         p.ferry = false;
-        if p.laying {
+        if n - 1 == crate::roam::TURTLE && p.isle != n - 1 {
+            p.story.news = Some(("Old Shellback swims. Nobody can say where it is today".into(), 0.0));
+        } else if p.laying {
             // a course for her to hold
             if let Some(s) = w.resource_mut::<Ship>() {
                 s.course = Some(n - 1);
@@ -679,6 +681,15 @@ impl Play {
     }
 
     /// The shipyard's list: up and down it, along a row, and having her built.
+    /// An isle's moved, with everything on it.
+    pub fn carry(&mut self, isle: usize, d: Vec3) {
+        self.docks[isle].0 += d;
+        self.benches[isle] += d;
+        self.people.iter_mut().filter(|q| matches!(q.who, Who::Local(n) if LOCALS[n as usize].isle == isle)).for_each(|q| q.at += d);
+        self.things.iter_mut().zip(&THINGS).filter(|t| t.1.isle == isle).for_each(|t| t.0.0 += d);
+        self.piles.iter_mut().zip(&PILES).filter(|t| t.1.1 == isle).for_each(|t| t.0.0 += d);
+    }
+
     /// Has the navigator's table fitted, while she's on the slip.
     fn fit_table(&mut self, w: &mut World) {
         let Some(s) = w.resource_mut::<Ship>() else { return };

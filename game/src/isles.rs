@@ -46,8 +46,8 @@ pub enum Kind {
 pub struct Isle {
     pub name: &'static str,
     pub kind: Kind,
-    /// Its middle in the world.
-    pub at: Vec2,
+    /// Its middle in the world (see `at`: one of them swims).
+    pub home: Vec2,
     /// How far across its square of ground is, and how many points it has each way.
     pub size: f32,
     pub points: usize,
@@ -86,7 +86,7 @@ const SOUTH: Vec2 = v2(0.0, -1.0);
 
 pub static ISLES: [Isle; 18] = [
     Isle {
-        name: "Driftwood Isle", kind: Kind::Driftwood, at: v2(0.0, 0.0), size: 440.0, points: 294,
+        name: "Driftwood Isle", kind: Kind::Driftwood, home: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
         roads: &[
             &[v3(0.0, -140.0, 1.7), v3(0.0, -122.0, 2.6), v3(0.0, -92.0, 2.8), v3(3.0, -58.0, 3.2)],
@@ -97,14 +97,14 @@ pub static ISLES: [Isle; 18] = [
         places: &[("Harbour", v2(0.0, -150.0)), ("Village", v2(0.0, -92.0)), ("Marine Fort", v2(-84.0, -8.0)), ("Red Pass", v2(0.0, 62.0)), ("The Wreck", v2(128.0, -46.0))],
     },
     Isle {
-        name: "Gullrest", kind: Kind::Gullrest, at: v2(700.0, -640.0), size: 320.0, points: 161,
+        name: "Gullrest", kind: Kind::Gullrest, home: v2(700.0, -640.0), size: 320.0, points: 161,
         plots: &[(v2(0.0, -48.0), 27.0, 2.8), (v2(10.0, 54.0), 11.0, 17.0)],
         roads: &[&[v3(0.0, -96.0, 1.7), v3(0.0, -78.0, 2.5), v3(0.0, -48.0, 2.8), v3(-6.0, -8.0, 4.6), v3(14.0, 22.0, 10.0), v3(10.0, 46.0, 17.0)]],
         pier: (v2(0.0, -70.0), SOUTH, 40.0),
         places: &[("Gullrest", v2(0.0, -48.0)), ("The Old Light", v2(10.0, 54.0))],
     },
     Isle {
-        name: "Cinder Isle", kind: Kind::Cinder, at: v2(260.0, 1480.0), size: 760.0, points: 254,
+        name: "Cinder Isle", kind: Kind::Cinder, home: v2(260.0, 1480.0), size: 760.0, points: 254,
         plots: &[(v2(0.0, -238.0), 25.0, 3.4)],
         // (once round the mountain and a little more, to the kettle's rim)
         roads: &[&[v3(0.0, -300.0, 1.7), v3(0.0, -272.0, 2.6), v3(0.0, -238.0, 3.4), v3(44.3, -200.7, 13.0), v3(98.8, -187.0, 19.1), v3(142.7, -136.7, 25.1), v3(171.7, -81.1, 31.1), v3(183.7, -23.3, 37.2), v3(178.4, 31.9, 43.2), v3(157.6, 79.7, 49.3), v3(124.6, 116.0, 55.3), v3(84.0, 138.0, 61.4), v3(41.1, 144.5, 67.5), v3(1.2, 136.2, 73.5), v3(-31.1, 115.8, 79.6), v3(-52.5, 87.2, 85.6), v3(-61.5, 55.1, 91.7), v3(-58.2, 24.2, 97.7), v3(-44.7, -1.3, 103.8), v3(-24.2, -18.4, 109.8), v3(-0.9, -25.6, 115.8), v3(21.4, -23.5, 121.9), v3(38.4, -12.0, 127.9), v3(49.9, 1.2, 134.0)]],
@@ -112,14 +112,14 @@ pub static ISLES: [Isle; 18] = [
         places: &[("Ashmouth", v2(0.0, -238.0)), ("The Kettle", v2(20.0, 30.0)), ("Glass Mine", v2(-74.0, -214.0))],
     },
     Isle {
-        name: "Lantern Ring", kind: Kind::Lantern, at: v2(-880.0, -520.0), size: 480.0, points: 161,
+        name: "Lantern Ring", kind: Kind::Lantern, home: v2(-880.0, -520.0), size: 480.0, points: 161,
         plots: &[(v2(0.0, -150.0), 16.0, 2.5)],
         roads: &[&[v3(0.0, -182.0, 1.7), v3(0.0, -150.0, 2.5), v3(0.0, -128.0, 1.9)]],
         pier: (v2(0.0, -160.0), SOUTH, 40.0),
         places: &[("Lantern Walk", v2(0.0, -40.0)), ("The Lagoon", v2(40.0, 60.0)), ("Tide Gate", v2(118.0, -118.0))],
     },
     Isle {
-        name: "Greenmantle", kind: Kind::Greenmantle, at: v2(1180.0, 420.0), size: 700.0, points: 234,
+        name: "Greenmantle", kind: Kind::Greenmantle, home: v2(1180.0, 420.0), size: 700.0, points: 234,
         plots: &[(v2(0.0, -205.0), 31.0, 3.0), (v2(-30.0, 104.0), 36.0, 54.0), (v2(124.0, 22.0), 9.0, 74.0)],
         roads: &[
             &[v3(0.0, -268.0, 1.7), v3(0.0, -240.0, 2.6), v3(0.0, -205.0, 3.0), v3(22.0, -152.0, 9.0), v3(62.0, -92.0, 24.0), v3(26.0, -22.0, 38.0), v3(-30.0, 40.0, 50.0), v3(-30.0, 104.0, 54.0)],
@@ -129,42 +129,42 @@ pub static ISLES: [Isle; 18] = [
         places: &[("Mossport", v2(0.0, -205.0)), ("The Drowned King's Temple", v2(-30.0, 104.0)), ("Sailor's Lookout", v2(124.0, 22.0))],
     },
     Isle {
-        name: "High Concord", kind: Kind::Concord, at: CONCORD, size: 1400.0, points: 281,
+        name: "High Concord", kind: Kind::Concord, home: CONCORD, size: 1400.0, points: 281,
         plots: &[],
         roads: &[&[v3(-650.0, 0.0, 1.9), v3(-590.0, 0.0, QUAY), v3(-566.0, 0.0, QUAY)], &[v3(-412.0, 0.0, TOP), v3(-60.0, 0.0, TOP)]],
         pier: (v2(-600.0, 0.0), v2(-1.0, 0.0), 78.0),
         places: &[("Concord Quay", v2(-610.0, 40.0)), ("The Climb", v2(-490.0, -40.0)), ("The Great Square", v2(-255.0, 0.0)), ("High Concord", v2(130.0, 0.0))],
     },
     Isle {
-        name: "Port Halcyon", kind: Kind::Halcyon, at: v2(-760.0, 860.0), size: 680.0, points: 227,
+        name: "Port Halcyon", kind: Kind::Halcyon, home: v2(-760.0, 860.0), size: 680.0, points: 227,
         plots: &[(v2(0.0, -150.0), 80.0, 3.6), (v2(0.0, 62.0), 50.0, 25.0), (v2(128.0, -196.0), 18.0, 3.6)],
         roads: &[&[v3(0.0, -216.0, 3.4), v3(0.0, -200.0, 3.6), v3(0.0, -150.0, 3.6), v3(0.0, -76.0, 4.2), v3(-42.0, -46.0, 11.0), v3(-10.0, -8.0, 20.0), v3(0.0, 24.0, 25.0)], &[v3(76.0, -178.0, 3.6), v3(128.0, -196.0, 3.6)]],
         pier: (v2(0.0, -205.0), SOUTH, 60.0),
         places: &[("The Docks", v2(0.0, -262.0)), ("Clock Square", v2(0.0, -150.0)), ("The Exchange", v2(0.0, 62.0)), ("The Great Light", v2(128.0, -196.0))],
     },
     Isle {
-        name: "Millers' Down", kind: Kind::Downs, at: v2(1700.0, -940.0), size: 680.0, points: 227,
+        name: "Millers' Down", kind: Kind::Downs, home: v2(1700.0, -940.0), size: 680.0, points: 227,
         plots: &[(v2(0.0, -186.0), 29.0, 3.4), (v2(-104.0, 20.0), 9.0, 33.0), (v2(26.0, 96.0), 9.0, 41.0), (v2(132.0, 44.0), 9.0, 30.0), (v2(-60.0, -84.0), 14.0, 15.0)],
         roads: &[&[v3(0.0, -262.0, 1.7), v3(0.0, -232.0, 2.8), v3(0.0, -186.0, 3.4), v3(6.0, -130.0, 8.0), v3(-6.0, -60.0, 17.0), v3(20.0, 10.0, 29.0), v3(24.0, 84.0, 41.0)], &[v3(-6.0, -60.0, 17.0), v3(-60.0, -84.0, 15.0)], &[v3(20.0, 10.0, 29.0), v3(-60.0, 14.0, 31.0), v3(-94.0, 18.0, 33.0)]],
         pier: (v2(0.0, -230.0), SOUTH, 40.0),
         places: &[("Down End", v2(0.0, -186.0)), ("Three Sisters", v2(20.0, 60.0)), ("Barley Farm", v2(-60.0, -84.0))],
     },
     Isle {
-        name: "Sawtooth", kind: Kind::Sawtooth, at: v2(-260.0, -1560.0), size: 560.0, points: 187,
+        name: "Sawtooth", kind: Kind::Sawtooth, home: v2(-260.0, -1560.0), size: 560.0, points: 187,
         plots: &[(v2(0.0, -96.0), 24.0, 3.2), (v2(-14.0, 30.0), 10.0, 36.0)],
         roads: &[&[v3(0.0, -150.0, 1.7), v3(0.0, -128.0, 2.7), v3(0.0, -96.0, 3.2), v3(32.0, -64.0, 9.0), v3(46.0, -20.0, 20.0), v3(14.0, 6.0, 30.0), v3(-14.0, 30.0, 36.0)]],
         pier: (v2(0.0, -124.0), SOUTH, 40.0),
         places: &[("Keelhaul", v2(0.0, -96.0)), ("The Teeth", v2(130.0, 60.0)), ("Last Anchor", v2(-14.0, 30.0))],
     },
     Isle {
-        name: "Tanglefoot", kind: Kind::Tangle, at: v2(1330.0, 1660.0), size: 600.0, points: 201,
+        name: "Tanglefoot", kind: Kind::Tangle, home: v2(1330.0, 1660.0), size: 600.0, points: 201,
         plots: &[(v2(0.0, -168.0), 17.0, 2.3)],
         roads: &[&[v3(0.0, -222.0, 1.5), v3(0.0, -198.0, 2.1), v3(0.0, -168.0, 2.3), v3(0.0, -146.0, 1.9)]],
         pier: (v2(0.0, -196.0), SOUTH, 40.0),
         places: &[("Mudlark Landing", v2(0.0, -168.0)), ("The Stilts", v2(0.0, -70.0)), ("Heron Pool", v2(0.0, 20.0))],
     },
     Isle {
-        name: "Pearl Hollow", kind: Kind::Hollow, at: v2(-1640.0, 240.0), size: 540.0, points: 217,
+        name: "Pearl Hollow", kind: Kind::Hollow, home: v2(-1640.0, 240.0), size: 540.0, points: 217,
         plots: &[(v2(0.0, -112.0), 30.0, 3.2), (v2(-86.0, 38.0), 17.0, 13.0), (v2(0.0, 106.0), 20.0, 24.0), (v2(85.0, 45.0), 17.0, 14.0)],
         roads: &[
             &[v3(0.0, -204.0, 1.7), v3(0.0, -176.0, 2.7), v3(0.0, -112.0, 3.2), v3(-44.0, -78.0, 3.6), v3(-76.0, -30.0, 5.6), v3(-86.0, 38.0, 13.0), v3(-56.0, 86.0, 19.0), v3(0.0, 106.0, 24.0)],
@@ -174,49 +174,49 @@ pub static ISLES: [Isle; 18] = [
         places: &[("Shell Row", v2(0.0, -112.0)), ("The Moot", v2(0.0, 34.0)), ("High Ledge", v2(0.0, 106.0))],
     },
     Isle {
-        name: "Bellspire", kind: Kind::Bells, at: v2(900.0, -1900.0), size: 580.0, points: 241,
+        name: "Bellspire", kind: Kind::Bells, home: v2(900.0, -1900.0), size: 580.0, points: 241,
         plots: &[(v2(0.0, -130.0), 26.0, 3.2), (v2(0.0, -36.0), 40.0, 34.0), (v2(-104.0, 66.0), 32.0, 46.0), (v2(78.0, 104.0), 36.0, 58.0)],
         roads: &[&[v3(0.0, -196.0, 1.7), v3(0.0, -168.0, 2.7), v3(0.0, -130.0, 3.2), v3(36.0, -112.0, 5.0), v3(64.0, -82.0, 12.0), v3(72.0, -40.0, 20.0), v3(56.0, 2.0, 28.0), v3(28.0, 6.0, 33.0), v3(12.0, -18.0, 34.0)]],
         pier: (v2(0.0, -164.0), SOUTH, 40.0),
         places: &[("Clapper Landing", v2(0.0, -130.0)), ("Bellspire", v2(0.0, -36.0)), ("The Foundry", v2(-104.0, 66.0)), ("The Great Bell", v2(78.0, 104.0))],
     },
     Isle {
-        name: "Brinefield", kind: Kind::Brine, at: v2(-960.0, 2020.0), size: 640.0, points: 257,
+        name: "Brinefield", kind: Kind::Brine, home: v2(-960.0, 2020.0), size: 640.0, points: 257,
         plots: &[(v2(0.0, -166.0), 30.0, 3.0), (v2(0.0, 156.0), 24.0, 18.0)],
         roads: &[&[v3(0.0, -250.0, 1.7), v3(0.0, -216.0, 2.6), v3(0.0, -166.0, 3.0), v3(0.0, -80.0, 2.9), v3(0.0, 78.0, 5.2), v3(0.0, 100.0, 7.0), v3(0.0, 138.0, 18.0)]],
         pier: (v2(0.0, -212.0), SOUTH, 40.0),
         places: &[("Rakers' End", v2(0.0, -166.0)), ("The Pans", v2(80.0, 6.0)), ("The White Hall", v2(0.0, 156.0))],
     },
     Isle {
-        name: "Ribhaven", kind: Kind::Ribs, at: v2(-1420.0, -1500.0), size: 580.0, points: 217,
+        name: "Ribhaven", kind: Kind::Ribs, home: v2(-1420.0, -1500.0), size: 580.0, points: 217,
         plots: &[(v2(0.0, -150.0), 14.0, 3.0), (v2(-4.0, 142.0), 26.0, 9.0)],
         roads: &[&[v3(0.0, -228.0, 1.7), v3(0.0, -196.0, 2.7), v3(0.0, -150.0, 3.0), v3(9.0, -100.0, 4.0), v3(12.0, -50.0, 5.5), v3(8.0, 0.0, 6.5), v3(0.0, 50.0, 7.5), v3(-4.0, 92.0, 8.5), v3(-4.0, 130.0, 9.0)]],
         pier: (v2(0.0, -192.0), SOUTH, 40.0),
         places: &[("Tail End", v2(0.0, -170.0)), ("Marrow Street", v2(12.0, -40.0)), ("The Jaws", v2(-4.0, 142.0))],
     },
     Isle {
-        name: "Cutlass Cay", kind: Kind::Cutlass, at: v2(-2250.0, -650.0), size: 580.0, points: 233,
+        name: "Cutlass Cay", kind: Kind::Cutlass, home: v2(-2250.0, -650.0), size: 580.0, points: 233,
         plots: &[(v2(0.0, -128.0), 30.0, 3.2), (v2(0.0, 84.0), 40.0, 26.0)],
         roads: &[&[v3(0.0, -224.0, 1.7), v3(0.0, -192.0, 2.7), v3(0.0, -128.0, 3.2), v3(38.0, -92.0, 7.0), v3(66.0, -50.0, 14.0), v3(54.0, -6.0, 20.0), v3(20.0, 14.0, 24.0), v3(0.0, 46.0, 26.0)]],
         pier: (v2(0.0, -188.0), SOUTH, 40.0),
         places: &[("Cutlass Cay", v2(0.0, -150.0)), ("Black Flag Fort", v2(0.0, 84.0)), ("The Grin", v2(0.0, 156.0))],
     },
     Isle {
-        name: "Old Shellback", kind: Kind::Shellback, at: v2(-2300.0, 1250.0), size: 680.0, points: 273,
+        name: "Old Shellback", kind: Kind::Shellback, home: v2(-1874.0, 1246.0), size: 680.0, points: 273,
         plots: &[(v2(0.0, -200.0), 26.0, 3.2), (v2(0.0, 24.0), 13.0, 59.0)],
         roads: &[&[v3(0.0, -262.0, 1.7), v3(0.0, -234.0, 2.7), v3(0.0, -200.0, 3.2), v3(46.0, -172.0, 6.0), v3(86.0, -128.0, 15.0), v3(116.0, -70.0, 27.0), v3(110.0, 0.0, 40.0), v3(72.0, 52.0, 50.0), v3(28.0, 52.0, 58.2), v3(10.0, 37.0, 59.0), v3(0.0, 26.0, 59.0)]],
         pier: (v2(0.0, -230.0), SOUTH, 40.0),
         places: &[("Under-Rim", v2(0.0, -200.0)), ("The Lantern Shell", v2(0.0, 24.0)), ("Its Head", v2(219.0, -243.0))],
     },
     Isle {
-        name: "Petalmere", kind: Kind::Petal, at: v2(150.0, 2650.0), size: 640.0, points: 257,
+        name: "Petalmere", kind: Kind::Petal, home: v2(150.0, 2650.0), size: 640.0, points: 257,
         plots: &[(v2(0.0, -158.0), 28.0, 3.2), (v2(0.0, 84.0), 22.0, 41.0), (crate::more::PONDS[0].0, crate::more::PONDS[0].1, crate::more::PONDS[0].2), (crate::more::PONDS[1].0, crate::more::PONDS[1].1, crate::more::PONDS[1].2), (crate::more::PONDS[2].0, crate::more::PONDS[2].1, crate::more::PONDS[2].2)],
         roads: &[&[v3(0.0, -252.0, 1.7), v3(0.0, -220.0, 2.7), v3(0.0, -158.0, 3.2), v3(8.0, -116.0, 6.0), v3(36.0, -76.0, 14.0), v3(20.0, -34.0, 21.0), v3(-24.0, -14.0, 27.0), v3(-30.0, 28.0, 34.0), v3(0.0, 52.0, 40.0), v3(0.0, 66.0, 41.0)]],
         pier: (v2(0.0, -216.0), SOUTH, 40.0),
         places: &[("Petal Landing", v2(0.0, -158.0)), ("The Six Roofs", v2(0.0, 84.0)), ("Moon Ponds", v2(84.0, -20.0))],
     },
     Isle {
-        name: "Capstead", kind: Kind::Caps, at: v2(2050.0, 1300.0), size: 600.0, points: 241,
+        name: "Capstead", kind: Kind::Caps, home: v2(2050.0, 1300.0), size: 600.0, points: 241,
         plots: &[(v2(0.0, -144.0), 28.0, 3.2), (crate::more::OLD_CAP.0, 26.0, 9.0)],
         roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(10.0, -96.0, 4.5), v3(26.0, -50.0, 6.5), v3(12.0, -4.0, 8.0), v3(0.0, 40.0, 9.0)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
@@ -229,6 +229,11 @@ fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
 }
 
 impl Isle {
+    /// Its middle in the world, now.
+    pub fn at(&self) -> Vec2 {
+        if self.kind == Kind::Shellback { crate::roam::now() } else { self.home }
+    }
+
     /// Metres inland from the shoreline (below 0: out at sea).
     pub fn inland(&self, p: Vec2) -> f32 {
         let a = p.y.atan2(p.x);
@@ -245,7 +250,7 @@ impl Isle {
                 let gate = 1.0 - smooth(0.13, 0.24, (a + std::f32::consts::FRAC_PI_4).abs());
                 wide - (p.length() - middle).abs() - gate * 60.0
             }
-            Kind::Concord => wall_edge(p + self.at) + FOOT * 0.98,
+            Kind::Concord => wall_edge(p + self.at()) + FOOT * 0.98,
             Kind::Halcyon => round(252.0, 2.2, 540) - 26.0 * smooth(-120.0, -250.0, p.y) * smooth(130.0, 40.0, p.x.abs()),
             Kind::Downs => round(270.0, 3.1, 640),
             Kind::Sawtooth => {
@@ -400,7 +405,7 @@ impl Isle {
 
     /// The Great Wall where the citadel is: level on top, a straight cutting for the climb, a quay at the foot.
     fn concord(&self, p: Vec2) -> f32 {
-        let mut h = wall_height(p + self.at);
+        let mut h = wall_height(p + self.at());
         let level = smooth(LIP - 8.0, LIP - 34.0, p.x.abs()).min(smooth(560.0, 470.0, p.y.abs()));
         h += (TOP - h) * level;
         let ramp = TOP + (QUAY - TOP) * ((-LIP - p.x) / FOOT).clamp(0.0, 1.0);
@@ -456,7 +461,7 @@ impl Isle {
 
 /// The isle nearest a place in the world.
 pub fn nearest(p: Vec2) -> usize {
-    let off = |i: &Isle| p.distance(i.at) - i.size * 0.5;
+    let off = |i: &Isle| p.distance(i.at()) - i.size * 0.5;
     (0..ISLES.len()).min_by(|&a, &b| off(&ISLES[a]).total_cmp(&off(&ISLES[b]))).unwrap_or(0)
 }
 
@@ -464,14 +469,14 @@ pub fn nearest(p: Vec2) -> usize {
 
 /// The Wall's middle line (x) at `y` in the world: straight at the citadel, winding away from it.
 pub fn wall_line(y: f32) -> f32 {
-    let far = y - ISLES[5].at.y;
+    let far = y - ISLES[5].at().y;
     let k = smooth(650.0, 2600.0, far.abs());
-    ISLES[5].at.x + k * ((fbm(Vec2::new(y / 2600.0, 3.3), 611) - 0.5) * 1500.0 + (far.abs() - 650.0).max(0.0) * 0.05)
+    ISLES[5].at().x + k * ((fbm(Vec2::new(y / 2600.0, 3.3), 611) - 0.5) * 1500.0 + (far.abs() - 650.0).max(0.0) * 0.05)
 }
 
 /// Metres in from the edge of its top (below 0: down the cliffs).
 pub fn wall_edge(p: Vec2) -> f32 {
-    let far = smooth(420.0, 1100.0, (p.y - ISLES[5].at.y).abs());
+    let far = smooth(420.0, 1100.0, (p.y - ISLES[5].at().y).abs());
     let side = if p.x > wall_line(p.y) { 7.0 } else { 0.0 };
     // buttresses and gullies
     let ribs = (fbm(Vec2::new(p.y / 210.0, side), 621) - 0.5) * (50.0 + 190.0 * far) + (noise(Vec2::new(p.y / 31.0, side + 0.5), 631) - 0.5) * 42.0 + (noise(Vec2::new(p.y / 12.0, side + 0.5), 641) - 0.5) * 12.0;
@@ -480,7 +485,7 @@ pub fn wall_edge(p: Vec2) -> f32 {
 
 pub fn wall_height(p: Vec2) -> f32 {
     let d = wall_edge(p);
-    let far = smooth(520.0, 1500.0, (p.y - ISLES[5].at.y).abs());
+    let far = smooth(520.0, 1500.0, (p.y - ISLES[5].at().y).abs());
     // peaks along the top, away from the citadel
     let ridge = 1.0 - (fbm(Vec2::new(p.x / 420.0, p.y / 420.0), 651) * 2.0 - 1.0).abs();
     let top = TOP + far * (ridge * 330.0 - 130.0) * smooth(0.0, 260.0, d);
