@@ -597,6 +597,7 @@ fn only_a_shipwright_can_work_at_the_bench() {
 fn gather(g: &mut Game, isle: usize) {
     for n in (0..crate::bench::PILES.len()).filter(|n| crate::bench::PILES[*n].1 == isle) {
         visit(g, Who::Pile(n as u8));
+        assert!(at(g).z > 1.4, "pile {n} is at the water's edge: {:?}", at(g));
         assert!(!play(g).story.pile_there(n), "gathered {n}");
     }
 }

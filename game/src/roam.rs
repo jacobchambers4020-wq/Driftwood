@@ -47,15 +47,29 @@ pub fn along(mut s: f32) -> Vec2 {
 }
 
 /// Where it is now: both numbers in one, so nobody ever reads half of a move.
+#[cfg(not(test))]
 static NOW: AtomicU64 = AtomicU64::new(0);
+// (tests run side by side, each with a turtle of its own)
+#[cfg(test)]
+thread_local!(static NOW: AtomicU64 = const { AtomicU64::new(0) });
+
+#[cfg(not(test))]
+fn cell<T>(f: impl FnOnce(&AtomicU64) -> T) -> T {
+    f(&NOW)
+}
+#[cfg(test)]
+fn cell<T>(f: impl FnOnce(&AtomicU64) -> T) -> T {
+    NOW.with(f)
+}
 
 pub fn now() -> Vec2 {
-    let n = NOW.load(Ordering::Relaxed);
+    let n = cell(|c| c.load(Ordering::Relaxed));
     if n == 0 { along(FIRST) } else { Vec2::new(f32::from_bits((n >> 32) as u32), f32::from_bits(n as u32)) }
 }
 
 fn set(p: Vec2) {
-    NOW.store((p.x.to_bits() as u64) << 32 | p.y.to_bits() as u64, Ordering::Relaxed);
+    let n = (p.x.to_bits() as u64) << 32 | p.y.to_bits() as u64;
+    cell(|c| c.store(n, Ordering::Relaxed));
 }
 
 pub struct Roams {
