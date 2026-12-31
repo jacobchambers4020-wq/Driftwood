@@ -9,7 +9,7 @@ use hearth_render::{Renderer, TextureId};
 use hearth_world::{Entity, Time, Transform, World};
 
 /// Cells a side in an isle's shore map.
-const N: usize = 640;
+const N: usize = 900;
 
 /// How deep it is round an isle, and how far off the shore.
 pub struct Shore {
@@ -22,12 +22,12 @@ pub struct Shore {
 
 impl Shore {
     pub fn new(land: &Land, isle: usize) -> Shore {
-        let wide = land.isle.size + 320.0;
+        let wide = land.isle.span() + 320.0;
         let cell = wide / N as f32;
         let mut deep = vec![0.0f32; N * N];
         for (i, d) in deep.iter_mut().enumerate() {
-            let p = (Vec2::new((i % N) as f32 + 0.5, (i / N) as f32 + 0.5) / N as f32 - 0.5) * wide;
-            let inside = p.abs().max_element() < land.isle.size * 0.5;
+            let p = (Vec2::new((i % N) as f32 + 0.5, (i / N) as f32 + 0.5) / N as f32 - 0.5) * wide + land.isle.mid();
+            let inside = land.isle.within(p);
             *d = if inside { -land.at(p) } else { -crate::isles::wall_height(p + land.isle.at()).max(land.isle.height(p)) };
         }
         // how far it is to dry land: passed along from cell to cell, there and back
@@ -50,7 +50,7 @@ impl Shore {
             let k = smooth(60.0, 4.0, e);
             [deep[i].max(0.0) * (1.0 - k) + 40.0 * k, off[i].min(400.0) * (1.0 - k) + 300.0 * k]
         }).collect();
-        Shore { mid: land.isle.at(), wide, cells, map: None, isle }
+        Shore { mid: land.isle.middle(), wide, cells, map: None, isle }
     }
 
     pub fn upload(&mut self, r: &mut Renderer) -> Result<(), String> {
@@ -103,7 +103,7 @@ pub fn rough(w: &World) -> f32 {
 
 /// How far out in the open a place is (0 by any isle, 1 well out).
 pub fn out(p: Vec2) -> f32 {
-    let off = crate::isles::ISLES.iter().map(|i| p.distance(i.at()) - i.size * 0.5).fold(f32::MAX, f32::min);
+    let off = crate::isles::ISLES.iter().map(|i| p.distance(i.middle()) - i.span() * 0.5).fold(f32::MAX, f32::min);
     crate::land::smooth(90.0, 330.0, off)
 }
 
@@ -166,6 +166,9 @@ pub fn system(w: &mut World) {
     settle(w);
     let mut water = water(w);
     let Some(s) = w.remove_resource::<Sea>() else {
+        // (the small card's sea is a sheet that goes along with you)
+        let eye = w.resource::<crate::play::Play>().and_then(|p| w.get::<Transform>(p.captain)).map_or(Vec2::ZERO, |t| t.translation.truncate());
+        water.center = ((eye / 500.0).round() * 500.0).extend(0.0);
         w.insert_resource(MoreWater(vec![water]));
         return;
     };

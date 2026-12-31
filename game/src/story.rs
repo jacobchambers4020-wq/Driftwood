@@ -188,7 +188,7 @@ impl Thing {
     }
 }
 
-pub static LOCALS: [Local; 181] = [
+pub static LOCALS: [Local; 209] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -373,6 +373,35 @@ pub static LOCALS: [Local; 181] = [
     Local { name: "Clang", part: "clang", isle: 34, at: [7.4, -78.7], z: None, yaw: 1.57, like: Who::Merchant, kin: Kin::Eel },
     Local { name: "Feather Nell", part: "nell", isle: 34, at: [-7.4, -65.3], z: None, yaw: -1.57, like: Who::Merchant, kin: Kin::Human },
     Local { name: "Tarry Bob", part: "bob", isle: 34, at: [7.4, -33.7], z: None, yaw: 1.57, like: Who::Merchant, kin: Kin::Reef },
+    // up in the land behind, one in each isle's first hamlet (`wilds.rs`)
+    Local { name: "Farmer Ruck", part: "ruck", isle: 0, at: [332.8, 344.6], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Shark },
+    Local { name: "Widow Tern", part: "tern", isle: 1, at: [-180.5, 97.6], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Ashby", part: "ashby", isle: 2, at: [640.8, 450.3], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Old Bracken", part: "bracken", isle: 4, at: [-95.9, 845.1], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Goodwife Penn", part: "penn", isle: 6, at: [11.8, 1103.1], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Hob Furrow", part: "furrow", isle: 7, at: [260.0, 323.5], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Shard", part: "shardy", isle: 8, at: [283.3, 320.5], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Eel },
+    Local { name: "Coral Jen", part: "jen", isle: 10, at: [-444.4, 796.7], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Octopus },
+    Local { name: "Pinch of Salt", part: "pinchy", isle: 12, at: [-296.9, 938.9], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Dune Marrow", part: "dune", isle: 13, at: [18.5, 522.2], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Hermit Skully", part: "skully", isle: 14, at: [-419.6, 206.8], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Petal Wen", part: "petal", isle: 16, at: [51.3, 600.2], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Stalk", part: "stalk", isle: 17, at: [-239.7, 904.4], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Windle", part: "windle", isle: 19, at: [-330.4, 613.0], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Loam", part: "loam", isle: 20, at: [25.3, 517.3], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Macaw },
+    Local { name: "Digger Orr", part: "orr", isle: 21, at: [-433.1, 802.7], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Downy Bess", part: "downy", isle: 23, at: [532.2, 354.6], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Crag", part: "crag", isle: 24, at: [420.0, 259.5], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Raven },
+    Local { name: "Echo", part: "echo", isle: 25, at: [355.1, 69.3], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Macaw },
+    Local { name: "Sandy Pane", part: "pane", isle: 26, at: [501.0, 468.2], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Drip", part: "drip", isle: 27, at: [423.7, 760.7], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Puffer },
+    Local { name: "Reed", part: "reedy", isle: 28, at: [-129.3, 592.3], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Shepherd Quill", part: "shep", isle: 29, at: [-52.5, 897.1], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Hawk },
+    Local { name: "Clover Ann", part: "clover", isle: 30, at: [-503.6, 553.8], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Gusty", part: "gusty", isle: 31, at: [318.5, 413.3], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Hawk },
+    Local { name: "Russet", part: "russet", isle: 32, at: [110.0, 1217.0], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Trinket", part: "trinket", isle: 33, at: [-273.5, 492.0], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Raven },
+    Local { name: "Creeper Moss", part: "creeper", isle: 9, at: [355.4, 437.9], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Eel },
 ];
 
 impl Who {

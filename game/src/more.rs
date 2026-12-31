@@ -441,6 +441,23 @@ pub fn petalmere(p: &mut Place, land: &Land) {
 const CAPS: [Surface; 4] = [Surface::Terracotta, Surface::Shutter, Surface::Gold, Surface::Slate];
 
 /// A mushroom `h` tall: its stem `r` at the foot, its cap `wide` from the middle. `home`: which way its door is, if somebody lives in it.
+/// Mushrooms over all the land behind Capstead, some as high as a house, some up to the knee.
+pub fn caps(p: &mut Place, land: &Land) {
+    let mut b = Builder::new();
+    let i = land.isle;
+    let mut n = 0;
+    for t in 0..9000 {
+        if n >= 130 { break }
+        let h = |k: i32| hash(t, k, 1690);
+        let q = (Vec2::new(h(1), h(2)) - 0.5) * i.span() + i.mid();
+        if i.core(q) > -20.0 || land.inland(q) < 14.0 || land.at(q) < 2.6 || land.road(q).0 < 9.0 || land.plot(q) < 8.0 || land.slope(q).length() > 0.5 { continue }
+        n += 1;
+        let tall = 2.0 + 11.0 * h(3).powi(3);
+        mushroom(&mut b, land.on(q), tall, tall * 0.10 + 0.12, tall * (0.42 + 0.2 * h(4)), None, t);
+    }
+    p.add(b.finish(), Mat4::IDENTITY, true);
+}
+
 fn mushroom(b: &mut Builder, c: Vec3, h: f32, r: f32, wide: f32, home: Option<f32>, k: i32) {
     let v = |n: i32| hash(k, n, 880);
     let lean = if home.is_some() || r > 5.0 { Vec2::ZERO } else { Vec2::from_angle(v(1) * TAU) * h * 0.10 };

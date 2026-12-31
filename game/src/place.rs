@@ -98,7 +98,12 @@ impl Place {
     }
 
     pub fn add(&mut self, b: Building, at: Mat4, solid: bool) {
-        for (s, m) in b.parts {
+        for (s, mut m) in b.parts {
+            // (a corner that isn't a number would send rays astray all round it)
+            if m.vertices.iter().any(|v| !Vec3::from(v.pos).is_finite()) {
+                m.indices = m.indices.chunks_exact(3).filter(|t| t.iter().all(|k| Vec3::from(m.vertices[*k as usize].pos).is_finite())).flatten().copied().collect();
+                for v in m.vertices.iter_mut().filter(|v| !Vec3::from(v.pos).is_finite()) { v.pos = [0.0; 3] }
+            }
             let bone = self.bony && s == Surface::Banner;
             if bone { self.parts.push((s, std::mem::take(&mut self.bones))) }
             let i = if bone { Some(self.parts.len() - 1) } else { self.parts.iter().position(|(k, _)| *k == s) }.unwrap_or_else(|| { self.parts.push((s, MeshData::default())); self.parts.len() - 1 });
@@ -114,6 +119,13 @@ impl Place {
             self.solid.0.extend(m.vertices.iter().map(|v| at.transform_point3(v.pos.into())));
             self.solid.1.extend(m.indices.chunks_exact(3).filter(|t| t[0] != t[1] && t[1] != t[2] && t[0] != t[2]).map(|t| [base + t[0], base + t[1], base + t[2]]));
         }
+    }
+
+    /// The same for one tree among thousands: four sides and no more.
+    pub fn stem(&mut self, at: Vec3, r: f32, h: f32) {
+        let base = self.solid.0.len() as u32;
+        for z in [0.0, h] { for (x, y) in [(-r, -r), (r, -r), (r, r), (-r, r)] { self.solid.0.push(at + Vec3::new(x, y, z)) } }
+        for k in 0..4u32 { let j = (k + 1) % 4; self.solid.1.extend([[base + k, base + j, base + j + 4], [base + k, base + j + 4, base + k + 4]]) }
     }
 
     /// A thin upright post nobody can walk through (a palm's trunk).
@@ -283,16 +295,17 @@ impl Place {
             p.post(at - Vec3::Z * 0.3, 0.24, 3.5);
         }
         crate::camps::build(&mut p, land);
+        crate::wilds::build(&mut p, land);
         p
     }
 
     /// The solid world: the ground and everything built on it.
     pub fn solid(&self, w: &mut World, land: &Land) {
-        let n = land.isle.points as u32;
-        let at = Transform::at(land.isle.at().extend(0.0));
+        let n = land.isle.grid() as u32;
+        let at = Transform::at(land.isle.middle().extend(0.0));
         let g = w.spawn_named("Ground", at);
         w.insert(g, Body::Fixed);
-        w.insert(g, Shape::new(ShapeKind::Heights { columns: n, rows: n, heights: land.heights.clone(), size: Vec2::splat(land.isle.size) }));
+        w.insert(g, Shape::new(ShapeKind::Heights { columns: n, rows: n, heights: land.heights.clone(), size: Vec2::splat(land.isle.span()) }));
         if !self.slim {
             solid(w, land.isle, self.solid.clone());
         }
@@ -349,13 +362,13 @@ impl Ready {
         let isle = land.isle;
         let at = isle.at().extend(0.0);
         let picture = painted(n).filter(|_| low).unwrap_or_else(|| {
-            let fine = if low { 1024 } else if n == 0 || n == crate::sky::SKY { 3072 } else { 2048 };
+            let fine = if low { 1024 } else if isle.wild().is_some() { 4096 } else if n == 0 || n == crate::sky::SKY { 3072 } else { 2048 };
             (land.picture(fine), fine as u32, fine as u32)
         });
         let on_the_side = sender.is_some();
         let sent = sender.and_then(|s| s.texture(&picture.0, picture.1, picture.2, None).ok());
-        let (flat, steep) = land.mesh(if low { ((isle.size / 3.0) as usize).min(isle.points) } else { isle.points }, low);
-        let ground = [flat, steep].map(|m| pieces(&m, (isle.size / 7.0).max(62.0)));
+        let (flat, steep) = land.mesh(if low { ((isle.span() / 4.0) as usize).min(isle.grid()) } else { isle.grid() }, low);
+        let ground = [flat, steep].map(|m| pieces(&m, (isle.span() / 14.0).max(62.0)));
         // (in pieces on a small card, so what's behind you or behind the hill costs nothing)
         let parts = p.parts.iter().flat_map(|(kind, m)| pieces(m, (isle.size / 6.0).max(70.0)).into_iter().map(move |m| (*kind, m))).collect();
         // grass: tufts where the ground is green, thickest off the paths
@@ -374,6 +387,18 @@ impl Ready {
             if h > 2.3 && h < most && land.slope(q).length() < 0.6 && land.road(q).0 > 2.6 && !(isle.kind == Kind::Brine && crate::far::pan(q).is_some()) && (isle.kind == Kind::Driftwood && q.distance(VILLAGE) > 13.0 || isle.kind != Kind::Driftwood && land.plot(q) > if isle.kind == Kind::Halcyon { 1.0 } else { -8.0 }) && !(isle.kind == Kind::Driftwood && q.distance(FORT) < 40.0 && (q - FORT).abs().max_element() < 29.0) {
                 let k = hash(i, 3, 50);
                 tufts.push(Mat4::from_translation(at) * Mat4::from_scale_rotation_translation(Vec3::new(1.0, 1.0, 0.7 + k * 0.7), Quat::from_rotation_z(k * TAU * 7.0), land.on(q)));
+            }
+        }
+        if isle.wild().is_some() && isle.kind != Kind::Ribs && isle.kind != Kind::Glass {
+            let (span, mid) = (isle.span(), isle.mid());
+            let top = if matches!(isle.kind, Kind::Cinder | Kind::Sawtooth) { 24.0 } else { 90.0 };
+            for i in 0..(span * span * if low { 0.36 } else { 0.8 }) as i32 {
+                let q = (Vec2::new(hash(i, 1, 58), hash(i, 2, 58)) - 0.5) * span + mid;
+                if fbm(q / 12.0, 51) <= 0.36 { continue }
+                let h = land.at(q);
+                if h < 2.3 || h > top || isle.core(q) > -8.0 || land.slope(q).length() > 0.6 || crate::wilds::trodden(isle, q) < 2.6 || crate::wilds::clear(isle, q) < -8.0 { continue }
+                let k = hash(i, 3, 58);
+                tufts.push(Mat4::from_translation(at) * Mat4::from_scale_rotation_translation(Vec3::new(1.15, 1.15, 0.8 + k * 0.8), Quat::from_rotation_z(k * TAU * 7.0), land.on(q)));
             }
         }
         Ready { picture, sent, ground, parts, grass: tufts, little: (0..if low { 0 } else { 7 }).map(|k| scattered(land, k).into_iter().map(|m| Mat4::from_translation(at) * m).collect()).collect(), shore: (!low).then(|| crate::sea::Shore::new(land, n)), craft: if on_the_side { crate::craft::read_all(p.afloat.iter().map(|a| a.0)) } else { Default::default() } }
@@ -435,6 +460,7 @@ pub fn sights(w: &mut World) {
 
 /// An isle's painted ground for small laptops (its shadows already in it), if it's been made (`DRIFTWOOD_BAKE`).
 pub fn painted(n: usize) -> Option<(Vec<u8>, u32, u32)> {
+    if std::env::var_os("DRIFTWOOD_BARE").is_some() { return None }
     let p = image::open(crate::body::data(&format!("ground_low_{n}.jpg"))).ok()?.to_rgba8();
     let (w, h) = p.dimensions();
     Some((p.into_raw(), w, h))
@@ -736,7 +762,7 @@ impl Kit {
         let at = isle.at().extend(0.0);
         // (honey-coloured in the south)
         let cliff = match isle.kind { Kind::Peaks | Kind::Kites | Kind::Spires | Kind::Loft => Material { color: [1.34, 1.12, 0.84, 1.0], ..self.cliff }, Kind::Thunder => Material { color: [0.46, 0.46, 0.54, 1.0], ..self.cliff }, _ => self.cliff };
-        let mut s = Sight { at: isle.at(), reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
+        let mut s = Sight { at: isle.middle(), reach: isle.span() * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
         let mut put = |w: &mut World, r: &mut Renderer, close: bool, name: &str, m: &MeshData, material: Material| -> Result<(), String> {
             if m.indices.is_empty() || !(if close { near } else { far }) {
                 return Ok(());
@@ -775,7 +801,7 @@ impl Kit {
             }
         }
         if far {
-        let (flat, steep) = land.mesh((isle.size / if matches!(isle.kind, Kind::Peaks | Kind::Kites | Kind::Thunder | Kind::Spires | Kind::Loft) { 7.0 } else { 14.0 }).max(40.0) as usize, true);
+        let (flat, steep) = land.mesh((isle.span() / if matches!(isle.kind, Kind::Peaks | Kind::Kites | Kind::Thunder | Kind::Spires | Kind::Loft) { 7.0 } else { 15.0 }).max(40.0) as usize, true);
         put(w, r, false, "Ground from afar", &flat, Material { shader: None, texture: small.or(ground.texture), ..ground })?;
         put(w, r, false, "Cliffs from afar", &steep, cliff)?;
         }
@@ -791,6 +817,8 @@ impl Kit {
         }
         // from out at sea: roofs, walls and masts, not their trim
         for (kind, m) in &p.skyline {
+            // (what's under a metre can't be seen from there)
+            let m = &coarse(m, if low { 1.3 } else { 0.8 });
             let material = self.surface(r, *kind, tint(isle.kind))?;
             put(w, r, false, &format!("Built {kind:?} from afar"), m, material)?;
         }
@@ -838,7 +866,7 @@ impl Kit {
                 }
                 s.copies.push(Instanced { mesh, material, set, max_distance: near, min_distance: 0.0, crowd: None });
                 if low {
-                    s.copies.push(Instanced { mesh: less, material, set, max_distance: 520.0, min_distance: near, crowd: None });
+                    s.copies.push(Instanced { mesh: less, material, set, max_distance: if std::env::var_os("DRIFTWOOD_FAR").is_some() { 4000.0 } else { 520.0 }, min_distance: near, crowd: None });
                 }
             }
         }
@@ -1373,11 +1401,12 @@ fn tree(r: &mut Renderer, shape: usize) -> Result<Vec<(MeshData, Material)>, Str
 pub fn sea() -> Water {
     if crate::low() {
         // small waves only: the open sea's real swell costs a small card more than the whole island
-        return Water { center: Vec3::ZERO, size: [44000.0, 44000.0], absorb: [0.55, 0.13, 0.065], color: [0.006, 0.085, 0.15], roughness: 0.14, ripples: 0.9, ripple_size: 3.2, flow: [0.5, 0.25], refraction: 0.0, reflections: 0.0, caustics: 0.0, planar: false, foam: 0.5, ocean: None, ..Water::default() };
+        // (a sheet that goes along with you: one as wide as the world lay metres too high or low at its far ends)
+        return Water { center: Vec3::ZERO, size: [34000.0, 34000.0], absorb: [0.55, 0.13, 0.065], color: [0.006, 0.085, 0.15], roughness: 0.14, ripples: 0.9, ripple_size: 3.2, flow: [0.5, 0.25], refraction: 0.0, reflections: 0.0, caustics: 0.0, planar: false, foam: 0.5, ocean: None, ..Water::default() };
     }
     // (flat: the engine bends it from the middle of the map, which laid it 7 m too low in the South Sea)
     // clear tropical water: turquoise over sand, deep blue further out
-    Water { center: Vec3::ZERO, size: [48_000.0, 48_000.0], absorb: [0.36, 0.062, 0.042], color: [0.004, 0.060, 0.095], roughness: 0.06, ripples: 0.8, ripple_size: 1.6, refraction: 0.45, reflections: 1.0, caustics: 0.75, foam: 0.40, planar: false, ocean: Some(Ocean { height: 0.55, wind: 1.2, open: 0.6, round: 0.0, ..Ocean::default() }), ..Water::default() }
+    Water { center: Vec3::ZERO, size: [96_000.0, 96_000.0], absorb: [0.36, 0.062, 0.042], color: [0.004, 0.060, 0.095], roughness: 0.06, ripples: 0.8, ripple_size: 1.6, refraction: 0.45, reflections: 1.0, caustics: 0.75, foam: 0.40, planar: false, ocean: Some(Ocean { height: 0.55, wind: 1.2, open: 0.6, round: 0.0, ..Ocean::default() }), ..Water::default() }
 }
 
 /// A cargo cart on its side: one wheel on, one lying by it, its crates burst open. About 3 m long.
@@ -1406,6 +1435,18 @@ fn cart() -> Building {
         b.boxr(Surface::Door, Vec3::new(x, y, z), Vec3::new(0.62, 0.52, 0.48), Quat::from_rotation_z(k as f32 * 0.8) * Quat::from_rotation_x(k as f32 * 0.25));
     }
     b.finish()
+}
+
+/// What there is of a mesh in triangles with a side at least so long, and only the corners those use.
+fn coarse(m: &MeshData, least: f32) -> MeshData {
+    let mut out = MeshData::default();
+    let mut was = std::collections::HashMap::new();
+    for t in m.indices.chunks_exact(3) {
+        let p = [t[0], t[1], t[2]].map(|k| Vec3::from(m.vertices[k as usize].pos));
+        if p[0].distance(p[1]).max(p[1].distance(p[2])).max(p[2].distance(p[0])) < least { continue }
+        for k in t { let n = *was.entry(*k).or_insert_with(|| { out.vertices.push(m.vertices[*k as usize]); out.vertices.len() as u32 - 1 }); out.indices.push(n) }
+    }
+    out
 }
 
 /// A mesh in squares `size` metres across, each only the corners it uses.

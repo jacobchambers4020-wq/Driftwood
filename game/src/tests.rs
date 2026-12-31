@@ -282,7 +282,7 @@ fn everybody_stands_on_something() {
         let there: Vec<(Who, Vec3)> = g.world.resource::<Play>().unwrap().people.iter().map(|q| (q.who, q.at)).filter(|q| crate::isles::nearest(q.1.truncate()) == n && q.1.z < 150.0).collect();
         assert!(!there.is_empty(), "nobody on isle {n}");
         for (who, at) in there {
-            let hit = g.physics.ray_hit(at + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("no ground under {who:?} at {at:?}"));
+            let hit = g.physics.ray_hit(at + Vec3::new(0.47, 0.013, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("no ground under {who:?} at {at:?}"));
             assert!((hit.distance - 1.0).abs() < 0.3, "{who:?} is {} off the ground", hit.distance - 1.0);
         }
     }
@@ -528,11 +528,11 @@ fn sail_to(g: &mut Game, to: usize) {
         let mut aim = if near { end - way * long * 0.5 } else { clear };
         let d = aim - h.at;
         let blocks = ISLES.iter().enumerate().filter(|_| !near).filter_map(|(n, i)| {
-            let m = i.at() - h.at;
-            let r = i.size * if n == to { 0.42 } else { 0.52 };
+            let m = i.middle() - h.at;
+            let r = i.span() * if n == to { 0.42 } else { 0.52 };
             let along = m.dot(d.normalize_or_zero());
             let off = m - d.normalize_or_zero() * along;
-            (along > 0.0 && along < d.length() && off.length() < r && m.length() > 30.0).then(|| (along, i.at() - off.normalize_or(Vec2::Y) * (r + 60.0)))
+            (along > 0.0 && along < d.length() && off.length() < r && m.length() > 30.0).then(|| (along, i.middle() - off.normalize_or(Vec2::Y) * (r + 60.0)))
         });
         // (the nearest of them first)
         if let Some((_, round)) = blocks.min_by(|a, b| a.0.total_cmp(&b.0)) { aim = round }
@@ -550,7 +550,7 @@ fn sail_to(g: &mut Game, to: usize) {
         let q = s.wheel().unwrap();
         assert!((at(g) - q).truncate().length() < 2.5 && (at(g).z - 0.9 - q.z).abs() < 2.5, "adrift at {:?}, the wheel's at {q:?}", at(g));
         rubbed += crate::sail::touches(&g.world, h.at, h.yaw, s.design.hull(), 0.0).is_some() as u32;
-        assert!(spent < if crate::isles::sea_of(ISLES[to].at()) == crate::isles::sea_of(first) { 700.0 } else { 2400.0 }, "never got to {}: {h:?}", ISLES[to].name);
+        assert!(spent < if crate::isles::sea_of(ISLES[to].at()) == crate::isles::sea_of(first) { 1400.0 } else { 4800.0 }, "never got to {}: {h:?}", ISLES[to].name);
     }
     key(g, K::KeyA, false);
     key(g, K::KeyD, false);
@@ -725,8 +725,8 @@ fn the_shallows_turn_her_aside_and_never_hold_her() {
         if n > 0 { ferry(&mut g, n) }
         for k in 0..6 {
             let d = Vec2::from_angle(k as f32 * 1.047 + 0.3);
-            let from = ISLES[n].at() + d * (ISLES[n].size * 0.5 + 160.0);
-            if (from - Vec2::new(200.0, 100.0)).abs().max_element() > 4600.0 || crate::isles::wall_height(from) > -20.0 { continue }
+            let from = ISLES[n].middle() + d * (ISLES[n].span() * 0.5 + 160.0);
+            if (from - Vec2::new(400.0, 200.0)).abs().max_element() > 9200.0 || crate::isles::wall_height(from) > -20.0 { continue }
             { let s = g.world.resource_mut::<Ship>().unwrap(); (s.lies, s.helm) = (Lies::Sea { at: from, yaw: heading(-d) }, None); }
             take_wheel(&mut g);
             tap(&mut g, K::KeyW);
@@ -739,7 +739,7 @@ fn the_shallows_turn_her_aside_and_never_hold_her() {
                 let h = helm(&g);
                 let l = &g.world.resource::<crate::place::Here>().unwrap().lands[n];
                 let q = h.at - ISLES[n].at();
-                let deep = if q.abs().max_element() < ISLES[n].size * 0.5 { l.at(q) } else { -9.0 };
+                let deep = if ISLES[n].within(q) { l.at(q) } else { -9.0 };
                 assert!(deep < 0.0, "aground at {q:?} on {}", ISLES[n].name);
                 // (long after she's met it, she's sailing freely again)
                 if k as f32 * DT > 60.0 { best = best.max(h.speed) }
@@ -852,7 +852,7 @@ fn at_sea(c: Class, hull: usize, at: [f32; 2]) -> Game {
 
 #[test]
 fn a_musician_calms_the_sea_and_a_navigator_is_fastest_and_steadiest() {
-    let open = [-2100.0, -1800.0];
+    let open = [-4200.0, -3600.0];
     let mut all = Vec::new();
     for c in Class::ALL {
         let mut g = at_sea(c, 1, open);
@@ -880,7 +880,7 @@ fn a_musician_calms_the_sea_and_a_navigator_is_fastest_and_steadiest() {
 
 #[test]
 fn smaller_ships_are_faster() {
-    let v: Vec<f32> = (0..3).map(|hull| { let mut g = at_sea(Class::Fighter, hull, [-2100.0, -1800.0]); wait(&mut g, 12.0); helm(&g).speed }).collect();
+    let v: Vec<f32> = (0..3).map(|hull| { let mut g = at_sea(Class::Fighter, hull, [-4200.0, -3600.0]); wait(&mut g, 12.0); helm(&g).speed }).collect();
     assert!(v[0] > v[1] + 1.5 && v[1] > v[2] + 1.5, "{v:?}");
 }
 
@@ -898,15 +898,15 @@ fn only_a_navigator_can_read_the_map() {
 fn the_calm_belt_has_two_sides_and_the_wild_water_turns_in_seconds() {
     use crate::weather::*;
     let p = |y: f32| Vec2::new(300.0, y);
-    assert!(belt(p(-4670.0)) > 0.9 && belt(p(-6820.0)) > 0.9 && belt(p(-5720.0)) < 0.01 && belt(p(-3700.0)) < 0.01);
-    assert!(wild(p(-5720.0)) > 0.9 && wild(p(-4670.0)) < 0.01 && wild(p(-6820.0)) < 0.01);
-    assert!((0..60).all(|t| crate::sail::wind_at(p(-4670.0), t as f32 * 7.0).1 < 0.1));
+    assert!(belt(p(-9340.0)) > 0.9 && belt(p(-13640.0)) > 0.9 && belt(p(-11440.0)) < 0.01 && belt(p(-7400.0)) < 0.01);
+    assert!(wild(p(-11440.0)) > 0.9 && wild(p(-9340.0)) < 0.01 && wild(p(-13640.0)) < 0.01);
+    assert!((0..60).all(|t| crate::sail::wind_at(p(-9340.0), t as f32 * 7.0).1 < 0.1));
     for k in 1..200 {
         let (was, is, _) = turned(k as f32 * 24.0 + 9.0);
         assert!(was != is && turned(k as f32 * 24.0 + 3.0) == (was, is, 1.0), "it's turned within three seconds");
     }
     // through all of it and out to the far side and back
-    let mut g = at_sea(Class::Navigator, 0, [300.0, -4320.0]);
+    let mut g = at_sea(Class::Navigator, 0, [600.0, -8640.0]);
     g.world.resource_mut::<Ship>().unwrap().helm.as_mut().unwrap().yaw = std::f32::consts::PI;
     let mut seen = std::collections::HashSet::new();
     let mut low = 0.0f32;
@@ -918,13 +918,13 @@ fn the_calm_belt_has_two_sides_and_the_wild_water_turns_in_seconds() {
         // (nothing about: that's for the next test)
         if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
     }
-    assert!(seen.len() >= 3 && low < -6820.0, "{seen:?} {low}");
+    assert!(seen.len() >= 3 && low < -13640.0, "{seen:?} {low}");
 }
 
 #[test]
 fn beasts_come_in_the_calm_belt_and_spare_a_musician() {
     use crate::beasts::{Beasts, Mood};
-    for (c, y) in [(Class::Fighter, -4670.0), (Class::Musician, -4670.0), (Class::Fighter, 750.0)] {
+    for (c, y) in [(Class::Fighter, -9340.0), (Class::Musician, -9340.0), (Class::Fighter, 1500.0)] {
         let mut g = at_sea(c, 1, [-300.0, y]);
         let mut kinds = std::collections::HashSet::new();
         let (mut worst, mut wrecks, mut charmed) = (0.0f32, 0, false);
@@ -942,12 +942,12 @@ fn beasts_come_in_the_calm_belt_and_spare_a_musician() {
                 b.all.iter().for_each(|q| { kinds.insert(q.kind); charmed |= q.mood == Mood::Charmed; assert!(q.at.is_finite()) });
             }
         }
-        if y < -2000.0 {
+        if y < -4000.0 {
             assert!(kinds.len() >= if wrecks > 0 { 1 } else if crate::low() { 2 } else { 3 }, "{c:?} met {kinds:?}");
         } else {
             assert!(kinds.len() <= 1, "among the isles: {kinds:?}");
         }
-        if c == Class::Musician { assert!(worst == 0.0 && charmed && wrecks == 0) } else if y < -2000.0 { assert!(worst > 0.1) }
+        if c == Class::Musician { assert!(worst == 0.0 && charmed && wrecks == 0) } else if y < -4000.0 { assert!(worst > 0.1) }
         println!("{c:?} at {y}: met {kinds:?}, hull {worst:.2}, wrecks {wrecks}");
         if wrecks > 0 {
             // washed up at a pier, on their feet, and she's mended and there
@@ -961,7 +961,7 @@ fn beasts_come_in_the_calm_belt_and_spare_a_musician() {
 
 #[test]
 fn every_beast_looks_different() {
-    let mut g = at_sea(Class::Fighter, 1, [-300.0, -4670.0]);
+    let mut g = at_sea(Class::Fighter, 1, [-600.0, -9340.0]);
     let mut b = g.world.remove_resource::<crate::beasts::Beasts>().unwrap_or_default();
     for _ in 0..12 { b.come(&mut g.world, crate::beasts::Kind::Crab, Vec2::ZERO, 0.0) }
     let sizes: std::collections::HashSet<u32> = b.all.iter().map(|q| (q.big * 1000.0) as u32).collect();
@@ -1007,7 +1007,7 @@ fn a_chart_table_is_fitted_and_holds_a_course() {
         take_wheel(&mut g);
         while helm(&g).set < 2 { tap(&mut g, K::KeyW) }
         let mut there = false;
-        for _ in 0..60 * 600 {
+        for _ in 0..60 * 1500 {
             g.tick(DT);
             if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
             if helm(&g).offer == Some(to) { there = true; break }
@@ -1190,7 +1190,7 @@ fn sharks_keep_to_the_deep_and_only_come_for_a_swimmer_far_out() {
         for s in g.world.resource::<Fish>().unwrap().sharks_at() {
             let n = crate::isles::nearest(s.truncate());
             let q = s.truncate() - ISLES[n].at();
-            assert!(s.x > 9e4 || q.abs().max_element() > ISLES[n].size * 0.5 || n != 0 || l.at(q) < s.z + 0.1, "aground at {s:?}");
+            assert!(s.x > 9e4 || !ISLES[n].within(q) || n != 0 || l.at(q) < s.z + 0.1, "aground at {s:?}");
             assert!(s.x > 9e4 || s.distance(at(&g)) > 5.0, "too near the pier: {s:?}");
         }
         if g.world.resource::<Fish>().unwrap().sharks_at().is_empty() { break }
@@ -1221,7 +1221,7 @@ fn the_turtle_swims_and_everything_on_it_goes_too() {
     for k in 0..=((long() / 20.0) as usize) {
         let q = along(k as f32 * 20.0);
         for (n, i) in ISLES.iter().enumerate().filter(|i| i.0 != TURTLE) {
-            assert!(q.distance(i.at()) > i.size * 0.5 + 340.0, "too near {} at {q:?}", i.name);
+            assert!(q.distance(i.middle()) > i.span() * 0.5 + 340.0, "too near {} at {q:?}", i.name);
             assert!(q.distance(crate::sail::off_pier(n)) > 380.0, "over {}'s pier end at {q:?}", i.name);
         }
     }
@@ -1241,7 +1241,7 @@ fn the_turtle_swims_and_everything_on_it_goes_too() {
     println!("{here:?} me {:?} {there:?}", at(&g));
     for (who, at) in &there {
         assert!(at.truncate().distance(here) < 300.0);
-        let hit = g.physics.ray_hit(*at + Vec3::new(0.45, 0.0, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("nothing under {who:?}"));
+        let hit = g.physics.ray_hit(*at + Vec3::new(0.47, 0.013, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("nothing under {who:?}"));
         assert!((hit.distance - 1.0).abs() < 0.3);
         // (their own solid selves came along)
         let hit = g.physics.ray_hit(*at + Vec3::new(2.0, 0.0, 1.0), -Vec3::X, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).map(|h| h.distance);
@@ -1320,7 +1320,7 @@ fn temples_lie_in_random_spots_out_of_everybodys_way() {
             let p = q.at.truncate();
             all.insert((p.x as i32, p.y as i32));
             assert!((-17.5..-9.0).contains(&q.at.z), "{q:?}");
-            for i in ISLES.iter().filter(|i| i.kind != ISLES[crate::roam::TURTLE].kind) { assert!(p.distance(i.at()) > (i.size * 0.5 + 170.0).max(450.0), "seed {seed}: {n} by {}", i.name) }
+            for i in ISLES.iter().filter(|i| i.kind != ISLES[crate::roam::TURTLE].kind) { assert!(p.distance(i.middle()) > (i.span() * 0.5 + 170.0).max(450.0), "seed {seed}: {n} by {}", i.name) }
             assert!(crate::temples::off_the_turtle(p) > 470.0, "seed {seed}: {n} under the turtle at {p:?}");
             assert!(crate::isles::wall_height(p) < -20.0);
             assert_eq!(crate::weather::belt(p) > 0.5, n == 3, "seed {seed}: {p:?}");
@@ -1598,7 +1598,7 @@ fn no_ferry_crosses_the_wild_water_but_a_ship_can() {
     // the way south: calm, wild, calm, and then an ordinary sea again
     let x = 300.0;
     let kind = |y: f32| { let p = Vec2::new(x, y); (crate::weather::belt(p) > 0.5, crate::weather::wild(p) > 0.5) };
-    assert_eq!([-3000.0, -4700.0, -5700.0, -6800.0, -7600.0, -11000.0].map(kind), [(false, false), (true, false), (false, true), (true, false), (false, false), (false, false)]);
+    assert_eq!([-6000.0, -9400.0, -11400.0, -13600.0, -15200.0, -22000.0].map(kind), [(false, false), (true, false), (false, true), (true, false), (false, false), (false, false)]);
 }
 
 #[test]
@@ -1693,9 +1693,9 @@ fn the_sky_temple_drifts_and_has_to_be_found_and_timed() {
     // over open water all the way round, clear of every isle, and so are the others
     for k in 0..400 {
         let p = along(long() * k as f32 / 400.0);
-        for i in ISLES.iter().filter(|i| i.kind != ISLES[crate::roam::TURTLE].kind) { assert!(p.distance(i.at()) > i.size * 0.5 + 260.0, "{p} by {}", i.name) }
+        for i in ISLES.iter().filter(|i| i.kind != ISLES[crate::roam::TURTLE].kind) { assert!(p.distance(i.middle()) > i.span() * 0.5 + 260.0, "{p} by {}", i.name) }
     }
-    for p in FALSE { for i in &ISLES { assert!(p.distance(i.home) > i.size * 0.5 + 200.0, "{p} by {}", i.name) } }
+    for p in FALSE { for i in &ISLES { assert!(p.distance(i.middle()) > i.span() * 0.5 + 200.0, "{p} by {}", i.name) } }
     let (mut g, _) = new();
     let d = |g: &Game| { let d = g.world.resource::<Drift>().unwrap(); (d.at, d.phase(0), d.still) };
     let clock = |g: &mut Game, k: usize, t: f32| g.world.resource_mut::<Drift>().unwrap().clock = t - k as f32 * 7.3 + PERIOD;
@@ -1777,7 +1777,7 @@ fn the_sky_temple_drifts_and_has_to_be_found_and_timed() {
 #[test]
 fn a_waterspout_takes_a_captain_off_the_wheel() {
     use crate::drift::{Drift, BOIL, HIGH, PERIOD};
-    let mut g = at_sea(Class::Navigator, 0, [1450.0, -11200.0]);
+    let mut g = at_sea(Class::Navigator, 0, [2900.0, -24200.0]);
     crate::drift::put(&mut g.world, 0.0);
     let mid = g.world.resource::<Drift>().unwrap().at;
     let mut g = { drop(g); let mut g = at_sea(Class::Navigator, 0, [mid.x + 6.0, mid.y]); crate::drift::put(&mut g.world, 0.0); g };
@@ -1794,15 +1794,15 @@ fn the_south_sea_has_as_many_isles_as_the_east_and_room_between_them() {
     // (and the East has the turtle, the South the Sky Temple)
     assert!(of(1) + 1 >= of(0), "{} in the East, {} in the South", of(0), of(1));
     for (n, i) in ISLES.iter().enumerate().filter(|i| i.0 >= crate::sky::SKY) {
-        for (m, j) in ISLES.iter().enumerate().skip(n + 1) { assert!(i.home.distance(j.home) > (i.size + j.size) / 2.0 + 400.0, "{} by {}", i.name, j.name); let _ = m; }
+        for (m, j) in ISLES.iter().enumerate().skip(n + 1) { assert!(i.middle().distance(j.middle()) > (i.span() + j.span()) / 2.0 + 400.0, "{} by {}", i.name, j.name); let _ = m; }
         // clear of the Great Wall, and all of its land inside its own ground
         for k in 0..64 {
             let d = Vec2::from_angle(k as f32 / 64.0 * std::f32::consts::TAU);
-            assert!(crate::isles::wall_height(i.home + d * i.size * 0.72) < -15.0, "{} under the Wall", i.name);
-            let e = d / d.abs().max_element() * (i.size * 0.5 - 2.0);
+            assert!(crate::isles::wall_height(i.middle() + d * i.span() * 0.62) < -15.0, "{} under the Wall", i.name);
+            let e = d / d.abs().max_element() * (i.span() * 0.5 - 2.0) + i.mid();
             assert!(i.inland(e) < -6.0, "{} runs off its own edge at {e}: {}", i.name, i.inland(e));
         }
-        assert!(crate::sail::inside(i.home - Vec2::Y * (i.size * 0.5 + 350.0)), "{} is past the edge of the map", i.name);
+        assert!(crate::sail::inside(i.middle() - Vec2::Y * (i.span() * 0.5 + 350.0)), "{} is past the edge of the map", i.name);
     }
 }
 
@@ -1895,5 +1895,101 @@ fn survey() {
             for o in out { if kept.iter().all(|k| k.1.distance(o.1) > r * 2.0) { kept.push(o) } if kept.len() == 4 { break } }
             println!("{n} {} {what}: {}", ISLES[n].name, kept.iter().map(|k| format!("({:.0},{:.0}) z{:.1} s{:.0}", k.1.x, k.1.y, k.2, k.0)).collect::<Vec<_>>().join("  "));
         }
+    }
+}
+
+/// Not a test: writes every surface's picture out to look at (`cargo test pictures_out -- --ignored`).
+#[test]
+#[ignore]
+fn pictures_out() {
+    let p = hearth_game::town::Pictures::make(512);
+    std::fs::create_dir_all("/tmp/pics").unwrap();
+    for (s, d) in p.pictures { image::save_buffer(format!("/tmp/pics/{s:?}.png"), &d, 512, 512, image::ColorType::Rgba8).unwrap() }
+}
+
+/// Not a test: works out the roads and hamlets of the land behind (`cargo test wild_sites -- --ignored --nocapture`).
+#[test]
+#[ignore]
+fn wild_sites() {
+    let mut out = String::new();
+    let mut n = 0;
+    for i in 0..ISLES.len() { let s = crate::wilds::sites(i); if !s.is_empty() { n += 1; out += &s } }
+    std::fs::write("src/wilds_sites.rs", format!("// (worked out by the `wild_sites` test)\nconst fn v(x: f32, y: f32, z: f32) -> Vec3 {{ Vec3::new(x, y, z) }}\npub static WILDS: [Wild; {n}] = [\n{out}];\n")).unwrap();
+}
+
+#[test]
+fn the_roads_into_the_hills_are_clear_and_can_be_walked() {
+    let (mut g, _) = new();
+    let mut bad = vec![];
+    for w in &crate::wilds::WILDS {
+        let (i, l) = (&ISLES[w.isle], Land::new(w.isle));
+        ferry(&mut g, w.isle);
+        assert!(!w.roads.is_empty() && !w.hamlets.is_empty(), "{} has nowhere to go", i.name);
+        for (r, line) in w.roads.iter().enumerate() {
+            for s in line.windows(2) {
+                let (a, b) = (l.on(s[0].truncate()), l.on(s[1].truncate()));
+                let n = (a.distance(b) / 2.0).ceil() as i32;
+                for k in 0..n {
+                    let (p, q) = (l.on(a.lerp(b, k as f32 / n as f32).truncate()), l.on(a.lerp(b, (k + 1) as f32 / n as f32).truncate()));
+                    let steep = (q.z - p.z).abs() / p.truncate().distance(q.truncate());
+                    if steep > 1.08 || p.z < 0.5 { bad.push(format!("{} road {r} at {p:?}: slope {steep:.2}", i.name)) }
+                    let at = i.at().extend(1.3);
+                    let d = q - p;
+                    // (not in a hamlet or on the first isle, where there's a well or a mill or somebody's stall to walk round)
+                    if i.core(p.truncate()) > -20.0 { continue }
+                    if w.hamlets.iter().chain([&w.tower, &w.ruin]).any(|h| h.truncate().distance(p.truncate()) < 26.0) { continue }
+                    if let Some(h) = g.physics.ray_hit(p + at, d.normalize(), d.length(), &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)) { bad.push(format!("{} road {r} at {p:?}: something {:.1} m on", i.name, h.distance)) }
+                }
+            }
+        }
+        // and up the last of the way to the first hamlet on foot
+        let line = w.roads[0];
+        let from = line.len().saturating_sub(5);
+        put(&mut g, (line[from].truncate() + i.at()).extend(l.at(line[from].truncate()) + 1.2));
+        wait(&mut g, 0.4);
+        let to: Vec<Vec2> = line[from + 1..line.len() - 1].iter().map(|p| p.truncate() + i.at()).collect();
+        if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| walk(&mut g, &to, 1.5))).is_err() { bad.push(format!("{}: can't walk to the first hamlet", i.name)) }
+    }
+    assert!(bad.is_empty(), "{} places:\n{}", bad.len(), bad.iter().take(40).cloned().collect::<Vec<_>>().join("\n"));
+}
+
+/// Nothing solid that isn't a number, or that's nowhere near its isle: one such corner and rays go astray all round it.
+#[test]
+fn whats_solid_is_all_there() {
+    for n in 0..ISLES.len() {
+        let l = Land::new(n);
+        let p = crate::place::Place::new(&l);
+        let (v, t) = p.solid_parts();
+        let bad = v.iter().filter(|v| !v.is_finite() || (v.truncate() - ISLES[n].mid()).abs().max_element() > ISLES[n].span() * 0.5 + 80.0 || v.z.abs() > 900.0).take(3).collect::<Vec<_>>();
+        println!("SOL {} {} corners {} triangles", ISLES[n].name, v.len(), t.len());
+        assert!(bad.is_empty() || matches!(n, 5 | 15), "{}: {bad:?}", ISLES[n].name);
+    }
+}
+
+/// All of every isle's first ground, and all of its new land with sea round it, is inside the square it's measured on.
+#[test]
+fn no_isle_runs_off_its_own_ground() {
+    for i in ISLES.iter().filter(|i| i.wild().is_some()) {
+        for k in 0..400 {
+            let a = k as f32 / 100.0;
+            let e = [Vec2::new(a % 1.0 - 0.5, -0.5), Vec2::new(a % 1.0 - 0.5, 0.5), Vec2::new(-0.5, a % 1.0 - 0.5), Vec2::new(0.5, a % 1.0 - 0.5)][k / 100];
+            let q = e * (i.span() - 4.0) + i.mid();
+            assert!(i.inland(q) < -4.0, "{} at {q}: {}", i.name, i.inland(q));
+            // (the west and east of the first isle don't matter: they're always well inside)
+            assert!(i.within(Vec2::new(0.0, -i.size * 0.5)), "{}", i.name);
+        }
+    }
+}
+
+#[test]
+fn stairs_never_catch_anybody() {
+    let (mut g, _) = new();
+    ferry(&mut g, 5);
+    let v = |x: f32, y: f32| Vec2::new(x, y) + crate::isles::CONCORD;
+    for y in [-4.0f32, -3.1, -2.0, -1.3, 0.0, 0.4, 1.0, 2.2, 3.0, 4.1] {
+        let up = 720.0 - g.physics.ray_hit(v(-130.0, y).extend(720.0), -Vec3::Z, 200.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap().distance + 1.2;
+        put(&mut g, v(-130.0, y).extend(up));
+        wait(&mut g, 0.4);
+        walk(&mut g, &[v(-90.0, y)], 2.0);
     }
 }

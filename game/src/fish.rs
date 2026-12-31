@@ -269,7 +269,7 @@ fn ground(w: &World, p: Vec2) -> f32 {
     let (i, q) = (&ISLES[n], p - ISLES[n].at());
     let z = crate::isles::wall_height(p);
     match w.resource::<Here>().and_then(|h| h.lands.get(n)) {
-        Some(l) if q.abs().max_element() < i.size * 0.5 => z.max(l.at(q)),
+        Some(l) if i.within(q) => z.max(l.at(q)),
         _ => z,
     }
 }
@@ -727,7 +727,7 @@ fn prowl(f: &mut Fish, p: &mut Play, w: &mut World, at: Vec3, dt: f32, t: f32) {
                 s.think = 5.0 + 6.0 * f.roll(t);
                 // somewhere else out where it's deep
                 for _ in 0..8 {
-                    let q = isle.at() + Vec2::from_angle((me - isle.at()).to_angle() + (f.roll(t) - 0.5) * 2.4) * isle.size * (0.34 + 0.30 * f.roll(t));
+                    let q = isle.middle() + Vec2::from_angle((me - isle.middle()).to_angle() + (f.roll(t) - 0.5) * 2.4) * isle.span() * (0.34 + 0.30 * f.roll(t));
                     if ground(w, q) < DEEP {
                         s.aim = q;
                         break;

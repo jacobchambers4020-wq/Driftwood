@@ -31,17 +31,17 @@ const fn v2(x: f32, y: f32) -> Vec2 {
 
 /// The way it drifts, round and round (always over open water, so there's always sea under the well).
 pub const WAY: [Vec2; 12] = [
-    v2(1350.0, -9000.0), v2(1550.0, -10000.0), v2(1450.0, -11200.0), v2(1350.0, -12500.0), v2(-500.0, -12750.0), v2(-700.0, -11400.0), v2(-650.0, -10300.0), v2(-2750.0, -9850.0), v2(-2800.0, -8700.0), v2(-2700.0, -7750.0), v2(-900.0, -7700.0), v2(1200.0, -7850.0),
+    v2(2700.0, -19800.0), v2(3100.0, -21800.0), v2(2900.0, -24200.0), v2(2700.0, -26800.0), v2(-1000.0, -27300.0), v2(-1400.0, -24600.0), v2(-1300.0, -22400.0), v2(-5500.0, -21500.0), v2(-5600.0, -19200.0), v2(-5400.0, -17300.0), v2(-1800.0, -17200.0), v2(2400.0, -17500.0),
 ];
 /// The others: where the sea goes up and there's nothing at the top.
-pub const FALSE: [Vec2; 5] = [v2(-600.0, -9500.0), v2(1650.0, -9700.0), v2(1550.0, -12000.0), v2(-2900.0, -11500.0), v2(-2600.0, -7950.0)];
+pub const FALSE: [Vec2; 5] = [v2(-1200.0, -20800.0), v2(3300.0, -21200.0), v2(3100.0, -25800.0), v2(-5800.0, -24800.0), v2(-5200.0, -17700.0)];
 /// How high those go.
 const SHORT: f32 = 62.0;
 
 const PACE: f32 = 7.0;
 /// How near somebody has to be for it to hold still.
 const SHY: f32 = 1100.0;
-const FIRST: f32 = 6200.0;
+const FIRST: f32 = 12400.0;
 
 /// Each spout, over and over: it boils, it blows, it's calm.
 pub const PERIOD: f32 = 40.0;

@@ -93,9 +93,9 @@ pub fn off_the_turtle(p: Vec2) -> f32 {
 fn room(p: Vec2) -> bool {
     // (the turtle's never where it was: its whole way's kept clear of instead)
     let isles = ISLES.iter().enumerate().filter(|i| i.0 != crate::roam::TURTLE).all(|(_, i)| {
-        let (d, way) = (p - i.at(), i.pier.1);
+        let (d, way) = (p - i.middle(), i.pier.1);
         let out = p - (i.at() + i.pier.0);
-        d.length() > (i.size * 0.5 + 170.0).max(450.0) && !(out.dot(way) > 0.0 && out.dot(way) < 700.0 && out.perp_dot(way).abs() < 110.0)
+        d.length() > (i.span() * 0.5 + 170.0).max(450.0) && !(out.dot(way) > 0.0 && out.dot(way) < 700.0 && out.perp_dot(way).abs() < 110.0)
     });
     isles && off_the_turtle(p) > 480.0 && (0..8).all(|k| wall_height(p + Vec2::from_angle(k as f32 * TAU / 8.0) * 160.0) < -20.0)
 }
@@ -103,7 +103,7 @@ fn room(p: Vec2) -> bool {
 /// Where they all are, from one number.
 pub fn sites(seed: i32) -> [Site; 5] {
     // (three out in the East Sea, one in the near side of the Calm Belt, east of where the turtle turns, one in the Wild Water)
-    const WHERE: [[f32; 4]; 5] = [[-2500.0, 600.0, -2600.0, 2700.0], [300.0, 3700.0, -400.0, 3800.0], [300.0, 3700.0, -3700.0, -400.0], [3150.0, 4300.0, -4790.0, -4550.0], [-2600.0, 3400.0, -6170.0, -5170.0]];
+    const WHERE: [[f32; 4]; 5] = [[-5000.0, 1200.0, -5200.0, 5400.0], [600.0, 7400.0, -800.0, 7600.0], [600.0, 7400.0, -7400.0, -800.0], [6300.0, 8600.0, -9580.0, -9100.0], [-5200.0, 6800.0, -12340.0, -10340.0]];
     let r = |i: i32, k: i32| hash(seed.wrapping_mul(131).wrapping_add(i), k, 960);
     // which design is where
     let mut order = [0, 1, 2, 3, 4];
@@ -113,7 +113,7 @@ pub fn sites(seed: i32) -> [Site; 5] {
     let mut out: Vec<Site> = Vec::new();
     for (n, [x0, x1, y0, y1]) in WHERE.into_iter().enumerate() {
         let spot = (0..4000).map(|i| Vec2::new(x0 + (x1 - x0) * r(i, 10 + n as i32), y0 + (y1 - y0) * r(i, 20 + n as i32))).find(|p| room(*p) && out.iter().all(|s| s.at.truncate().distance(*p) > 650.0));
-        let p = spot.unwrap_or(Vec2::new(300.0 + n as f32 * 700.0, -5720.0));
+        let p = spot.unwrap_or(Vec2::new(600.0 + n as f32 * 1400.0, -11440.0));
         let design = order[n];
         let deep = facts()[design].high + OVER + WILD * crate::weather::wild(p);
         out.push(Site { design, at: p.extend(-deep), yaw: r(n as i32, 30) * TAU });

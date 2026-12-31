@@ -116,11 +116,11 @@ fn count(w: &mut World) {
 /// The ground's picture with the sun's shadows and the dimmer light near walls and rocks in it, `n` pixels square.
 pub fn shaded_ground(g: &Game, land: &Land, palms: &[Mat4], n: usize) -> Vec<u8> {
     let mut rgba = land.picture(n);
-    let (size, mid) = (land.isle.size, land.isle.at().extend(0.0));
+    let (size, mid, off) = (land.isle.span(), land.isle.at().extend(0.0), land.isle.mid());
     let sun = g.world.query::<SunLight>().next().and_then(|(e, _)| g.world.get::<Transform>(e)).map_or(Vec3::Z, |t| -(t.rotation * Vec3::NEG_Z)).normalize();
     let mine: Vec<_> = g.world.resource::<crate::play::Play>().map(|p| p.captain).into_iter().collect();
     let solid = !layers::bit(layers::TRIGGER);
-    let at = |x: usize, y: usize| Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 * size - size / 2.0;
+    let at = |x: usize, y: usize| Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 * size - size / 2.0 + off;
     let mut light = vec![1.0f32; n * n];
     let mut open = vec![1.0f32; n * n];
     for y in 0..n {
@@ -159,7 +159,7 @@ pub fn shaded_ground(g: &Game, land: &Land, palms: &[Mat4], n: usize) -> Vec<u8>
         let crown = foot + turn * Vec3::new(0.0, 0.0, scale.z * 0.97);
         let mid = crown - sun * ((crown.z - land.at(foot.truncate())) / sun.z);
         let r = scale.x * 0.42;
-        let c = ((mid.truncate() + size / 2.0) / size * n as f32, r / size * n as f32);
+        let c = ((mid.truncate() - off + size / 2.0) / size * n as f32, r / size * n as f32);
         for y in (c.0.y - c.1) as i32..=(c.0.y + c.1) as i32 {
             for x in (c.0.x - c.1) as i32..=(c.0.x + c.1) as i32 {
                 if x < 0 || y < 0 || x >= n as i32 || y >= n as i32 { continue }

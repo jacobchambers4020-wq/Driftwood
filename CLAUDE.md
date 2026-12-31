@@ -159,7 +159,7 @@ The archived source packages and art (some still pending GitHub upload) are prio
   middle is `Isle::at()`, never `home`: don't keep a copy of one. The ferry and the chart table can't take you there, and the chart shows only
   where it was last seen. A new isle, or anything else out at sea, has to keep clear of `WAY` (there's a test).
 - **How the sea's laid out** (Jacob, Dec 30, 2026: "spread out the islands ... around the whole east blue. They don't have to be clumped up
-  together"): the isles are about 1.5 to 2 km apart. If one moves, look again at the turtle's `WAY` (`roam.rs`), the temples' `WHERE`, `EDGE`
+  together"): the isles are about 3 to 4 km apart since they grew (below). If one moves, look again at the turtle's `WAY` (`roam.rs`), the temples' `WHERE`, `EDGE`
   (`sail.rs`) and `CHART` (`hud.rs`). `sea 2` in a kept game means it's from since then; a ship left at sea before it goes to a pier.
 - **Bones** (`bones.rs`; same day: "a little more detail for any island with bones on it"): Ribhaven's skeleton and the skull on Cutlass Cay. Bone
   is `Surface::Snow` on those two isles, with a picture of its own.
@@ -193,3 +193,14 @@ The archived source packages and art (some still pending GitHub upload) are prio
 - **Ships and boats are all from Blender** (the owner, Dec 29, 2026): `blender/ship.py` (the captain's hulls, also used for traders and the
   Government's fleet), `blender/boats.py` (smacks and dories). `craft.rs` paints the ones that aren't the captain's. The galleon bakes for
   about ten minutes; `--quick` is for looking. The wrecks are still the engine's.
+- **Bigger isles** (Jacob, Dec 30, 2026: "make the Islands bigger, because the world is lifesize and on par with the size of earth"): 28 isles
+  keep their first part (town, pier, forts: same places, `size` and `points` are still only that) and have open country north of it, 1 to
+  1.7 km in all. `Isle::wild()` says how big, `behind`, `lakes` and `relief` shape it, `span`, `mid`, `south` and `within` are the whole isle's.
+  Not grown: Lantern Ring, High Concord, Bellspire, Old Shellback, Sky Peak, Drumreef, Flotsam. Everything out at sea is twice as far apart
+  as before (`SEAS`, `EDGE`, `WAY`, `WHERE`, the belts in `weather.rs`): the made part of the world is about 23 by 43 km.
+- **What's in the country** (`wilds.rs`): roads, hamlets, a watchtower and a ruin on each. `wilds_sites.rs` is made, not written by hand: if an
+  isle's shape changes, run `DRIFTWOOD_LOW=1 cargo test --release wild_sites -- --ignored --nocapture`, then bake its ground again.
+- **Far from the middle of the map numbers get coarse** (32-bit): the laptop's sea is a 34 km sheet that goes along with the captain
+  (`sea.rs`), stairs have a step assist (`play.rs`: `held`), and pictures from high up need a camera whose `near` is large, or the depth's
+  too coarse and the sea seems metres off (`DRIFTWOOD_FAR=1` sets it, and draws trees far away; shots `air0` to `air34`, `airtemple`).
+- **Memory**: isles far off are only a skyline, without small triangles (`place.rs`: `coarse`). The laptop version takes 2 to 2.8 GB.

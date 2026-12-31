@@ -31,7 +31,7 @@ pub fn map_picture(land: &Land, n: usize) -> egui::ColorImage {
     let mut out = Vec::with_capacity(n * n);
     for y in (0..n).rev() {
         for x in 0..n {
-            let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * land.isle.size;
+            let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * land.isle.span() + land.isle.mid();
             let h = land.at(q);
             let i = (y * n + x) * 4;
             let shade = (1.0 + land.slope(q).dot(glam::Vec2::new(0.35, -0.35))).clamp(0.6, 1.3) * if land.isle.kind == Kind::Concord && h > 40.0 && h < 600.0 { 0.62 } else { 1.0 };
@@ -50,10 +50,10 @@ fn chart(lands: &[Land], n: usize, sea: usize) -> egui::ColorImage {
         for x in 0..n {
             let q = (glam::Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 - 0.5) * SEAS[sea].2 + SEAS[sea].1;
             // (not the one that swims)
-            let off = |n: usize| q.distance(ISLES[n].at()) - ISLES[n].size * 0.5;
+            let off = |n: usize| q.distance(ISLES[n].middle()) - ISLES[n].span() * 0.5;
             let i = (0..ISLES.len()).filter(|n| *n != crate::roam::TURTLE).min_by(|&a, &b| off(a).total_cmp(&off(b))).unwrap_or(0);
             let p = q - ISLES[i].at();
-            let within = p.abs().max_element() < ISLES[i].size * 0.5;
+            let within = ISLES[i].within(p);
             let h = if within { lands[i].at(p) } else { crate::isles::wall_height(q) };
             let paper = 0.95 + 0.07 * crate::land::fbm(q / 90.0, 900);
             out.push(if h > 0.0 {
@@ -260,7 +260,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             let sea = if p.ferry && !p.shuttle { crate::isles::sea_of(ISLES[(p.page * PAGE).min(ISLES.len() - 1)].at()) } else { crate::isles::sea_of(at.truncate()) };
             let whole = whole && !p.shuttle;
             let (n, isle) = (if whole { ISLES.len() + sea } else { p.isle }, &ISLES[p.isle]);
-            let (mid, across) = if whole { (SEAS[sea].1, SEAS[sea].2) } else { (isle.at(), isle.size) };
+            let (mid, across) = if whole { (SEAS[sea].1, SEAS[sea].2) } else { (isle.middle(), isle.span()) };
             let s = r.height() * 0.80;
             let b = Rect::from_center_size(r.center() + vec2(if p.ferry { 120.0 * u } else { 0.0 }, 8.0 * u), vec2(s, s));
             // (the ferryman's list is everybody's, his chart isn't)
@@ -281,8 +281,8 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     words(&g, c + vec2(0.0, 19.0 * u), Align2::CENTER_CENTER, "Old Shellback, last seen", 13.0 * u, CREAM);
                 }
                 for i in ISLES.iter().filter(|i| i.kind != Kind::Shellback && crate::isles::sea_of(i.at()) == sea) {
-                    let down = if i.kind == Kind::Concord { 0.0 } else { i.size * 0.5 / across * s + 9.0 * u };
-                    words(&g, on(i.at()) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
+                    let down = if i.kind == Kind::Concord { 0.0 } else { i.span() * 0.46 / across * s + 9.0 * u };
+                    words(&g, on(i.middle()) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
                 if sea == 1 {
                     if let Some(q) = w.resource::<crate::drift::Drift>().and_then(|d| d.seen) {
@@ -290,14 +290,14 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                         for (dx, dy, s) in [(-7.0f32, 1.0f32, 5.0f32), (0.0, -3.0, 7.0), (7.0, 1.0, 5.0)] { g.circle_filled(c + vec2(dx, dy) * u, s * u, Color32::from_rgb(240, 246, 250)); }
                         words(&g, c + vec2(0.0, 15.0 * u), Align2::CENTER_CENTER, "The Sky Temple, last seen", 13.0 * u, CREAM);
                     }
-                    words(&g, on(glam::Vec2::new(-3900.0, -15400.0)), Align2::CENTER_CENTER, "S O U T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
-                    words(&g, on(glam::Vec2::new(300.0, -7040.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
+                    words(&g, on(glam::Vec2::new(-7800.0, -32600.0)), Align2::CENTER_CENTER, "S O U T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                    words(&g, on(glam::Vec2::new(600.0, -14100.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
                 } else {
-                words(&g, on(glam::Vec2::new(5230.0, 2700.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
-                words(&g, on(glam::Vec2::new(-3900.0, 4350.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
-                words(&g, on(glam::Vec2::new(300.0, -4660.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
-                words(&g, on(glam::Vec2::new(300.0, -6830.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
-                words(&g, on(glam::Vec2::new(300.0, -5700.0)), Align2::CENTER_CENTER, "T H E   W I L D   W A T E R", 20.0 * u, CREAM);
+                words(&g, on(glam::Vec2::new(10460.0, 5400.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
+                words(&g, on(glam::Vec2::new(-7800.0, 9000.0)), Align2::CENTER_CENTER, "E A S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                words(&g, on(glam::Vec2::new(600.0, -9320.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
+                words(&g, on(glam::Vec2::new(600.0, -13660.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
+                words(&g, on(glam::Vec2::new(600.0, -11400.0)), Align2::CENTER_CENTER, "T H E   W I L D   W A T E R", 20.0 * u, CREAM);
                 }
             } else {
                 for (n, q) in isle.places {

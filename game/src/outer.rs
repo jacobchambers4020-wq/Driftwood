@@ -736,6 +736,25 @@ fn loftmoor(p: &mut Place, land: &Land) {
 
 const AUTUMN: [Surface; 3] = [Surface::Snow, Surface::Gold, Surface::Terracotta];
 
+/// The same over all the land behind.
+pub fn maples(p: &mut Place, land: &Land) {
+    let (mut b, mut leaves) = (Builder::new(), Builder::new());
+    let i = land.isle;
+    let mut n = 0;
+    for t in 0..20000 {
+        if n >= if crate::low() { 420 } else { 620 } { break }
+        let h = |k: i32| hash(t, k, 2779);
+        let q = (Vec2::new(h(1), h(2)) - 0.5) * i.span() + i.mid();
+        if i.core(q) > -14.0 || land.inland(q) < 12.0 || land.at(q) < 2.4 || land.road(q).0 < 6.0 || land.plot(q) < 3.0 || land.slope(q).length() > 0.8 || fbm(q / 80.0, 2780) < 0.42 { continue }
+        n += 1;
+        let c = land.on(q);
+        maple(&mut b, &mut leaves, c, 8.0 + 8.0 * h(3), t);
+        p.post(c - Vec3::Z * 0.4, 0.40, 4.0);
+    }
+    p.add(b.finish(), Mat4::IDENTITY, false);
+    p.turned(leaves);
+}
+
 /// A tree with its leaves turned.
 fn maple(b: &mut Builder, leaves: &mut Builder, c: Vec3, h: f32, k: i32) {
     let s = AUTUMN[k as usize % 3];

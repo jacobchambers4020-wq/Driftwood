@@ -39,6 +39,7 @@ pub fn settle(land: &Land) -> Place {
         Kind::Driftwood => {}
     }
     if land.isle.kind != Kind::Driftwood { crate::camps::build(&mut p, land) }
+    crate::wilds::build(&mut p, land);
     p
 }
 
@@ -140,7 +141,7 @@ pub fn rocks(p: &mut Place, land: &Land, s: Surface, tries: i32, big: f32) {
         if (shallows || foot) && !clear && land.plot(q) > 5.0 && land.road(q).0 > 5.0 {
             let s0 = (0.6 + hash(i, 4, 90) * 2.0) * big;
             let low = (0..8).map(|k| land.at(q + Vec2::from_angle(k as f32 * TAU / 8.0) * s0 * 1.15)).fold(f32::MAX, f32::min);
-            if land.road(q).0 < 4.0 + s0 * 1.6 {
+            if land.road(q).0 < 6.0 + s0 * 2.0 {
                 continue;
             }
             let size = Vec3::new(s0, s0 * 0.8, s0 * (0.7 + 0.6 * k));
@@ -586,6 +587,8 @@ fn sawtooth(p: &mut Place, land: &Land) {
         let tall = 14.0 + 40.0 * hash(i, 3, 96).powi(2);
         let wide = tall * (0.22 + 0.12 * hash(i, 4, 96));
         let foot = land.at(q).max(-6.0) - 3.0;
+        // (not across the road there is there now)
+        if crate::wilds::trodden(land.isle, q) < wide * 3.4 + 6.0 { continue }
         crag::crag(&mut b, Surface::Brick, &mut seed, q.extend(foot + tall * 0.42), Vec3::new(wide, wide * 0.8, tall * 0.62));
         crag::crag(&mut b, Surface::Brick, &mut seed, (q + Vec2::from_angle(a * 7.0) * wide * 1.1).extend(foot + tall * 0.2), Vec3::new(wide * 0.8, wide * 0.7, tall * 0.34));
     }
@@ -631,6 +634,7 @@ fn sawtooth(p: &mut Place, land: &Land) {
     // and out on the Teeth, the ones nobody's hauled in
     for (k, (deg, far, turn, long)) in [(18.0f32, 172.0f32, 0.6f32, 24.0f32), (62.0, 186.0, 2.2, 28.0), (118.0, 178.0, 1.2, 22.0), (164.0, 180.0, 2.9, 26.0), (-20.0, 190.0, 1.9, 30.0)].into_iter().enumerate() {
         let q = Vec2::from_angle(deg.to_radians()) * far;
+        if crate::wilds::trodden(land.isle, q) < 20.0 { continue }
         p.add(landmarks::wreck(31 + k as u64 * 3, long), set(q.extend(land.at(q).max(-1.6)), turn) * Mat4::from_rotation_x(0.18), true);
     }
     boats(p, land, &[(13.0, 5.0, 0.1, 6.5), (27.0, -5.2, 3.0, 7.0)]);

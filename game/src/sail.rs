@@ -29,7 +29,7 @@ pub fn inside(p: Vec2) -> bool {
     (p - EDGE.0).abs().cmple(EDGE.1).all()
 }
 
-const EDGE: (Vec2, Vec2) = (Vec2::new(-300.0, -5500.0), Vec2::new(5800.0, 10350.0));
+const EDGE: (Vec2, Vec2) = (Vec2::new(-600.0, -12000.0), Vec2::new(11600.0, 21700.0));
 
 /// At the wheel.
 #[derive(Clone, Debug)]
@@ -79,7 +79,7 @@ fn top(w: &World, p: Vec2) -> f32 {
     let n = nearest(p);
     let (i, q) = (&ISLES[n], p - ISLES[n].at());
     let mut z = crate::isles::wall_height(p);
-    if q.abs().max_element() < i.size * 0.5 {
+    if i.within(q) {
         if let Some(h) = w.resource::<Here>().and_then(|h| h.lands.get(n)) {
             z = z.max(h.at(q));
         }
@@ -252,14 +252,14 @@ fn holds(h: &Helm, to: usize) -> f32 {
     let mut nearest_in_way = f32::MAX;
     let d = aim - h.at;
     for (n, o) in ISLES.iter().enumerate() {
-        let m = o.at() - h.at;
-        let r = o.size * if n == to { 0.42 } else { 0.52 };
+        let m = o.middle() - h.at;
+        let r = o.span() * if n == to { 0.42 } else { 0.52 };
         let on = d.normalize_or_zero();
         let along = m.dot(on);
         let beside = m - on * along;
         if !lined && along > 0.0 && along < d.length() && beside.length() < r && m.length() > 30.0 && along < nearest_in_way {
             nearest_in_way = along;
-            aim = o.at() - beside.normalize_or(Vec2::Y) * (r + 60.0);
+            aim = o.middle() - beside.normalize_or(Vec2::Y) * (r + 60.0);
         }
     }
     let turn = (heading(aim - h.at) - h.yaw + PI).rem_euclid(TAU) - PI;
@@ -369,7 +369,7 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
     let n = nearest(h.at);
     let from = h.at.distance(w.resource::<Ship>().map_or(Vec2::ZERO, |s| s.berth(n, hull).at.truncate()));
     h.offer = (from < ALONGSIDE).then_some(n);
-    if n != h.seen && h.at.distance(ISLES[n].at()) < ISLES[n].size * 0.5 + 260.0 {
+    if n != h.seen && h.at.distance(ISLES[n].middle()) < ISLES[n].span() * 0.5 + 260.0 {
         h.seen = n;
         p.story.news = Some((ISLES[n].name.into(), 0.0));
     }

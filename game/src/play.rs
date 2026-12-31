@@ -57,6 +57,8 @@ pub struct Play {
     pub diving: bool,
     pub breath: f32,
     since_ground: f32,
+    /// Where they were last frame, and how long they've been trying to go somewhere and not got there.
+    held: (Vec3, f32),
     /// The drawn captain's feet, eased so steps don't jolt.
     feet: f32,
     /// How far tipped forward (swimming).
@@ -233,11 +235,11 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     // just off the boat, part way down the pier, looking at the island
     let start = Vec3::new(0.0, from - 30.0, DECK);
     let captain = solid_person(w, "Captain", start, true);
-    w.insert(captain, Walker { step_height: 0.45, max_slope: 48.0, jump_speed: 6.4, ..Walker::default() });
+    w.insert(captain, Walker { step_height: 0.52, max_slope: 48.0, jump_speed: 6.4, ..Walker::default() });
     let figure = w.spawn_named("Captain's body", Transform::at(start));
     body::joints(w, figure, 0.0);
     let camera = w.spawn_named("Camera", Transform::at(start + Vec3::new(0.0, -4.0, 2.0)));
-    w.insert(camera, View { fov: 62.0, near: if crate::low() { 0.2 } else { 0.1 }, far: 16000.0 });
+    w.insert(camera, View { fov: 62.0, near: if std::env::var_os("DRIFTWOOD_FAR").is_some() { 25.0 } else if crate::low() { 0.2 } else { 0.1 }, far: 16000.0 });
     w.insert(camera, Orbit { target: "Captain".into(), look_at: Vec3::Z * 0.62, distance: 4.0, min_distance: 1.6, max_distance: 10.0, pitch: 10.0, min_pitch: -38.0, max_pitch: 72.0, ..Orbit::default() });
     let sun = w.spawn_named("Sun", Transform { rotation: Quat::from_rotation_z(-0.75) * Quat::from_rotation_x(0.92), ..Transform::default() });
     w.insert(sun, SunLight { color: [1.0, 0.93, 0.80], intensity: 3.4 });
@@ -281,7 +283,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     let piles = PILES.iter().map(|&(_, isle, p)| (on(isle, p), Vec::new())).collect();
     Ship::begin(w, places.iter().map(|p| p.pier).collect());
     let docks = places.iter().zip(&ISLES).map(|(p, i)| (p.landing.0 + i.at().extend(0.0), p.landing.1)).collect();
-    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, lifted: false, swimming: false, diving: false, breath: 100.0, since_ground: 0.0, feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, shuttle: false, starting: None, belts: crate::sky::belts(lands), riding: None, runs: crate::sky::runs(lands), page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
+    w.insert_resource(Play { captain, figure, camera, yaw: 0.0, stamina: 100.0, winded: false, lifted: false, swimming: false, diving: false, breath: 100.0, since_ground: 0.0, held: (Vec3::ZERO, 0.0), feet: start.z, tip: 0.0, people, cart: place.cart, things, near: None, story: Story::new(), journal: false, yard: None, slip: (ship::YARD, false), choosing: None, benches, piles, steady: 0, sure: false, map: 0, ferry: false, laying: false, shuttle: false, starting: None, belts: crate::sky::belts(lands), riding: None, runs: crate::sky::runs(lands), page: 0, isle: 0, docks, angling: false, paused: false, dark: 0.0 });
     let input = g.input_mut();
     for (n, key) in [KeyCode::Digit1, KeyCode::Digit2, KeyCode::Digit3, KeyCode::Digit4, KeyCode::Digit5, KeyCode::Digit6, KeyCode::Digit7, KeyCode::Digit8, KeyCode::Digit9, KeyCode::Digit0].into_iter().enumerate() {
         input.bind(&format!("answer{}", n + 1), Control::Key(key));
@@ -532,6 +534,18 @@ fn frame(p: &mut Play, w: &mut World) {
     }
     if moving {
         p.yaw = turn_to(p.yaw, heading(wish.truncate()), dt * if p.swimming { 4.0 } else { 11.0 });
+    }
+    // a step they ought to be up by now: they're put on it (far from the middle of the world numbers are coarser, and feet catch on edges)
+    let slow = moving && grounded && !p.swimming && at.distance(p.held.0) < 0.3 * speed * dt;
+    p.held = (at, if slow { p.held.1 + dt } else { 0.0 });
+    if p.held.1 > 0.06 {
+        let to = at + wish.normalize_or_zero() * 0.42;
+        let solid = !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER);
+        let up = w.resource::<hearth_physics::Physics>().and_then(|f| f.ray_hit(to + Vec3::Z * (0.60 - MIDDLE), -Vec3::Z, 0.58, &[p.captain], solid)).map(|h| 0.60 - h.distance);
+        if let Some(up) = up.filter(|u| (0.06..0.52).contains(u)) {
+            if let Some(t) = w.get_mut::<Transform>(p.captain) { t.translation += Vec3::Z * (up + 0.03) + wish.normalize_or_zero() * 0.06 }
+            p.held.1 = 0.0;
+        }
     }
     let rise = if p.swimming { crate::sea::rise(w, at.truncate()) } else { 0.0 };
     let crate_rise = rise;

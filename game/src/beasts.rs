@@ -157,7 +157,7 @@ fn toward(from: f32, to: f32, most: f32) -> f32 {
 }
 
 fn deep(p: Vec2) -> bool {
-    crate::isles::ISLES.iter().all(|i| p.distance(i.at()) > i.size * 0.5 + 60.0) && crate::isles::wall_height(p) < -12.0
+    crate::isles::ISLES.iter().all(|i| p.distance(i.middle()) > i.span() * 0.5 + 60.0) && crate::isles::wall_height(p) < -12.0
 }
 
 /// Which it is that comes, by where the ship is and how many have come.

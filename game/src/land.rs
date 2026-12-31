@@ -50,10 +50,11 @@ impl Land {
     /// The ground of isle `n` (0 is Driftwood).
     pub fn new(n: usize) -> Land {
         let isle = &ISLES[n];
-        let mut land = Land { isle, heights: Vec::with_capacity(isle.points * isle.points) };
-        for y in 0..isle.points {
-            for x in 0..isle.points {
-                let p = Vec2::new(x as f32, y as f32) / (isle.points - 1) as f32 * isle.size - isle.size / 2.0;
+        let mut land = Land { isle, heights: Vec::with_capacity(isle.grid() * isle.grid()) };
+        let (n, span, mid) = (isle.grid(), isle.span(), isle.mid());
+        for y in 0..n {
+            for x in 0..n {
+                let p = Vec2::new(x as f32, y as f32) / (n - 1) as f32 * span - span / 2.0 + mid;
                 land.heights.push(isle.height(p));
             }
         }
@@ -72,8 +73,8 @@ impl Land {
 
     /// The height of the ground as it's really drawn and walked on.
     pub fn at(&self, p: Vec2) -> f32 {
-        let (size, n) = (self.isle.size, self.isle.points);
-        let g = ((p + size / 2.0) / size * (n - 1) as f32).clamp(Vec2::ZERO, Vec2::splat(n as f32 - 1.001));
+        let (size, n) = (self.isle.span(), self.isle.grid());
+        let g = ((p - self.isle.mid() + size / 2.0) / size * (n - 1) as f32).clamp(Vec2::ZERO, Vec2::splat(n as f32 - 1.001));
         let (x, y) = (g.x as usize, g.y as usize);
         let (u, v) = (g.x.fract(), g.y.fract());
         let h = |x: usize, y: usize| self.heights[y * n + x];
@@ -92,12 +93,12 @@ impl Land {
     /// The ground to draw, `points` each way, and apart from it the Great Wall's cliffs (their picture is laid on up and along
     /// them). `bare`: the flat sea floor far out is left off (nobody sees it).
     pub fn mesh(&self, points: usize, bare: bool) -> (MeshData, MeshData) {
-        let size = self.isle.size;
+        let (size, mid) = (self.isle.span(), self.isle.mid());
         let mut m = MeshData::default();
         for y in 0..points {
             for x in 0..points {
                 let uv = Vec2::new(x as f32, y as f32) / (points - 1) as f32;
-                let p = uv * size - size / 2.0;
+                let p = uv * size - size / 2.0 + mid;
                 let s = self.slope(p);
                 m.vertices.push(Vertex { pos: p.extend(self.at(p)).into(), normal: Vec3::new(-s.x, -s.y, 1.0).normalize().into(), uv: uv.into() });
             }
@@ -134,7 +135,7 @@ impl Land {
                 s.spawn(move || {
                     for (i, px) in part.chunks_exact_mut(4).enumerate() {
                         let (x, y) = (i % n, i / n + k * rows);
-                        let c = self.colour(Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 * self.isle.size - self.isle.size / 2.0);
+                        let c = self.colour(Vec2::new(x as f32 + 0.5, y as f32 + 0.5) / n as f32 * self.isle.span() - self.isle.span() / 2.0 + self.isle.mid());
                         px.copy_from_slice(&[(c.x * 255.0) as u8, (c.y * 255.0) as u8, (c.z * 255.0) as u8, 255]);
                     }
                 });
@@ -386,7 +387,7 @@ pub fn great_wall() -> (MeshData, MeshData) {
     let (mut cliffs, mut top) = (MeshData::default(), MeshData::default());
     for side in [-1.0f32, 1.0] {
         let mut along = vec![edge - 4.0];
-        while let Some(&y) = along.last().filter(|y| **y < 14_000.0) {
+        while let Some(&y) = along.last().filter(|y| **y < 36_000.0) {
             along.push(y + (18.0 + (y - edge) * 0.022).min(170.0));
         }
         let mut m = MeshData::default();

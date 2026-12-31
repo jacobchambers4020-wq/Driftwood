@@ -1450,6 +1450,118 @@ Feather Nell: Hats! Lost at sea, found at sea, barely damp. That one's had only 
 Tarry Bob: Rope and tar. It's all that's holding this place together, so I'm the nearest thing we've got to a mayor.
 -> end
 
+== ruck
+Farmer Ruck: There's a whole island behind that harbour, you know. Nobody ever looks. They get off the boat, they buy a fish, they get back on.
+-> end
+
+== tern
+Widow Tern: Up here you can see the light without paying for the light. Best seat on Gullrest.
+-> end
+
+== ashby
+Ashby: The mountain behind us grumbles, the one in front smokes. You get used to being the filling.
+-> end
+
+== bracken
+Old Bracken: The jungle ends and the crags begin, just about where my patience does. Watch the cliffs.
+-> end
+
+== penn
+Goodwife Penn: The city's down there. The quiet's up here. We don't mix them.
+-> end
+
+== furrow
+Hob Furrow: Two days to plough it, two days to walk it. Millers' Down's bigger than anybody tells you.
+-> end
+
+== shardy
+Shard: Past the teeth it's all green. Don't tell anybody. The teeth are how we keep it nice.
+-> end
+
+== jen
+Coral Jen: Over the wall there's grass. Real grass! It took me a week to stop trying to breathe it.
+-> end
+
+== pinchy
+Pinch of Salt: Salt in front, scrub behind. I grow onions. They come ready seasoned.
+-> end
+
+== dune
+Dune Marrow: Those old bones down there are only the one that got as far as the beach. Walk about up here with a shovel, and you'll see.
+-> end
+
+== skully
+Hermit Skully: Pirates in the town, so I moved behind the mountain. The rent's lower and so's the shouting.
+-> end
+
+== petal
+Petal Wen: It's blossom all the way back to the far shore. In spring we lose the goats in it.
+-> end
+
+== stalk
+Stalk: The big ones make houses. The middle ones make chairs. The little ones make you see your grandmother.
+-> end
+
+== windle
+Windle: Wind comes over the top and straight down my chimney. I've stopped fighting it. I fly the washing.
+-> end
+
+== loam
+Loam: They live up the trees down there. I tried it. I'm a ground person.
+-> end
+
+== orr
+Digger Orr: You've seen the pit. We're up on the lip of what they haven't dug yet. We're hoping they forget.
+-> end
+
+== downy
+Downy Bess: Three valleys back, the thistles are taller than the sheep. We count the sheep by listening.
+-> end
+
+== crag
+Crag: Those peaks catch every storm there is. Saves the King doing it.
+-> end
+
+== echo
+Echo: Shout from here and the peaks shout back in tune. They won't do requests.
+-> end
+
+== pane
+Sandy Pane: It's all dunes past here, and the odd bit of glass where lightning got there first.
+-> end
+
+== drip
+Drip: The springs are for visitors. We've a cold pond up here, and nobody ever queues for it.
+-> end
+
+== reedy
+Reed: The cane thins out up the hill. That's how you know you're nearly not lost.
+-> end
+
+== shep
+Shepherd Quill: The big bird faces out to sea. We live round behind it. Somebody has to have the tail.
+-> end
+
+== clover
+Clover Ann: The bees come all the way up here for the clover, and go all the way down with it. I should charge.
+-> end
+
+== gusty
+Gusty: Balloons come down here when the string goes. We've four baskets and a very surprised baker.
+-> end
+
+== russet
+Russet: It's always autumn. I've been raking since I was six.
+-> end
+
+== trinket
+Trinket: Whatever they lose in the town rolls downhill to us. Then we sell it back up.
+-> end
+
+== creeper
+Creeper Moss: Keep to the causeway. If it squelches, that's the path. If it burps, that isn't.
+-> end
+
 // ---- The workbench, for anybody who isn't a shipwright ----
 
 == bench_no

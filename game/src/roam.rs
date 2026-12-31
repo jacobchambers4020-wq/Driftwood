@@ -21,14 +21,14 @@ const fn v2(x: f32, y: f32) -> Vec2 {
 /// The way it swims: along the Calm Belt, up the outside of the isles, in among the western ones, and over the top. (Well clear of every isle
 /// and pier.)
 pub const WAY: [Vec2; 11] = [
-    v2(2600.0, -4660.0), v2(-600.0, -4650.0), v2(-3600.0, -4400.0), v2(-4400.0, -2600.0), v2(-4400.0, -300.0), v2(-2150.0, 250.0), v2(-2150.0, 1650.0), v2(-1650.0, 3000.0), v2(-1500.0, 4250.0), v2(600.0, 4250.0), v2(2900.0, 4350.0),
+    v2(5200.0, -9320.0), v2(-1200.0, -9300.0), v2(-7200.0, -8800.0), v2(-8800.0, -5200.0), v2(-8900.0, 1000.0), v2(-4300.0, 1000.0), v2(-4300.0, 3300.0), v2(-3300.0, 6000.0), v2(-3000.0, 8500.0), v2(1200.0, 8500.0), v2(5800.0, 8700.0),
 ];
 /// Metres a second.
 const PACE: f32 = 9.0;
 /// How near a ship can come before it stops for her.
 const SHY: f32 = 900.0;
 /// Where it is when nobody's said otherwise (metres along its way).
-const FIRST: f32 = 12500.0;
+const FIRST: f32 = 25000.0;
 
 /// How long its way is.
 pub fn long() -> f32 {

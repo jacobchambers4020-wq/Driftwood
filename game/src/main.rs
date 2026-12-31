@@ -30,6 +30,7 @@ mod towns;
 mod south;
 mod outer;
 mod camps;
+mod wilds;
 mod drift;
 #[cfg(test)]
 mod tests;
@@ -73,8 +74,12 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
         std::thread::scope(|s| {
             let all: Vec<_> = some.iter().map(|&n| s.spawn(move || {
                 let l = Land::new(n);
+                // (one's made whole: the first, or the one that's being painted)
+                let bake = std::env::var("BAKE_ISLE").ok().and_then(|s| s.parse::<usize>().ok()).unwrap_or(0);
+                let whole = n == if one_at_a_time() { 0 } else { bake };
+                wilds::FAR.with(|f| f.set(!whole));
                 let p = Place::new(&l);
-                (l, if one_at_a_time() && n > 0 { p.slimmed() } else { p })
+                (l, if whole { p } else { p.slimmed() })
             })).collect();
             made.extend(all.into_iter().filter_map(|t| t.join().ok()));
         });
@@ -379,6 +384,22 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("glassroad", 26, [0.0, -124.0], 0.0, 0.0, 14.0, 24.0, ""),
         ("larkfront", 25, [44.0, -200.0], 0.0, 40.0, 10.0, 24.0, ""),
         ("steamhall", 27, [-6.0, -146.0], 0.0, 80.0, 8.0, 18.0, ""),
+("ham0", 0, [332.5, 303.9], 0.0, 6.2, 6.0, 9.0, ""),
+        ("wild0", 0, [239.5, 147.0], 0.0, -39.6, 4.0, 9.0, ""),
+        ("ham4", 4, [-589.5, 703.6], 0.0, -133.1, 6.0, 9.0, ""),
+        ("wild4", 4, [-608.9, 198.1], 0.0, 58.1, 4.0, 9.0, ""),
+        ("ham7", 7, [240.0, 253.3], 0.0, -10.8, 6.0, 9.0, ""),
+        ("wild7", 7, [240.0, 48.3], 0.0, 4.3, 4.0, 9.0, ""),
+        ("ham13", 13, [-3.5, 476.7], 0.0, -17.8, 6.0, 9.0, ""),
+        ("wild13", 13, [-19.5, 322.9], 0.0, 19.1, 4.0, 9.0, ""),
+        ("ham16", 16, [-340.5, 251.5], 0.0, 54.3, 6.0, 9.0, ""),
+        ("wild16", 16, [-260.5, 27.5], 0.0, 15.0, 4.0, 9.0, ""),
+        ("ham24", 24, [430.8, 217.2], 0.0, 18.5, 6.0, 9.0, ""),
+        ("wild24", 24, [302.1, 41.9], 0.0, -33.9, 4.0, 9.0, ""),
+        ("ham29", 29, [125.2, 413.6], 0.0, -63.4, 6.0, 9.0, ""),
+        ("wild29", 29, [30.5, 280.5], 0.0, -8.5, 4.0, 9.0, ""),
+        ("ham32", 32, [11.3, 448.5], 0.0, 11.9, 6.0, 9.0, ""),
+        ("wild32", 32, [8.0, 271.1], 0.0, 21.3, 4.0, 9.0, ""),
         ("steampools", 27, [22.0, 74.0], 0.0, 70.0, 16.0, 16.0, ""),
         ("steamstep", 27, [80.0, 6.0], 0.0, 40.0, 10.0, 16.0, ""),
         ("stillbird", 29, [6.0, 60.0], 0.0, 4.0, -10.0, 12.0, ""),
@@ -446,6 +467,13 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         views.push((name, [at[0] + mid.x, at[1] + mid.y], yaw, look, pitch, far, keys));
     }
     let wants = |name: &str| only.as_ref().is_none_or(|o| o.split(',').any(|s| s == name));
+    // every isle from up in the air (`air0` and on)
+    for n in 0..isles::ISLES.len() {
+        let i = &isles::ISLES[n];
+        let far = i.span() * if n == 5 { 0.75 } else if n == 34 { 0.70 } else if n == 15 { 1.0 } else if i.wild().is_some() { 0.86 } else { 0.80 };
+        views.push((Box::leak(format!("air{n}").into_boxed_str()), i.middle().into(), 0.0, 22.0, 46.0, far, ""));
+    }
+    views.push(("airtemple", drift::first().into(), 0.0, 22.0, 30.0, 190.0, ""));
     for (name, at, yaw, look, pitch, far, keys) in views {
         if !wants(name) {
             continue;
@@ -458,14 +486,14 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
-            t.translation = Vec3::new(at[0], at[1], if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "crownhall" || name == "king" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
+            t.translation = Vec3::new(at[0], at[1], if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "airtemple" { drift::HIGH } else if name.starts_with("air") && name != "air5" { ground.clamp(-1.0, 30.0) + 1.0 } else if name == "crownhall" || name == "king" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
         }
         if let Some(p) = g.world.resource_mut::<play::Play>() {
             p.yaw = yaw.to_radians();
         }
         let aim = |g: &mut Game| if let Some(o) = g.world.get_mut::<Orbit>(camera) {
             // (from up in the air, walls or no walls)
-            if far > 20.0 && at[1] != -340.0 { (o.keep_clear, o.max_distance) = (false, 400.0) } else { (o.keep_clear, o.max_distance) = (true, 10.0) }
+            if far > 20.0 && at[1] != -340.0 { (o.keep_clear, o.max_distance) = (false, 2000.0) } else { (o.keep_clear, o.max_distance) = (true, 10.0) }
             (o.yaw, o.pitch, o.distance) = (look, pitch, far)
         };
         if !keys.contains('Y') { aim(&mut g) }
@@ -655,7 +683,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                 for _ in 0..30_000 {
                     g.tick(1.0 / 60.0);
                     let t = g.world.resource::<hearth_world::Time>().map_or(0.0, |t| t.elapsed as f32);
-                    let there = glam::Vec2::new(300.0, -5720.0);
+                    let there = glam::Vec2::new(600.0, -11440.0);
                     if weather::turned(t).1 == k && t % 24.0 > 9.0 && (name != "storm" || weather::flash(there, t + 0.7).0 > 0.6) { break }
                 }
             }
@@ -880,7 +908,7 @@ fn bench(size: &str) -> Result<(), String> {
 }
 
 /// Pictures out at sea: where, and how many frames after setting off.
-const OUT: [(&str, [f32; 2], usize); 12] = [("megalodon", [300.0, -4670.0], 260), ("kraken", [300.0, -4670.0], 260), ("snake", [300.0, -4670.0], 260), ("crab", [300.0, -4670.0], 260), ("charmed", [300.0, -4670.0], 260), ("rough", [-2100.0, -1800.0], 1000), ("calmed", [-2100.0, -1800.0], 1000), ("belt", [300.0, -4670.0], 700), ("wildfair", [300.0, -5720.0], 1), ("squall", [300.0, -5720.0], 1), ("storm", [300.0, -5720.0], 1), ("fogbank", [300.0, -5720.0], 1)];
+const OUT: [(&str, [f32; 2], usize); 12] = [("megalodon", [600.0, -9340.0], 260), ("kraken", [600.0, -9340.0], 260), ("snake", [600.0, -9340.0], 260), ("crab", [600.0, -9340.0], 260), ("charmed", [600.0, -9340.0], 260), ("rough", [-4200.0, -3600.0], 1000), ("calmed", [-4200.0, -3600.0], 1000), ("belt", [600.0, -9340.0], 700), ("wildfair", [600.0, -11440.0], 1), ("squall", [600.0, -11440.0], 1), ("storm", [600.0, -11440.0], 1), ("fogbank", [600.0, -11440.0], 1)];
 
 /// And with the beasts: which, doing what, how far off her beam and ahead, how far up, how long at it, and how many frames more.
 type Staged = (&'static str, beasts::Kind, beasts::Mood, [f32; 2], f32, f32, usize);
@@ -912,7 +940,7 @@ fn main() -> Result<(), String> {
         let (mut g, lands, places) = game();
         g.tick(1.0 / 60.0);
         let p = places.get(n).ok_or("there's no isle of that number")?;
-        let wide = if n == 5 { 2048 } else { 1536 };
+        let wide = if n == 5 { 2048 } else if isles::ISLES[n].wild().is_some() { 2560 } else { 1536 };
         let rgba = laptop::shaded_ground(&g, &lands[n], &[p.palms.concat(), p.trees.clone()].concat(), wide);
         return hearth_render::save_png(std::path::Path::new(&file), &rgba, wide as u32, wide as u32);
     }
