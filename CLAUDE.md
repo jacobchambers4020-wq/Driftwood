@@ -136,6 +136,23 @@ The archived source packages and art (some still pending GitHub upload) are prio
   out in the South Sea keeps clear of `WAY` and `FALSE` (there's a test).
 - **One picture on the card for each surface** (`Kit::sheets`), shared by every isle's colours: that saved 1.7 GB in the full version. Don't
   give an isle pictures of its own; tint them.
+- **Nine more isles in the South Sea** (`outer.rs`; Jacob, Dec 30, 2026: "the same amount of islands that there is in the East Blue", "big",
+  "spread out"): Larkspire, Glasshaven, Steamstair, Canebrake, Stillwing, Waxwell, Loftmoor, Rustholt, Magpie Cross (25 to 33), with Flotsam
+  (34) and the Sky Temple as many as the East has. Two quests: `feast` and `eye`.
+- **Villages aren't all laid out alike** ("don't make all the islands set up the same"; `south.rs`: `Plan`): round a green (three ways), along
+  the waterfront, strung along the road, or round a big hall. Houses off the green have their ground levelled for them (`pads`).
+- **Bases, camps and pirates** (`camps.rs`; "put bigger military bases on some ... even the ones back in the East Sea", "bandit camps ... just
+  on some", "two or three of the islands ... just pirate islands"): `spots.rs` lists where each is, how big, which way its gate looks and where
+  its track leaves the road; the ground, the clearing and the worn earth follow from it. Bases: Port Halcyon, Millers' Down, Brinefield;
+  Kitewind, Thunderhead, Steamstair, Glasshaven. Bandits: Driftwood, Greenmantle, Ribhaven, Capstead; Larkspire, Canebrake, Stillwing, Waxwell,
+  Rustholt. Pirate isles: Cutlass Cay, Sawtooth, Tanglefoot; Loftmoor, Magpie Cross, Flotsam. Nobody fights yet: they only talk.
+- **Flotsam** (`camps.rs`: `flotsam`; "just out of floating ships ... broken down ships ... in a island shape, and it stays still"): 18 hulks
+  round and on a raft of old decks, no land at all. `RAFT`, `HOLES`, `HULKS`; its ground (`raft_height`) lies hidden just under the boards.
+- **Pirates' shops** ("a few more shops on the pirate village"): `STANDS` and `shop` (eight trades). They talk; there's no buying there yet.
+- **Trees and bones** ("add all the detail to the bones and trees"): broad trees are `place.rs`'s `tree`, three shapes with pictures of leaves
+  and bark (one shape on a strong card, all leaves close by); turned leaves go through `Place::turned`. Bones outside Ribhaven and Cutlass Cay
+  are built in `Surface::Snow` through `camps::bony`, which hands them to `Place::bones` with the old-bone picture (needs `p.bony = true` first).
+- An isle whose ground, buildings or trees change needs its laptop ground baked again (`BAKE_ISLE`).
 - **The sea is flat** (`place.rs`: `round: 0.0`): the engine bends it from the middle of the map, which laid it 7 m too low in the South Sea.
 - **Old Shellback swims** (Jacob, Dec 29, 2026: "make that move around so you can find it in different spots"): `roam.rs`. It goes to and fro along
   `WAY` at 9 m/s, everything on it with it, and lies still while it's the isle you're nearest, or you or your ship are within 900 m. An isle's

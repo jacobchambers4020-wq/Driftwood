@@ -5,7 +5,7 @@
 
 use crate::craft::Craft;
 use crate::far::sheet;
-use crate::isles::ISLES;
+use crate::isles::{Kind as K, ISLES};
 use crate::land::{fbm, hash, smooth, Land};
 use crate::place::{Place, DECK};
 use crate::settle::{barrel, boats, crate_box, facing, grow, rocks, set};
@@ -23,7 +23,7 @@ pub const THISTLEDOWN: usize = 23;
 pub const THUNDERHEAD: usize = 24;
 
 /// Every one of them lands you in the same sort of place: a village in the south, and a road on from it.
-const TOWN: Vec2 = Vec2::new(0.0, -144.0);
+pub const TOWN: Vec2 = Vec2::new(0.0, -144.0);
 
 pub static KITES: [Peak; 2] = [peak("Kite Hill", -66.0, 52.0, 32.0, 60.0, 56.0), peak("Tether Rock", 74.0, 78.0, 27.0, 52.0, 48.0)];
 pub static THUNDER: [Peak; 2] = [peak("the Rods", -10.0, 70.0, 36.0, 78.0, 66.0), peak("Raven Rock", 100.0, 40.0, 24.0, 58.0, 46.0)];
@@ -39,7 +39,7 @@ const LAGOON: Vec2 = Vec2::new(0.0, 34.0);
 /// Drumreef's walks: the ends of each.
 pub const WALKS: [[f32; 4]; 4] = [[0.0, -96.0, 0.0, 34.0], [0.0, 34.0, -128.0, 74.0], [0.0, 34.0, 128.0, 74.0], [0.0, 34.0, 0.0, 128.0]];
 
-fn hill(p: Vec2, c: Vec2, r: f32) -> f32 {
+pub fn hill(p: Vec2, c: Vec2, r: f32) -> f32 {
     (-(p - c).length_squared() / (r * r)).exp()
 }
 
@@ -95,7 +95,7 @@ pub fn height(k: crate::isles::Kind, p: Vec2, d: f32) -> f32 {
 }
 
 /// Boards on posts from one place to another; `deep`: how far down the posts go (0: it hangs from ropes).
-fn boards(b: &mut Builder, a: Vec3, c: Vec3, half: f32, deep: f32) {
+pub fn boards(b: &mut Builder, a: Vec3, c: Vec3, half: f32, deep: f32) {
     let (d, long) = ((c - a).normalize(), a.distance(c));
     let q = Quat::from_rotation_z(d.y.atan2(d.x) - FRAC_PI_2);
     let side = Vec3::new(d.y, -d.x, 0.0);
@@ -119,17 +119,147 @@ fn boards(b: &mut Builder, a: Vec3, c: Vec3, half: f32, deep: f32) {
 }
 
 /// The village by the pier: houses about a paved square, a well, stalls, flags, lamps and flowers. How it's built is up to `styles`.
-fn village(b: &mut Builder, small: &mut Builder, land: &Land, styles: &[Style], colours: &[Surface], k: u32, goods: [usize; 2]) {
-    let on = |x: f32, y: f32| land.on(TOWN + Vec2::new(x, y));
-    let face = |x: f32, y: f32| { let d = -Vec2::new(x, y); Mat4::from_rotation_translation(Quat::from_rotation_z(d.y.atan2(d.x) + FRAC_PI_2), on(x, y)) };
-    for (i, (x, y, w, d)) in [(-20.5f32, -9.0f32, 7.2f32, 6.4f32), (-22.0, 8.0, 6.6, 6.6), (21.0, -10.0, 6.8, 6.2), (22.5, 7.5, 7.4, 6.4), (-12.5, 21.0, 6.4, 6.0), (13.5, 21.5, 6.8, 6.2)].into_iter().enumerate() {
-        let at = face(x, y);
+pub fn village(b: &mut Builder, small: &mut Builder, land: &Land, styles: &[Style], colours: &[Surface], k: u32, goods: [usize; 2]) {
+    for (i, (at, w, d)) in lots(land).into_iter().enumerate() {
         house(b, at, w, d, k + i as u32 * 23, styles[i % styles.len()]);
         if i % 3 == 0 { let (_, q, c) = at.to_scale_rotation_translation(); sign(b, c + q * Vec3::new(w * 0.5 - 0.3, -d / 2.0 - 0.15, 2.95), q * -Vec3::Y, k + i as u32) }
     }
+    if plan(land.isle.kind) == Plan::Hall { hall(b, small, land, styles[0]) }
+    square(b, small, land, styles[0].roof, colours, k, goods);
+}
+
+/// How a village is laid out (Jacob, Dec 30, 2026: "don't make all the islands set up the same").
+#[derive(Clone, Copy, PartialEq)]
+enum Plan {
+    /// Round the green, one of three ways.
+    Ring(usize),
+    /// A row of houses along the water, looking at the sea.
+    Front,
+    /// Strung out along the road inland.
+    Road,
+    /// Few houses, and one big hall.
+    Hall,
+}
+
+fn plan(k: K) -> Plan {
+    match k {
+        K::Thistle | K::Spires | K::Cane => Plan::Front,
+        K::Glass | K::Autumn | K::Statue => Plan::Road,
+        K::Steam | K::Thunder => Plan::Hall,
+        K::Copper => Plan::Ring(1),
+        K::Honey => Plan::Ring(2),
+        _ => Plan::Ring(0),
+    }
+}
+
+/// A house off the green: where, how high its ground's been made, and which way it looks.
+type Pad = (Vec2, f32, f32);
+
+/// The ones off the green on an isle.
+fn pads(i: &crate::isles::Isle) -> &'static [Pad] {
+    static ALL: std::sync::OnceLock<Vec<Vec<Pad>>> = std::sync::OnceLock::new();
+    let all = ALL.get_or_init(|| crate::isles::ISLES.iter().map(|i| match plan(i.kind) {
+        Plan::Front => [-69.0f32, -57.0, -45.0, 26.0, 38.0, 50.0].map(|x| (Vec2::new(x, -186.0 + 2.0 * (x * 0.3).sin()), 2.9, 0.0)).to_vec(),
+        Plan::Road => {
+            // (the road from the green on, a house each side of it every so often)
+            let mut out = vec![];
+            let mut run = -32.0f32;
+            for w in i.roads[0].windows(2).skip(2) {
+                let (a, c) = (w[0], w[1]);
+                let long = a.truncate().distance(c.truncate());
+                let d = (c - a).truncate() / long;
+                while run < long && out.len() < 6 {
+                    if run > 0.0 {
+                        let q = a + (c - a) * (run / long);
+                        let side = if out.len() % 2 == 0 { 1.0 } else { -1.0 };
+                        let off = Vec2::new(d.y, -d.x) * side;
+                        out.push((q.truncate() + off * 8.6, q.z, (-off.y).atan2(-off.x) + FRAC_PI_2));
+                    }
+                    run += 7.5;
+                }
+                run -= long;
+            }
+            out
+        }
+        _ => vec![],
+    }).collect());
+    &all[crate::isles::ISLES.iter().position(|o| o.kind == i.kind).unwrap_or(0)]
+}
+
+fn near(p: Vec2) -> bool {
+    p.x.abs() < 95.0 && (-215.0..-20.0).contains(&p.y)
+}
+
+/// How far a place is from the nearest of them.
+pub fn laid(i: &crate::isles::Isle, p: Vec2) -> f32 {
+    if !near(p) { return f32::MAX }
+    pads(i).iter().map(|(c, ..)| p.distance(*c) - 5.6).fold(f32::MAX, f32::min)
+}
+
+/// The ground made flat for them.
+pub fn level(i: &crate::isles::Isle, p: Vec2, mut h: f32) -> f32 {
+    if !near(p) { return h }
+    for (c, z, _) in pads(i) { h = z + (h - z) * smooth(5.4, 11.0, p.distance(*c)) }
+    h
+}
+
+/// Where a village's houses go: each one's place and which way it looks, and how wide and deep it is.
+pub fn lots(land: &Land) -> Vec<(Mat4, f32, f32)> {
+    let ways: [&[(f32, f32, f32, f32)]; 5] = [
+        &[(-20.5, -9.0, 7.2, 6.4), (-22.0, 8.0, 6.6, 6.6), (21.0, -10.0, 6.8, 6.2), (22.5, 7.5, 7.4, 6.4), (-12.5, 21.0, 6.4, 6.0), (13.5, 21.5, 6.8, 6.2)],
+        &[(-23.0, -1.0, 9.6, 7.4), (-16.0, -25.0, 6.2, 5.8), (20.0, -15.0, 6.4, 6.0), (23.5, 5.0, 6.6, 6.2), (-13.0, 22.5, 6.2, 5.8), (14.5, 22.5, 7.0, 6.4)],
+        &[(-15.5, -27.0, 6.4, 6.0), (-22.5, -7.0, 6.8, 6.4), (-19.0, 13.0, 7.2, 6.4), (16.0, -29.0, 6.6, 6.0), (23.5, -3.0, 9.2, 7.2), (15.0, 21.0, 6.4, 6.0)],
+        // (with a street or a waterfront as well: only a couple on the green)
+        &[(-22.5, 4.0, 8.4, 7.0), (22.0, -4.0, 7.2, 6.4)],
+        // (round a hall)
+        &[(22.0, -8.0, 7.0, 6.4), (21.0, 9.0, 6.6, 6.2), (-15.0, -26.0, 6.4, 6.0), (14.0, 23.0, 6.8, 6.2)],
+    ];
+    let way = match plan(land.isle.kind) { Plan::Ring(n) => n, Plan::Front | Plan::Road => 3, Plan::Hall => 4 };
+    let mut out: Vec<_> = ways[way].iter().map(|&(x, y, w, d)| {
+        let to = -Vec2::new(x, y);
+        (Mat4::from_rotation_translation(Quat::from_rotation_z(to.y.atan2(to.x) + FRAC_PI_2), land.on(TOWN + Vec2::new(x, y))), w, d)
+    }).collect();
+    for (i, (c, z, turn)) in pads(&land.isle).iter().enumerate() { out.push((Mat4::from_rotation_translation(Quat::from_rotation_z(*turn), c.extend(*z)), 6.2 + 0.4 * (i % 3) as f32, 5.8 + 0.3 * (i % 2) as f32)) }
+    out
+}
+
+/// The big hall some villages are built round: steps, posts along the front, rows of windows, a clock in a turret.
+fn hall(b: &mut Builder, small: &mut Builder, land: &Land, style: Style) {
+    let c = land.on(TOWN + Vec2::new(-21.5, 2.0));
+    let q = Quat::from_rotation_z(FRAC_PI_2);
+    let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
+    let (w, d) = (18.0f32, 9.0f32);
+    b.boxr(Surface::Stone, v(0.0, 0.0, 0.1), Vec3::new(w + 1.0, d + 1.0, 1.4), q);
+    b.boxr(style.wall, v(0.0, 0.0, 4.2), Vec3::new(w, d, 7.2), q);
+    let mut top = Builder::new();
+    hearth_game::landmarks::hip_roof(&mut top, Vec3::ZERO, w + 0.6, d + 0.6, 7.8, 4.4, 0.9, style.roof);
+    crate::towns::put(b, top, Mat4::from_rotation_translation(q, c));
+    for f in 0..2 { for i in 0..7 {
+        if f == 0 && i == 3 { continue }
+        let (x, z) = ((i as f32 - 3.0) * 2.45, 2.5 + 3.2 * f as f32);
+        for (s, t) in [(-1.0f32, q), (1.0, q * Quat::from_rotation_z(std::f32::consts::PI))] {
+            b.boxr(Surface::LitGlass, v(x, s * (d / 2.0 + 0.03), z), Vec3::new(1.0, 0.12, 1.7), t);
+            b.boxr(Surface::Frame, v(x, s * (d / 2.0 + 0.07), z), Vec3::new(0.09, 0.12, 1.7), t);
+            for e in [-0.78f32, 0.78] { b.boxr(Surface::Shutter, v(x + e, s * (d / 2.0 + 0.06), z), Vec3::new(0.44, 0.1, 1.8), t) }
+        }
+    } }
+    b.boxr(Surface::Door, v(0.0, -d / 2.0 - 0.05, 2.1), Vec3::new(2.2, 0.18, 2.7), q);
+    for i in 0..6 { b.boxr(Surface::Timber, v((i as f32 - 2.5) * 3.1, -d / 2.0 - 2.2, 2.2), Vec3::new(0.34, 0.34, 4.4), q) }
+    b.boxr(style.roof, v(0.0, -d / 2.0 - 1.3, 4.45), Vec3::new(w - 0.6, 3.2, 0.24), q * Quat::from_rotation_x(0.16));
+    b.boxr(Surface::Stone, v(0.0, -d / 2.0 - 1.6, 0.25), Vec3::new(w - 0.8, 2.6, 0.9), q);
+    for i in 0..3 { b.boxr(Surface::Stone, v(0.0, -d / 2.0 - 3.1 - 0.42 * i as f32, 0.35 - 0.2 * i as f32), Vec3::new(4.0, 0.5, 0.6), q) }
+    b.boxr(style.wall, v(0.0, 0.0, 12.6), Vec3::new(3.0, 3.0, 5.6), q);
+    b.cone(style.roof, v(0.0, 0.0, 15.4), 2.7, 3.4, 4);
+    for s in 0..4 { let t = q * Quat::from_rotation_z(s as f32 * FRAC_PI_2); let o = v(0.0, 0.0, 14.0) + t * Vec3::new(0.0, -1.53, 0.0); b.boxr(Surface::Frame, o, Vec3::new(1.7, 0.08, 1.7), t); small.boxr(Surface::Iron, o + t * Vec3::new(0.0, -0.06, 0.28), Vec3::new(0.09, 0.05, 0.7), t); small.boxr(Surface::Iron, o + t * Vec3::new(0.2, -0.06, 0.0), Vec3::new(0.5, 0.05, 0.09), t) }
+}
+
+/// A village without its houses.
+pub fn square(b: &mut Builder, small: &mut Builder, land: &Land, roof: Surface, colours: &[Surface], k: u32, goods: [usize; 2]) {
+    let on = |x: f32, y: f32| land.on(TOWN + Vec2::new(x, y));
+    let face = |x: f32, y: f32| { let d = -Vec2::new(x, y); Mat4::from_rotation_translation(Quat::from_rotation_z(d.y.atan2(d.x) + FRAC_PI_2), on(x, y)) };
     flags(small, land, TOWN, 10.5, k as i32);
     path(small, land, &[TOWN - Vec2::Y * 50.0, TOWN - Vec2::Y * 9.5], 2.6, k as i32);
-    well(b, on(-4.5, 2.0), styles[0].roof);
+    well(b, on(-4.5, 2.0), roof);
     let poles = [(9.0f32, 9.0f32), (-9.0, 9.5), (-10.5, -9.0), (10.0, -9.5)].map(|(x, y)| pole(b, on(x, y), 5.4));
     for i in 0..4 { bunting(small, poles[i], poles[(i + 1) % 4], colours) }
     stall(b, face(9.5, -2.5), goods[0], colours[0]);
@@ -144,7 +274,7 @@ fn village(b: &mut Builder, small: &mut Builder, land: &Land, styles: &[Style], 
 
 /// The land between: smallholdings with a fence, rows of something growing, a hut and a haycock; along the beaches, racks of fish, nets and
 /// boats turned over. What grows and what it's roofed with is each isle's own. `keep`: places nothing's to be put.
-fn country(b: &mut Builder, small: &mut Builder, land: &Land, style: Style, crop: [Surface; 2], keep: &[(Vec2, f32)], farms: usize, k: i32) -> Vec<(Vec2, f32)> {
+pub fn country(b: &mut Builder, small: &mut Builder, land: &Land, style: Style, crop: [Surface; 2], keep: &[(Vec2, f32)], farms: usize, k: i32) -> Vec<(Vec2, f32)> {
     let mut put: Vec<(Vec2, f32)> = keep.to_vec();
     let free = |q: Vec2, r: f32, put: &[(Vec2, f32)]| !crate::more::wanted(land, q, r + 3.0) && land.road(q).0 > r + 3.0 && land.plot(q) > r && put.iter().all(|(c, s)| c.distance(q) > r + s) && (0..8).all(|i| { let e = q + Vec2::from_angle(i as f32 * TAU / 8.0) * r; land.slope(e).length() < 0.30 && land.at(e) > 2.2 });
     let on = |q: Vec2| land.on(q);
@@ -241,7 +371,7 @@ fn country(b: &mut Builder, small: &mut Builder, land: &Land, style: Style, crop
     put.split_off(keep.len())
 }
 
-fn floats(p: &mut Place, land: &Land) {
+pub fn floats(p: &mut Place, land: &Land) {
     boats(p, land, &[(13.0, 5.0, 0.1, 7.0), (27.0, -5.2, 3.0, 7.5)]);
 }
 
@@ -363,7 +493,7 @@ pub fn stair(ground: f32, t: f32) -> Vec3 {
 }
 
 /// A great tree: a fluted trunk on spreading roots, boughs, and a crown of leaves in clouds.
-fn giant(b: &mut Builder, leaves: &mut Builder, c: Vec3, r: f32, tall: f32, k: i32) {
+pub fn giant(b: &mut Builder, leaves: &mut Builder, c: Vec3, r: f32, tall: f32, k: i32) {
     let n = if crate::low() { 20 } else { 40 };
     let rows = [-3.0f32, 0.0, 1.5, 4.0, 9.0, 18.0, 28.0, 38.0, tall];
     sheet(b.mesh(Surface::Timber), rows.len(), n + 1, false, |i, j| {
@@ -390,7 +520,7 @@ fn giant(b: &mut Builder, leaves: &mut Builder, c: Vec3, r: f32, tall: f32, k: i
     cloud(leaves, c + Vec3::Z * (tall + 5.0), Vec3::new(13.0, 13.0, 7.5), k + 99);
 }
 
-fn cloud(b: &mut Builder, c: Vec3, size: Vec3, k: i32) {
+pub fn cloud(b: &mut Builder, c: Vec3, size: Vec3, k: i32) {
     crate::far::lump(b.mesh(Surface::Leaf), c, size, Quat::from_rotation_z(k as f32), if crate::low() { 7 } else { 15 }, |d| 0.72 + 0.50 * fbm(Vec2::new(d.x * 3.4 + k as f32 * 3.1, d.y * 3.4 + d.z * 4.0), 2422));
 }
 
@@ -984,7 +1114,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     Ok(())
 }
 
-fn show(w: &mut World, e: Entity, on: bool) {
+pub fn show(w: &mut World, e: Entity, on: bool) {
     if w.has::<hearth_game::Hidden>(e) == on {
         if on { w.remove::<hearth_game::Hidden>(e); } else { w.insert(e, hearth_game::Hidden) }
     }

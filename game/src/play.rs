@@ -304,6 +304,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     }
     g.update.add("conveyors", crate::sky::system);
     g.update.add("airs", crate::south::system);
+    g.update.add("breezes", crate::outer::system);
     g.update.add("play", system);
     g.update.add("drift", crate::drift::system);
     g.update.add("ship", ship::system);
@@ -382,6 +383,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     crate::fish::dress(w, r)?;
     crate::sky::dress(w, r)?;
     crate::south::dress(w, r)?;
+    crate::outer::dress(w, r)?;
     crate::drift::dress(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))

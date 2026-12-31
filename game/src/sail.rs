@@ -23,7 +23,13 @@ const SHOVE: f32 = 0.085;
 /// How near her berth she has to be to be brought alongside.
 pub const ALONGSIDE: f32 = 75.0;
 /// The part of the sea there's a chart of: its middle, and how far it goes each way.
-const EDGE: (Vec2, Vec2) = (Vec2::new(200.0, -4200.0), Vec2::new(5200.0, 9050.0));
+/// Whether a place is on the map at all.
+#[cfg(test)]
+pub fn inside(p: Vec2) -> bool {
+    (p - EDGE.0).abs().cmple(EDGE.1).all()
+}
+
+const EDGE: (Vec2, Vec2) = (Vec2::new(-300.0, -5500.0), Vec2::new(5800.0, 10350.0));
 
 /// At the wheel.
 #[derive(Clone, Debug)]

@@ -1036,6 +1036,420 @@ Sister Lull: We sit. We say nothing. Then somebody rings that bell.
 Sister Lull: It's asleep under the floor. It was tired. Tell him it can come home when it wakes up.
 -> end
 
+// ---- The outer isles of the South Sea ----
+
+== trill
+Trill: Mind your step at noon, that's when he plays the low ones. I've seen it take a man's boots off.
+-> end
+
+== diapason
+Maestro Diapason: Nineteen great pipes and the wind to fill them. When a gale's coming, she hums a flat before anybody's felt a breath of it.
+Maestro Diapason: I don't play her, you understand. I ask, and she considers it.
+-> end
+
+== lowtom
+Low Tom: These three? They're for fog. You can hear them at Kitewind. You can hear them in your teeth.
+-> end
+
+== shard
+Shard Amity: Everything you're standing on is glass that hasn't happened yet. Watch the flowers, they're sharper than they look.
+-> end
+
+== kilner
+Kilner Bo: She's never been out, not once, not in two hundred years. My gran got married in front of number three. Lovely and warm.
+-> end
+
+== prisma
+Prisma: I planted this lot. You don't water them. You just come out in the morning, and they've gone and caught the sun.
+-> end
+
+== simmer
+Simmer: Welcome to Steamstair. Every pool's a different heat. If it's blue, get in. If it's bluer, don't.
+-> end
+
+== scald
+Mother Scald: It comes up from under everything, this. I put an arm in once to find the bottom. I've seven left, so you can guess how that went.
+-> end
+
+== tepid
+Tepid Ned: I've been on this same step for eleven years. Everybody else goes on up. I like it here. It's fine.
+-> end
+
+== sencha
+Sencha Reed: It grows a hand's width while you're having your dinner. Don't sleep out in it. You'll wake up somewhere else.
+-> end
+
+== steep
+Mother Steep: Sit. No, sit. Nobody ever solved anything standing up with a cup of tea.
+-> end
+
+== stillwater
+Stillwater: Listen.
+Stillwater: That's all. I just like people to listen.
+-> end
+
+== plinth
+Plinth: Follow the pillars. You can't miss it. It's the size of the sky, and it's looking at you.
+-> end
+
+== cairn
+Cairn: That wing came down before there were people to hear it. My lot say it was so tired of holding it up. I know how it feels.
+-> end
+
+== mossback_wait
+Elder Mossback: If it shone, and somebody lost it, it'll be at Magpie Cross by now. Everything is, in the end.
+-> end
+
+== mossback_after
+Elder Mossback: Both eyes. I sat up all night with it. I'd swear it blinked.
+-> end
+
+== drizzle
+Drizzle: Don't flap. They don't mind you if you don't flap. And don't wear yellow. Oh. Well, never mind.
+-> end
+
+== queenie
+Queenie Comb: We never built this. We only live here. They let us have what drips.
+-> end
+
+== smoker
+Smoker Hal: Fourteen hives along this road, and every one of them's got a better view than my house.
+-> end
+
+== ballast
+Ballast: You're on Loftmoor now. Pirates, the lot of us, only we do it from upstairs. The conveyor'll take you up. Coming down's quicker.
+-> end
+
+== valve
+Aunt Valve: Five on the lines and two out hunting. Drift in quiet, drop a hook, and up comes somebody's supper. Sometimes with them still holding it.
+-> end
+
+== updrift_wait
+Cook Updrift: Honey, cider, tea and a bowl. If you get hungry on the way, eat something else.
+-> end
+
+== updrift_after
+Cook Updrift: Best supper there's ever been at that height. We lost two puddings and an uncle, and we've had a postcard from the uncle.
+-> end
+
+== windfall
+Windfall: Leaves? They came down in my grandad's time, and they've not stopped. We've never once found a bare tree. We've stopped asking.
+-> end
+
+== bung
+Old Bung: I was born in a cask, I live in a cask, and I've told them what to do when I go. Roll me.
+-> end
+
+== rusty
+Rusty: I sweep the road. By the time I've got to the top, it wants doing again at the bottom. That's a job for life, that is.
+-> end
+
+== bauble
+Bauble: Pirates, all of us, but the honest sort: we sell it back. Lost something? Through the gate, under the keys. Mind your buttons.
+-> end
+
+== finders
+Finders: Finders. That's him over there, Keepers. We had a third partner once, but nobody's come in asking for him.
+-> end
+
+== keepers
+Keepers: It isn't stealing if you'd stopped looking for it. That's the law here. I wrote it down, but somebody's had it.
+-> end
+
+== updrift_feast
+Cook Updrift: I'm giving a supper for the whole South Sea, up there, in the baskets. Everything I've cooked so far has blown away.
+* What do you need? -> updrift_need
+* I'm not good with heights. -> end
+
+== updrift_need
+Cook Updrift: Heavy things. Dark honey from Waxwell, a keg from Rustholt, tea from Canebrake that people will hold on to. And a bowl from Glasshaven big enough to weigh a table down. [set feast]
+-> end
+
+== updrift_done
+Cook Updrift: Honey, cider, tea, and look at the size of that bowl! That table's not going anywhere. Neither are we, for once. [set feast_done]
+-> end
+
+== queenie_honey
+Queenie Comb: For Updrift? Then you'll want the dark. It's the last of the year, and it's so thick we cut it. Don't drop it on your foot. [set honey]
+-> end
+
+== bung_cider
+Old Bung: A keg, is it? Take a small one. That's a small one. Roll it down to your boat, and don't get in front of it. [set cider]
+-> end
+
+== steep_tea
+Mother Steep: This one's called Second Thoughts. People hold the cup with both hands and don't let go till it's done. Just the thing for up there. [set tea]
+-> end
+
+== kilner_bowl
+Kilner Bo: Big enough to weigh down a table? I made one in the spring, and we couldn't get it out of the door, so we moved the door. It's yours. [set bowl]
+-> end
+
+== mossback_eye
+Elder Mossback: It had two eyes, when I was a chick. Glass, big as a barrel, and lit from inside. One night there was a storm, and in the morning there was the one.
+* I could look for it. -> mossback_yes
+* Maybe it's winking. -> end
+
+== mossback_yes
+Elder Mossback: Would you? Start at Magpie Cross. Things that shine have a way of ending up there. [set eye]
+-> end
+
+== mossback_done
+Elder Mossback: That's it. Oh, that's it. Mind your backs, everybody, it's been looking at the one side of this island for sixty years. [set eye_done]
+-> end
+
+== finders_eye
+Finders: A big glass eye? Lit up? We've had it as a lamp. It's been watching me eat my dinner since I was nine.
+* It belongs to somebody. -> finders_give
+* How much? -> finders_give
+
+== finders_give
+Finders: Somebody who remembers losing it? That's different. That's the only thing we can't argue with. Take it, and tell the old bird we kept it polished. [set eye_got]
+-> end
+
+// ---- Bases, camps, dens and Flotsam ----
+
+== tempest
+Commodore Vane-Tempest: Two hundred guns, four hundred sailors, and one kettle. Guess which of them I lose sleep over.
+-> end
+
+== tansley
+Major Tansley: Five points, so there's nowhere to stand that two of us can't see. The sheep found a sixth. We're working on it.
+-> end
+
+== brisk
+Captain Brisk: Logs, tents and salt. We go where the trouble is. Lately the trouble's been the salt.
+-> end
+
+== updraught
+Colonel Updraught: We watch the strait for pirates. They come by balloon now. I've had to teach the guns to look up.
+-> end
+
+== tarn
+Wing Captain Tarn: The King's own flight. You hear that rumble? Half of it's the weather.
+-> end
+
+== riptide
+Commander Riptide: Biggest star fort in the South Sea, and the whole garrison smells of lavender. You try stationing sailors next to hot springs.
+-> end
+
+== flint
+Lieutenant Flint: Fire arrows, we said. In a town made of glass, we said. We've since moved outside the town.
+-> end
+
+== guard6
+the gate guard: State your business. No, you're all right. We just have to say it.
+-> end
+
+== marine6
+a marine: Left, right, left. I've been doing it nine years, and I still have to think about it.
+-> end
+
+== guard7
+the gate guard: State your business. No, you're all right. We just have to say it.
+-> end
+
+== marine7
+a marine: Left, right, left. I've been doing it nine years, and I still have to think about it.
+-> end
+
+== guard12
+the gate guard: State your business. No, you're all right. We just have to say it.
+-> end
+
+== marine12
+a marine: Left, right, left. I've been doing it nine years, and I still have to think about it.
+-> end
+
+== guard19
+the gate guard: State your business. No, you're all right. We just have to say it.
+-> end
+
+== marine19
+a marine: Left, right, left. I've been doing it nine years, and I still have to think about it.
+-> end
+
+== guard24
+the gate guard: State your business. No, you're all right. We just have to say it.
+-> end
+
+== marine24
+a marine: Left, right, left. I've been doing it nine years, and I still have to think about it.
+-> end
+
+== guard27
+the gate guard: State your business. No, you're all right. We just have to say it.
+-> end
+
+== marine27
+a marine: Left, right, left. I've been doing it nine years, and I still have to think about it.
+-> end
+
+== guard26
+the gate guard: State your business. No, you're all right. We just have to say it.
+-> end
+
+== marine26
+a marine: Left, right, left. I've been doing it nine years, and I still have to think about it.
+-> end
+
+== hattie
+Red Hattie: This is a robbery. Well, it's a camp, but it's a camp for doing robberies from. What've you got?
+-> end
+
+== lefty
+Lefty: You didn't see us. That's not a question.
+-> end
+
+== mudge
+Mudge: You've walked into the wrong wood, friend. Or the right one. Depends what's in your pockets.
+-> end
+
+== jem
+Skinny Jem: Halt! Who goes there? Oh, it's no use, I can never do it with a straight face.
+-> end
+
+== sandy
+Sandy Claw: We'd bury our loot, only it's sand all the way down. We lose more that way than we take.
+-> end
+
+== dusty
+Dusty: Boss says let nobody in. You look like somebody. Do you want to be nobody?
+-> end
+
+== toadstool
+Toadstool Jack: Red ones, sleep a week. Blue ones, tell the truth. We put the blue ones in the soup by accident, and it nearly finished us as a gang.
+-> end
+
+== spots
+Spots: Don't eat anything. That goes for in general.
+-> end
+
+== bai
+Shadow Bai: You heard nothing in the cane. You'll go on hearing nothing. That's how good we are.
+-> end
+
+== snapper
+Snapper: I stepped on a twig in the spring. They still bring it up.
+-> end
+
+== conker
+Conker: Orange coats, we said. Blend right in, we said. Then it got dark.
+-> end
+
+== acorn
+Acorn: I'm on watch. I'm watching. It's mostly leaves.
+-> end
+
+== meg
+Sticky Meg: We robbed a honey cart. Never rob a honey cart. We've been stuck to the loot for a month.
+-> end
+
+== thumbs
+Thumbs: Don't shake hands. I mean it. We'll be here all day.
+-> end
+
+== gravel
+Gravel Beak: That bird up there sees everything we do. One eye, mind. So we do it on the other side.
+-> end
+
+== chip
+Chip: I'm chipping bits off to sell. Don't tell Mossback. Or the bird.
+-> end
+
+== offkey
+Off-Key: They threw us out of the choir. All of us, at once. So we took the collection plate.
+-> end
+
+== flat
+Flat: I'm the lookout. When somebody comes I'm meant to whistle. You see the problem.
+-> end
+
+== wrack
+Captain Wrack: Everything on Sawtooth washed up here, me included. If it floats, it's ours. If it sinks, it's ours, and wet.
+-> end
+
+== grapple
+Grapple: The navy never comes in past the Teeth. They tried once. We live in it now.
+-> end
+
+== silt
+Captain Silt: Eight arms, eight purses. Don't stand too close, it's a reflex.
+-> end
+
+== leech
+Leech: You can hide a whole fleet in this swamp. We have. We can't find it.
+-> end
+
+== hollowbess
+Captain Hollow Bess: Fourteen ships, and every one of them sank under somebody better than me. I tied them together, and they've not gone down since.
+Captain Hollow Bess: She doesn't sail, she doesn't steer, and she doesn't owe anybody a harbour fee. Best ship I ever had.
+-> end
+
+== splinter
+Splinter: Welcome to Flotsam! Mind the holes. Mind the nails. Mind Annie.
+-> end
+
+== bilge
+Bilge Annie: It's all holding still, before you ask. Four chains and a lot of rope. It's only the people that wander off.
+-> end
+
+== plank
+One-Plank Pete: They said walk the plank. I said which one? It's all planks.
+-> end
+
+== dirk
+Dirk: Black silk, no lanterns, and the wind behind you. They never look up. Nobody ever looks up.
+-> end
+
+== lil
+Cutpurse Lil: You'll want your purse back. It's all right, I only hold them till people notice. Keeps you sharp.
+-> end
+
+== cask
+Bess Cask: Dark rum, darker rum, and the one we don't let near the fire. What'll it be?
+-> end
+
+== needles
+Needles: Anchor, skull, heart with somebody's name in it. I do spelling for free, so check it before I start.
+-> end
+
+== kegg
+Powder Kegg: Pistols, muskets, shot by the scoop. No smoking. I mean it more than most people do.
+-> end
+
+== oddment
+Oddment: Shark's teeth, saint's bones, a jar I've never dared open. Make me an offer on the jar.
+-> end
+
+== vellum
+Vellum: Charts of the whole South Sea, half of them right. I'd tell you which half, but that's extra.
+-> end
+
+== brimsley
+Brimsley: A captain without a hat is just a person shouting on a boat. Try the tricorn.
+-> end
+
+== hammer
+Hammer Jo: Every blade here was somebody else's first. I put a new edge on, and file the name off.
+-> end
+
+== sip
+Sip: Honey rum, off Waxwell. It fell off a cart. We helped it.
+-> end
+
+== clang
+Clang: I make swords out of old nails. There's no end of old nails here. Mind your feet.
+-> end
+
+== nell
+Feather Nell: Hats! Lost at sea, found at sea, barely damp. That one's had only two captains in it.
+-> end
+
+== bob
+Tarry Bob: Rope and tar. It's all that's holding this place together, so I'm the nearest thing we've got to a mayor.
+-> end
+
 // ---- The workbench, for anybody who isn't a shipwright ----
 
 == bench_no

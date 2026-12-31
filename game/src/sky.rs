@@ -60,11 +60,11 @@ pub fn cave(k: usize) -> (Vec2, f32) {
 
 /// The peaks of an isle that has cliffs like these.
 pub fn peaks_of(k: Kind) -> &'static [Peak] {
-    match k { Kind::Peaks => &PEAKS, Kind::Kites => &crate::south::KITES, Kind::Thunder => &crate::south::THUNDER, _ => &[] }
+    match k { Kind::Peaks => &PEAKS, Kind::Kites => &crate::south::KITES, Kind::Thunder => &crate::south::THUNDER, Kind::Spires => &crate::outer::SPIRES, Kind::Loft => &crate::outer::MOOR, _ => &[] }
 }
 
 /// The conveyors that aren't on Sky Peak: the isle, which of its peaks, and how high the ground is at the bottom.
-pub const LIFTS: [(usize, usize, f32); 2] = [(crate::south::KITEWIND, 0, 8.0), (crate::south::THUNDERHEAD, 0, 12.0)];
+pub const LIFTS: [(usize, usize, f32); 4] = [(crate::south::KITEWIND, 0, 8.0), (crate::south::THUNDERHEAD, 0, 12.0), (crate::outer::LARKSPIRE, 0, 9.0), (crate::outer::LOFTMOOR, 0, 9.0)];
 
 /// Which isle a conveyor's on, and where it goes.
 pub fn belt_of(k: usize) -> (usize, &'static Peak) {

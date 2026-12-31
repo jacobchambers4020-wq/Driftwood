@@ -27,7 +27,7 @@ pub fn wanted(land: &Land, q: Vec2, r: f32) -> bool {
 // ---- Cutlass Cay ----
 
 /// A flag on a pole, a skull and crossed bones on it, blown along `to`.
-fn black_flag(b: &mut Builder, c: Vec3, h: f32, to: f32) {
+pub fn black_flag(b: &mut Builder, c: Vec3, h: f32, to: f32) {
     b.cyl(Surface::Timber, c - Vec3::Z * 0.3, 0.09 + h * 0.006, h + 0.3, 7, true);
     lump(b.mesh(Surface::Gold), c + Vec3::Z * (h + 0.1), Vec3::splat(0.16), Quat::IDENTITY, 5, |_| 1.0);
     let d = Vec3::new(to.cos(), to.sin(), 0.0);
@@ -44,7 +44,7 @@ fn black_flag(b: &mut Builder, c: Vec3, h: f32, to: f32) {
 }
 
 /// A house with an old ship's hull for a roof, keel up. Its front (the gable, with a stern window in it) is -y.
-fn hull_house(b: &mut Builder, at: Mat4, w: f32, d: f32, k: u32) {
+pub fn hull_house(b: &mut Builder, at: Mat4, w: f32, d: f32, k: u32) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let p = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     let tall = 2.7 + 0.5 * hash(k as i32, 1, 860);
@@ -102,8 +102,8 @@ fn hull_house(b: &mut Builder, at: Mat4, w: f32, d: f32, k: u32) {
 }
 
 /// A skull as big as a hill, looking out over the town with fires in its eyes. `r`: half its width.
-fn skull(b: &mut Builder, c: Vec3, r: f32) {
-    let rows = fine(37, 19);
+pub fn skull(b: &mut Builder, c: Vec3, r: f32) {
+    let rows = fine(41, 25);
     let eye = |s: f32| Vec3::new(s * 0.40, -0.84, 0.10).normalize();
     let dent = |d: Vec3, to: Vec3, wide: f32| (-(d - to).length_squared() / (wide * wide)).exp();
     lump(b.mesh(Surface::Snow), c + Vec3::Z * r * 0.95, Vec3::new(r, r * 1.12, r * 0.98), Quat::IDENTITY, rows, |d| {
@@ -118,6 +118,16 @@ fn skull(b: &mut Builder, c: Vec3, r: f32) {
     });
     // the upper jaw and its teeth
     lump(b.mesh(Surface::Snow), c + Vec3::new(0.0, -r * 0.62, r * 0.36), Vec3::new(r * 0.52, r * 0.50, r * 0.30), Quat::IDENTITY, fine(15, 9), |_| 1.0);
+    // the black hole of the nose, the seams over its temples, and the jaw hanging under it all, teeth and hinge
+    for s in [-1.0f32, 1.0] {
+        lump(b.mesh(Surface::Iron), c + Vec3::new(s * r * 0.075, -r * 1.06, r * 0.70), Vec3::new(r * 0.065, r * 0.09, r * 0.13), Quat::from_rotation_y(s * 0.28), fine(9, 6), |_| 1.0);
+        let l: Vec<Vec3> = (0..=8).map(|i| { let t = i as f32 / 8.0; c + Vec3::new(s * r * (0.70 - 0.30 * t * t), r * (0.06 - 1.02 * t), r * (0.30 - 0.42 * (t * 1.35).min(1.0))) }).collect();
+        tube(b.mesh(Surface::Snow), &l, |t| r * (0.12 + 0.03 * (t * 3.0).sin()), fine(10, 7));
+        tube(b.mesh(Surface::Snow), &[l[0], l[0] + Vec3::new(s * r * 0.05, r * 0.05, r * 0.30), c + Vec3::new(s * r * 0.78, -r * 0.05, r * 0.85)], |_| r * 0.09, fine(9, 6));
+        tube(b.mesh(Surface::Snow), &[c + Vec3::new(s * r * 0.90, -r * 0.10, r * 0.78), c + Vec3::new(s * r * 0.86, -r * 0.55, r * 0.66), c + Vec3::new(s * r * 0.55, -r * 0.92, r * 0.58)], |_| r * 0.085, fine(9, 6));
+    }
+    tube(b.mesh(Surface::Snow), &(0..=6).map(|i| { let a = -0.9 + 0.3 * i as f32; c + Vec3::new(a.sin() * r * 0.50, -r * 0.58 - a.cos() * r * 0.40, -r * 0.13) }).collect::<Vec<_>>(), |_| r * 0.13, fine(10, 7));
+    for i in 0..8 { let a = -0.80 + i as f32 * 0.229; lump(b.mesh(Surface::PaleStone), c + Vec3::new(a.sin() * r * 0.49, -r * 0.60 - a.cos() * r * 0.42, r * 0.01), Vec3::new(r * 0.05, r * 0.04, r * if i == 2 { 0.04 } else { 0.10 }), Quat::from_rotation_z(a), 6, |_| 1.0) }
     // crossed bones behind it, cracks down its brow, a chipped cheek
     crate::bones::crossed(b, c + Vec3::new(0.0, r * 1.05, r * 0.10), r * 1.75);
     for k in 0..6i32 {

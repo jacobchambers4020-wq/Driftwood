@@ -11,7 +11,7 @@ use hearth_physics::{Body, Shape, ShapeKind};
 use hearth_render::water::{Ocean, Water};
 use hearth_render::{Instanced, Material, MeshData, Renderer, Vertex};
 use hearth_world::{Entity, Transform, World};
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 /// The pier's walk is this high over the sea.
 pub const DECK: f32 = 1.75;
@@ -41,12 +41,50 @@ pub struct Place {
     pub cart: Vec3,
     /// Where nothing's to grow, and no rock's to lie.
     pub clear: Vec<(Vec2, f32)>,
+    /// Old bones, on isles whose snow-white is something else (what's made of `Banner` while `bony`).
+    pub bones: MeshData,
+    pub bony: bool,
+    /// Leaves that have turned: each colour, and what has it.
+    pub leaves: Vec<([f32; 3], MeshData)>,
 }
 
 impl Place {
     /// What's been built so far is what shows of the isle from out at sea.
     pub fn seen(&mut self) {
         self.skyline = self.parts.iter().filter(|(s, _)| !matches!(s, Surface::Iron | Surface::LitGlass | Surface::Door | Surface::Glass | Surface::Frame | Surface::Shutter)).cloned().collect();
+    }
+
+    /// Crowns whose leaves have turned (snow for red, gold, terracotta for orange): drawn as leaves close by, plain from afar.
+    pub fn turned(&mut self, b: Builder) {
+        self.seen_too(&b);
+        for (s, mut m) in b.parts {
+            let c = match s { Surface::Snow => [1.10, 0.11, 0.045], Surface::Gold => [1.55, 0.86, 0.06], _ => [1.45, 0.42, 0.05] };
+            // (sprays standing out of the edge)
+            let every = if crate::low() { 7 } else { 3 };
+            for i in (0..m.vertices.len()).step_by(every) {
+                let h = |k: i32| hash(i as i32, k, 2854);
+                let (p, n) = (Vec3::from(m.vertices[i].pos), Vec3::from(m.vertices[i].normal).normalize_or(Vec3::Z));
+                let side = n.cross(Vec3::Z).normalize_or(Vec3::X);
+                let d = (n + side * (h(1) - 0.5) * 1.6 + Vec3::Z * (h(2) - 0.6)).normalize();
+                let w = d.cross(n + Vec3::Z * 0.3).normalize_or(side) * (0.17 + 0.10 * h(3));
+                let long = 0.45 + 0.35 * h(4);
+                let base = m.vertices.len() as u32;
+                for (q, u) in [(p - n * 0.1, [0.0f32, 0.0f32]), (p + d * long * 0.5 + w, [0.1, 0.0]), (p + d * long * 0.5 - w, [0.0, 0.1]), (p + d * long, [0.1, 0.1])] { m.vertices.push(Vertex { pos: q.into(), normal: (n + Vec3::Z * 0.5).normalize().into(), uv: [u[0] + h(5), u[1] + h(6)] }) }
+                m.indices.extend([0, 1, 2, 1, 3, 2].map(|k| base + k));
+            }
+            self.leaves.push((c, m));
+        }
+    }
+
+    /// And this too, that's to be put up later than the rest.
+    pub fn seen_too(&mut self, b: &Builder) {
+        for (s, m) in b.parts.iter().filter(|(s, _)| !matches!(s, Surface::Iron | Surface::LitGlass | Surface::Door | Surface::Glass | Surface::Frame | Surface::Shutter)) {
+            let i = self.skyline.iter().position(|(k, _)| k == s).unwrap_or_else(|| { self.skyline.push((*s, MeshData::default())); self.skyline.len() - 1 });
+            let to = &mut self.skyline[i].1;
+            let base = to.vertices.len() as u32;
+            to.vertices.extend(m.vertices.iter().copied());
+            to.indices.extend(m.indices.iter().map(|k| base + k));
+        }
     }
 
     /// A boat or a ship at the waterline, `long` metres from end to end, its bow along +x. (Solid where it lies, but drawn on
@@ -61,12 +99,15 @@ impl Place {
 
     pub fn add(&mut self, b: Building, at: Mat4, solid: bool) {
         for (s, m) in b.parts {
-            let i = self.parts.iter().position(|(k, _)| *k == s).unwrap_or_else(|| { self.parts.push((s, MeshData::default())); self.parts.len() - 1 });
+            let bone = self.bony && s == Surface::Banner;
+            if bone { self.parts.push((s, std::mem::take(&mut self.bones))) }
+            let i = if bone { Some(self.parts.len() - 1) } else { self.parts.iter().position(|(k, _)| *k == s) }.unwrap_or_else(|| { self.parts.push((s, MeshData::default())); self.parts.len() - 1 });
             let to = &mut self.parts[i].1;
             let base = to.vertices.len() as u32;
             to.vertices.extend(m.vertices.iter().map(|v| Vertex { pos: at.transform_point3(v.pos.into()).into(), normal: at.transform_vector3(v.normal.into()).normalize_or(Vec3::Z).into(), uv: v.uv }));
             to.indices.extend(m.indices.iter().map(|k| base + k));
-            if !solid || matches!(s, Surface::Leaf | Surface::Bloom | Surface::Banner | Surface::Awning) {
+            if bone { self.bones = self.parts.remove(i).1 }
+            if !solid || matches!(s, Surface::Leaf | Surface::Bloom | Surface::Awning) || s == Surface::Banner && !bone {
                 continue;
             }
             let base = self.solid.0.len() as u32;
@@ -241,6 +282,7 @@ impl Place {
             p.palms[(x as i32).unsigned_abs() as usize % 3].push(Mat4::from_scale_rotation_translation(Vec3::splat(8.0), Quat::from_rotation_z(x), at - Vec3::Z * 0.2));
             p.post(at - Vec3::Z * 0.3, 0.24, 3.5);
         }
+        crate::camps::build(&mut p, land);
         p
     }
 
@@ -258,6 +300,7 @@ impl Place {
 
     /// Only what's needed of an isle you're not on: its skyline and its pier. (A small laptop hasn't the memory for them all.)
     pub fn slimmed(self) -> Place {
+        if std::env::var_os("DRIFTWOOD_WEIGH").is_some() { println!("slim {:?}: {} of {} thousand triangles seen from afar", self.landing.0.truncate(), self.skyline.iter().map(|m| m.1.indices.len()).sum::<usize>() / 3000, self.parts.iter().map(|m| m.1.indices.len()).sum::<usize>() / 3000) }
         Place { skyline: self.skyline, pier: self.pier, landing: self.landing, slim: true, ..Place::default() }
     }
 
@@ -317,13 +360,13 @@ impl Ready {
         let parts = p.parts.iter().flat_map(|(kind, m)| pieces(m, (isle.size / 6.0).max(70.0)).into_iter().map(move |m| (*kind, m))).collect();
         // grass: tufts where the ground is green, thickest off the paths
         let mut tufts = Vec::new();
-        let across = isle.size * if isle.kind == Kind::Peaks { 0.86 } else { 0.72 };
+        let across = isle.size * if isle.kind == Kind::Peaks { 0.86 } else if crate::outer::ours(isle.kind) { 0.90 } else { 0.72 };
         let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
         let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Shellback { 6.0 } else if isle.kind == Kind::Cutlass { 16.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
         for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
             // (cheapest questions first)
-            if isle.kind == Kind::Peaks && crate::sky::trodden(q) { continue }
+            if isle.kind == Kind::Peaks && crate::sky::trodden(q) || crate::outer::bare(isle.kind, q) { continue }
             if fbm(q / 12.0, 51) <= 0.30 {
                 continue;
             }
@@ -399,6 +442,7 @@ pub fn painted(n: usize) -> Option<(Vec<u8>, u32, u32)> {
 
 /// What all the isles are drawn with: each surface's look, what grows, the small things.
 pub struct Kit {
+    bone: Material,
     pictures: Pictures,
     made: std::collections::HashMap<(Surface, Tint), Material>,
     sheets: std::collections::HashMap<Surface, hearth_render::TextureId>,
@@ -420,7 +464,7 @@ pub struct Kit {
 type Tint = Option<Kind>;
 
 fn tint(k: Kind) -> Tint {
-    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder).then_some(k)
+    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder | Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie | Kind::Wrecks).then_some(k)
 }
 
 /// A surface's colour on one of them, and how rough it is.
@@ -483,6 +527,56 @@ fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
         (Kind::Thistle, Surface::Snow) => [0.44, 0.34, 0.74, 0.85],
         (Kind::Thistle, Surface::Shutter) => [0.42, 0.62, 0.30, 0.8],
         (Kind::Thistle, Surface::Frame) => [1.12, 1.10, 1.06, 0.95],
+        // Flotsam: tarred and weathered boards, black flags
+        (Kind::Wrecks, Surface::Door) => [1.15, 1.75, 2.5, 0.95],
+        (Kind::Wrecks, Surface::Slate) => [0.10, 0.10, 0.12, 0.95],
+        (Kind::Wrecks, Surface::Snow) => [0.80, 0.76, 0.66, 0.8],
+        (Kind::Wrecks, Surface::Shutter) => [0.10, 0.17, 0.18, 0.9],
+        (Kind::Wrecks, Surface::Terracotta) => [1.05, 0.30, 0.22, 0.9],
+        (Kind::Loft, Surface::Slate) => [0.10, 0.10, 0.12, 0.9],
+        // the outer isles of the South Sea (`outer.rs`)
+        (Kind::Spires, Surface::Snow) => [0.1, 0.34, 0.62, 0.8],
+        (Kind::Spires, Surface::Slate) => [0.2, 0.42, 0.8, 0.5],
+        (Kind::Spires, Surface::Rock) => [1.05, 0.9, 0.74, 0.95],
+        (Kind::Spires, Surface::Gold) => [1.05, 0.78, 0.42, 0.3],
+        (Kind::Glass, Surface::Glass) => [0.2, 0.85, 0.8, 0.06],
+        (Kind::Glass, Surface::Snow) => [0.82, 0.16, 0.42, 0.1],
+        (Kind::Glass, Surface::Slate) => [0.1, 0.24, 0.95, 0.08],
+        (Kind::Glass, Surface::Gold) => [1.25, 0.62, 0.1, 0.08],
+        (Kind::Glass, Surface::Rock) => [1.2, 0.86, 0.62, 0.95],
+        (Kind::Glass, Surface::Brick) => [1.05, 0.72, 0.6, 0.9],
+        (Kind::Steam, Surface::Glass) => [0.16, 0.8, 0.92, 0.05],
+        (Kind::Steam, Surface::Frame) => [1.02, 0.98, 0.9, 0.7],
+        (Kind::Steam, Surface::Shutter) => [0.14, 0.46, 0.6, 0.7],
+        (Kind::Steam, Surface::Rock) => [1.35, 1.02, 0.7, 0.9],
+        (Kind::Steam, Surface::Slate) => [0.3, 0.75, 0.95, 0.8],
+        (Kind::Steam, Surface::Terracotta) => [1.3, 0.62, 0.46, 0.8],
+        (Kind::Cane, Surface::Shutter) => [0.4, 0.66, 0.2, 0.45],
+        (Kind::Cane, Surface::Snow) => [0.9, 0.14, 0.08, 0.7],
+        (Kind::Cane, Surface::Gold) => [1.05, 0.86, 0.3, 0.45],
+        (Kind::Cane, Surface::Slate) => [0.3, 0.62, 0.66, 0.4],
+        (Kind::Statue, Surface::PaleStone) => [0.84, 0.88, 0.76, 0.95],
+        (Kind::Statue, Surface::Stone) => [0.76, 0.82, 0.7, 0.95],
+        (Kind::Statue, Surface::Snow) => [0.16, 0.4, 0.36, 0.85],
+        (Kind::Honey, Surface::Gold) => [1.35, 0.74, 0.16, 0.35],
+        (Kind::Honey, Surface::Awning) => [1.5, 1.0, 0.16, 0.8],
+        (Kind::Honey, Surface::Rock) => [1.45, 0.86, 0.36, 0.9],
+        (Kind::Honey, Surface::Shutter) => [0.42, 0.62, 0.26, 0.8],
+        (Kind::Loft, Surface::Snow) => [0.03, 0.36, 0.4, 0.85],
+        (Kind::Loft, Surface::Terracotta) => [1.25, 0.52, 0.4, 0.7],
+        (Kind::Loft, Surface::Rock) => [1.05, 0.88, 0.68, 0.95],
+        (Kind::Autumn, Surface::Snow) => [0.72, 0.1, 0.05, 0.9],
+        (Kind::Autumn, Surface::Gold) => [1.05, 0.46, 0.04, 0.9],
+        (Kind::Autumn, Surface::Terracotta) => [1.05, 0.42, 0.18, 0.9],
+        (Kind::Autumn, Surface::Shutter) => [0.2, 0.42, 0.34, 0.8],
+        (Kind::Autumn, Surface::Leaf) => [1.15, 0.8, 0.45, 0.9],
+        (Kind::Magpie, Surface::Slate) => [0.12, 0.13, 0.17, 0.5],
+        (Kind::Magpie, Surface::Snow) => [0.04, 0.36, 0.42, 0.8],
+        (Kind::Magpie, Surface::Shutter) => [0.44, 0.16, 0.6, 0.8],
+        (Kind::Magpie, Surface::Awning) => [0.95, 0.62, 0.2, 0.9],
+        (Kind::Magpie, Surface::Rock) => [0.52, 0.5, 0.56, 0.95],
+        (Kind::Magpie, Surface::Glass) => [0.35, 0.9, 0.8, 0.08],
+        (Kind::Magpie, Surface::Brick) => [0.62, 0.6, 0.7, 0.9],
         // Thunderhead: black columns, violet slates, blue-white glass
         (Kind::Thunder, Surface::Brick) => [0.40, 0.38, 0.48, 0.85],
         (Kind::Thunder, Surface::Terracotta) => [0.34, 0.40, 0.95, 0.6],
@@ -528,6 +622,12 @@ impl Kit {
         let n = if low { 256 } else { 1024 };
         Material { roughness: 0.35, texture: Some(r.add_texture(&crate::sky::water_picture(n), n as u32, n as u32)?), alpha_cutoff: 0.5, double_sided: true, no_shadow: true, emissive: [0.03, 0.05, 0.06], ..Material::default() }
     };
+    let bone = {
+        let n = if low { 256 } else { 1024 };
+        let (color, normal) = crate::bones::picture(n as usize);
+        let normal_map = if low { None } else { Some(r.add_data_texture(&normal, n, n, hearth_render::DataKind::Normal)?) };
+        Material { roughness: 0.8, texture: Some(r.add_texture(&color, n, n)?), normal_map, ..Material::default() }
+    };
     let lava = {
         let n = 256usize;
         let rgba: Vec<u8> = (0..n * n).flat_map(|i| {
@@ -545,12 +645,18 @@ impl Kit {
     let bark = Material { color: [0.36, 0.27, 0.18, 1.0], roughness: 0.95, sway: 0.004, ..Material::default() };
     let mut plants: Vec<Vec<(MeshData, Material)>> = (0..3u64).map(|k| {
         let (fronds, trunk) = landmarks::palm(k * 17 + 3, 1.0);
+        // a bunch of coconuts under the fronds
+        let mut trunk = trunk;
+        let top = trunk.vertices.iter().map(|v| Vec3::from(v.pos)).fold(Vec3::NEG_INFINITY, |a, b| if b.z > a.z { b } else { a });
+        for i in 0..5 { let a = i as f32 * 1.26 + k as f32; crate::far::lump(&mut trunk, top + Vec3::new(a.cos() * 0.022, a.sin() * 0.022, -0.012 - 0.008 * (i % 2) as f32), Vec3::splat(0.0155), Quat::IDENTITY, 6, |_| 1.0) }
         vec![(fronds, leaf([0.105, 0.20, 0.045], 0.004)), (trunk, bark)]
     }).collect();
     let near_trees = if low { None } else { Some(leafy()) };
-    plants.push(tree());
+    plants.push(tree(r, 0)?);
     let (tiers, stem) = landmarks::pine(5, 1.0);
     plants.push(vec![(tiers, leaf([0.055, 0.115, 0.055], 0.003)), (stem, bark)]);
+    // (two more shapes of broad tree)
+    for k in 1..3 { plants.push(tree(r, k)?) }
     let mut grown = Vec::new();
     for parts in plants {
         let mut out = Vec::new();
@@ -571,7 +677,7 @@ impl Kit {
     let little = if low { Vec::new() } else { little(r)? };
     let (bush, tuft) = (r.add_mesh(&bush())?, r.add_mesh(&tuft())?);
 
-        Ok(Kit { pictures, made: Default::default(), sheets: Default::default(), shader, cliff, lava, water, grown, near_trees, little, bush, tuft, fleet: Default::default(), sender: r.uploader() })
+        Ok(Kit { bone, pictures, made: Default::default(), sheets: Default::default(), shader, cliff, lava, water, grown, near_trees, little, bush, tuft, fleet: Default::default(), sender: r.uploader() })
     }
 
     /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
@@ -616,7 +722,7 @@ impl Kit {
             _ => ([1.0; 4], 0.9, 0.0),
         }, |c| ([c[0], c[1], c[2], 1.0], c[3], 0.0));
         // (Pearl Hollow's crystals and falling water shine a little)
-        let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else if s == Surface::Glass && tint == Some(Kind::Peaks) { [0.02, 0.10, 0.12] } else if s == Surface::Glass && tint == Some(Kind::Thunder) { [0.16, 0.26, 0.55] } else { [0.0; 3] };
+        let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else if s == Surface::Glass && tint == Some(Kind::Peaks) { [0.02, 0.10, 0.12] } else if s == Surface::Glass && tint == Some(Kind::Thunder) { [0.16, 0.26, 0.55] } else if s == Surface::Glass && matches!(tint, Some(Kind::Steam | Kind::Glass)) { [0.01, 0.10, 0.11] } else if tint == Some(Kind::Glass) && s == Surface::Snow { [0.10, 0.01, 0.05] } else if tint == Some(Kind::Glass) && s == Surface::Slate { [0.01, 0.03, 0.14] } else if tint == Some(Kind::Glass) && s == Surface::Gold { [0.14, 0.06, 0.0] } else if tint == Some(Kind::Honey) && s == Surface::Gold { [0.10, 0.045, 0.0] } else { [0.0; 3] };
         let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, normal_map: lie, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
         self.made.insert((s, tint), m);
         Ok(m)
@@ -629,7 +735,7 @@ impl Kit {
         let isle = land.isle;
         let at = isle.at().extend(0.0);
         // (honey-coloured in the south)
-        let cliff = match isle.kind { Kind::Peaks | Kind::Kites => Material { color: [1.34, 1.12, 0.84, 1.0], ..self.cliff }, Kind::Thunder => Material { color: [0.46, 0.46, 0.54, 1.0], ..self.cliff }, _ => self.cliff };
+        let cliff = match isle.kind { Kind::Peaks | Kind::Kites | Kind::Spires | Kind::Loft => Material { color: [1.34, 1.12, 0.84, 1.0], ..self.cliff }, Kind::Thunder => Material { color: [0.46, 0.46, 0.54, 1.0], ..self.cliff }, _ => self.cliff };
         let mut s = Sight { at: isle.at(), reach: isle.size * 0.5 + if low { 260.0 } else { 700.0 }, near: Vec::new(), far: Vec::new(), copies: Vec::new(), close: None, loaded: near, held: Default::default() };
         let mut put = |w: &mut World, r: &mut Renderer, close: bool, name: &str, m: &MeshData, material: Material| -> Result<(), String> {
             if m.indices.is_empty() || !(if close { near } else { far }) {
@@ -669,7 +775,7 @@ impl Kit {
             }
         }
         if far {
-        let (flat, steep) = land.mesh((isle.size / if matches!(isle.kind, Kind::Peaks | Kind::Kites | Kind::Thunder) { 7.0 } else { 14.0 }).max(40.0) as usize, true);
+        let (flat, steep) = land.mesh((isle.size / if matches!(isle.kind, Kind::Peaks | Kind::Kites | Kind::Thunder | Kind::Spires | Kind::Loft) { 7.0 } else { 14.0 }).max(40.0) as usize, true);
         put(w, r, false, "Ground from afar", &flat, Material { shader: None, texture: small.or(ground.texture), ..ground })?;
         put(w, r, false, "Cliffs from afar", &steep, cliff)?;
         }
@@ -696,6 +802,10 @@ impl Kit {
             put(w, r, true, "Lava", &m, self.lava)?;
         }
 
+        if !p.bones.indices.is_empty() { put(w, r, true, "Bones", &p.bones, self.bone)? }
+        if near {
+            for (c, m) in &p.leaves { put(w, r, true, "Turned leaves", m, Material { color: [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 1.0], roughness: 0.9, double_sided: true, sway: 0.003, texture: self.grown[3][0].2.texture, ..Material::default() })? }
+        }
         for (water, white) in &p.falls {
             put(w, r, true, "Waterfall", water, self.water)?;
             put(w, r, true, "Where it lands", white, Material { color: [0.92, 0.97, 1.0, 1.0], roughness: 0.7, no_shadow: true, ..Material::default() })?;
@@ -703,7 +813,10 @@ impl Kit {
 
         let Some(mut ready) = ready else { return Ok(s) };
         let out = |list: &[Mat4]| list.iter().map(|m| Mat4::from_translation(at) * *m).collect::<Vec<_>>();
-        for (k, list) in [&p.palms[0], &p.palms[1], &p.palms[2], &p.trees, &p.pines].into_iter().enumerate() {
+        // (broad trees come in three shapes, turn about; on a strong card they're all leaves close by, and that's one shape)
+        let many = self.near_trees.is_empty();
+        let shape = |n: usize| p.trees.iter().enumerate().filter(|(i, _)| if many { i % 3 == n } else { n == 0 }).map(|(_, m)| *m).collect::<Vec<Mat4>>();
+        for (k, list) in [&p.palms[0], &p.palms[1], &p.palms[2], &shape(0), &p.pines, &shape(1), &shape(2)].into_iter().enumerate() {
             if list.is_empty() {
                 continue;
             }
@@ -712,7 +825,7 @@ impl Kit {
             // (on a strong card, trees have all their leaves close by)
             let leaves = k == 3 && !self.near_trees.is_empty();
             // (Petalmere's are in blossom: what would be green is pink)
-            let bloom = |m: Material| if isle.kind == Kind::Petal && k == 3 && m.color[1] > m.color[0] { Material { color: [0.80, 0.33, 0.44, 1.0], ..m } } else { m };
+            let bloom = |m: Material| if isle.kind == Kind::Petal && matches!(k, 3 | 5 | 6) && m.color[1] > m.color[0] { Material { color: [0.80, 0.33, 0.44, 1.0], ..m } } else { m };
             for &(mesh, material) in self.near_trees.iter().filter(|_| leaves) {
                 s.copies.push(Instanced { mesh, material: bloom(material), set, max_distance: 75.0, min_distance: 0.0, crowd: None });
             }
@@ -738,7 +851,7 @@ impl Kit {
         if !tufts.is_empty() {
             let set = r.add_instances(&tufts)?;
             s.held.2.push(set);
-            s.copies.push(Instanced { mesh: self.tuft, material: Material { color: if low { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if low { 24.0 } else { 70.0 }, min_distance: 0.0, crowd: None });
+            s.copies.push(Instanced { mesh: self.tuft, material: Material { color: match isle.kind { Kind::Autumn => if low { [0.46, 0.25, 0.05, 1.0] } else { [0.30, 0.15, 0.03, 1.0] }, Kind::Glass => if low { [0.42, 0.38, 0.18, 1.0] } else { [0.26, 0.23, 0.10, 1.0] }, _ => if low { [0.21, 0.30, 0.07, 1.0] } else { [0.115, 0.175, 0.035, 1.0] } }, roughness: 0.9, double_sided: true, no_shadow: true, sway: 0.05, ..Material::default() }, set, max_distance: if low { 24.0 } else { 70.0 }, min_distance: 0.0, crowd: None });
         }
         // flowers in the grass, ferns under trees, shells and stones along the tide's edge, driftwood
         for ((mesh, material, far), list) in self.little.iter().zip(&ready.little) {
@@ -1131,7 +1244,7 @@ fn scattered(land: &Land, kind: usize) -> Vec<Mat4> {
         let h = land.at(q);
         let shore = kind >= 4;
         // (nothing grows in the cobbles or the corn)
-        if isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 || isle.kind == Kind::Brine && crate::far::pan(q).is_some() || isle.kind == Kind::Ribs && kind < 4 || isle.kind == Kind::Peaks && !shore && crate::sky::trodden(q) {
+        if crate::outer::bare(isle.kind, q) && !shore || isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 || isle.kind == Kind::Brine && crate::far::pan(q).is_some() || isle.kind == Kind::Ribs && kind < 4 || isle.kind == Kind::Peaks && !shore && crate::sky::trodden(q) {
             continue;
         }
         if shore && !(0.12..1.7).contains(&h) || !shore && !(2.4..80.0).contains(&h) {
@@ -1152,25 +1265,109 @@ fn scattered(land: &Land, kind: usize) -> Vec<Mat4> {
     out
 }
 
-/// A broad tree, 1 m tall: a leaning trunk that forks, and a crown of a few leafy lumps.
-fn tree() -> Vec<(MeshData, Material)> {
+/// Leaves, close together: light on top of dark, with gaps to look into. (Grey: the tree's own colour goes over it.)
+fn leaf_picture(n: usize) -> Vec<u8> {
+    let mut out = vec![[52.0f32, 60.0, 50.0]; n * n];
+    let count = 1500i32;
+    for i in 0..count {
+        let h = |k: i32| hash(i, k, 2850);
+        let (cx, cy, a) = (h(1), h(2), h(3) * TAU);
+        let (long, wide) = (0.030 + 0.022 * h(4), 0.011 + 0.008 * h(5));
+        let over = i as f32 / count as f32;
+        let tone = (70.0 + 150.0 * over) * (0.80 + 0.35 * h(6));
+        let warm = h(7);
+        let reach = (long * n as f32) as i32 + 1;
+        let (px, py) = ((cx * n as f32) as i32, (cy * n as f32) as i32);
+        for y in -reach..=reach { for x in -reach..=reach {
+            let q = Vec2::from_angle(-a).rotate(Vec2::new(x as f32, y as f32) / n as f32);
+            let u = q.x / long;
+            let side = wide * (1.0 - u * u).max(0.0) * (1.0 - 0.35 * u);
+            if u.abs() > 1.0 || q.y.abs() > side { continue }
+            // (a rib down the middle, one half in its own shade)
+            let k = if q.y.abs() < wide * 0.10 { 1.16 } else if q.y > 0.0 { 1.0 } else { 0.80 } * (1.0 - 0.28 * (q.y.abs() / side.max(1e-5)).powi(4));
+            let to = ((py + y).rem_euclid(n as i32) * n as i32 + (px + x).rem_euclid(n as i32)) as usize;
+            out[to] = [tone * k * (0.90 + 0.35 * warm), tone * k, tone * k * (0.96 - 0.25 * warm)];
+        } }
+    }
+    out.into_iter().flat_map(|c| [c[0].min(255.0) as u8, c[1].min(255.0) as u8, c[2].min(255.0) as u8, 255]).collect()
+}
+
+/// Bark: ridges running up it, broken across.
+fn bark_picture(n: usize) -> Vec<u8> {
+    (0..n * n).flat_map(|i| {
+        let (u, v) = ((i % n) as f32 / n as f32, (i / n) as f32 / n as f32);
+        let wave = 0.035 * (v * TAU * 2.0).sin() + 0.02 * (v * TAU * 5.0 + 1.0).sin();
+        let ridge = ((u + wave) * TAU * 6.0).sin() * 0.5 + 0.5;
+        let cell = hash(((u + wave) * 12.0).floor() as i32 % 12, (v * 14.0).floor() as i32, 2851);
+        let across = crate::land::smooth(0.10, 0.0, ((v * 14.0).fract() - 0.5).abs()) * (cell > 0.45) as i32 as f32;
+        let k = (0.42 + 0.58 * ridge.powf(0.7)) * (1.0 - 0.45 * across) * (0.82 + 0.3 * cell) * 235.0;
+        [k as u8, (k * 0.94) as u8, (k * 0.86) as u8, 255]
+    }).collect()
+}
+
+/// A broad tree, 1 m tall, one of three shapes: roots spread at its foot, a trunk that bends and forks, and a crown of leafy lumps with
+/// loose sprays standing out of them.
+fn tree(r: &mut Renderer, shape: usize) -> Result<Vec<(MeshData, Material)>, String> {
+    let low = crate::low();
+    let lumps: &[(f32, f32, f32, f32)] = match shape {
+        // round and full; wide and flat-topped; tall, in tiers
+        0 => &[(0.0, 0.0, 0.78, 0.23), (0.21, 0.06, 0.66, 0.18), (-0.18, 0.13, 0.67, 0.18), (-0.05, -0.21, 0.63, 0.18), (0.10, 0.20, 0.72, 0.14), (0.15, -0.14, 0.74, 0.15), (-0.20, -0.08, 0.76, 0.13)],
+        1 => &[(0.03, 0.02, 0.80, 0.19), (0.30, 0.05, 0.71, 0.17), (-0.27, 0.12, 0.72, 0.18), (-0.06, -0.29, 0.69, 0.17), (0.12, 0.27, 0.73, 0.16), (0.22, -0.20, 0.75, 0.14), (-0.24, -0.16, 0.77, 0.14)],
+        _ => &[(0.0, 0.0, 0.88, 0.15), (0.11, 0.05, 0.73, 0.17), (-0.13, 0.05, 0.69, 0.16), (0.02, -0.15, 0.62, 0.17), (0.13, 0.12, 0.54, 0.15), (-0.12, -0.12, 0.50, 0.14), (-0.06, 0.16, 0.79, 0.12)],
+    };
     let mut crown = MeshData::default();
-    for (k, (x, y, z, r)) in [(0.0f32, 0.0f32, 0.56f32, 0.25f32), (0.20, 0.06, 0.50, 0.19), (-0.17, 0.12, 0.52, 0.18), (-0.04, -0.20, 0.49, 0.18)].into_iter().enumerate() {
-        let lump = landmarks::far_crown(k as u64 * 7 + 3);
+    let (rows, cols) = if low { (7u32, 11u32) } else { (13, 21) };
+    for (k, &(x, y, z, big)) in lumps.iter().enumerate() {
         let base = crown.vertices.len() as u32;
-        crown.vertices.extend(lump.vertices.iter().map(|v| {
-            let q = Vec3::from(v.pos);
-            // (ragged, not a ball)
-            let rag = 0.86 + 0.28 * hash((q.x * 9.0) as i32, (q.y * 9.0 + q.z * 31.0) as i32, 77);
-            Vertex { pos: (Vec3::new(x, y, z) + q * r * rag).into(), ..*v }
-        }));
-        crown.indices.extend(lump.indices.iter().map(|i| i + base));
+        let at = |th: f32, ph: f32| {
+            let n = Vec3::new(th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos());
+            let rag = 0.90 + 0.13 * (n.x * 7.0 + n.z * 5.0 + k as f32).sin() * (n.y * 8.0 - n.z * 4.0 + 2.0 * k as f32).cos() + 0.16 * (fbm(Vec2::new(n.x * 2.6 + n.z * 1.7 + k as f32 * 9.0, n.y * 2.6 - n.z), 2852) - 0.5);
+            (Vec3::new(x, y, z) + n * big * rag * Vec3::new(1.0, 1.0, if n.z < 0.0 { 0.62 } else { 0.86 }), n)
+        };
+        for i in 0..=rows { for j in 0..=cols {
+            let (th, ph) = (i as f32 / rows as f32 * PI, j as f32 / cols as f32 * TAU);
+            let (p, n) = at(th, ph);
+            // (lit as one crown, not as so many balls)
+            let whole = (p - Vec3::new(0.0, 0.0, 0.60)).normalize_or(Vec3::Z);
+            crown.vertices.push(Vertex { pos: p.into(), normal: (n * 0.6 + whole * 0.7 + Vec3::Z * 0.15).normalize().into(), uv: [ph / TAU * (big * 9.0).round().max(1.0), th / PI * big * 5.0 + k as f32 * 0.37] });
+        } }
+        for i in 0..rows { for j in 0..cols { let a = base + i * (cols + 1) + j; let c = a + cols + 1; crown.indices.extend([a, c, a + 1, a + 1, c, c + 1]) } }
+        // sprays of leaves past its edge
+        for i in 0..if low { 26 } else { 60 } {
+            let h = |q: i32| hash(i + k as i32 * 100, q, 2853);
+            let (p, n) = at((h(1) * 0.72 + 0.10) * PI, h(2) * TAU);
+            let side = n.cross(Vec3::Z).normalize_or(Vec3::X);
+            let d = (n + side * (h(3) - 0.5) * 1.4 + Vec3::Z * (h(4) - 0.6)).normalize();
+            let s = d.cross(n + Vec3::Z * 0.3).normalize_or(side);
+            let (long, wide) = (0.050 + 0.035 * h(5), 0.019 + 0.012 * h(6));
+            let base = crown.vertices.len() as u32;
+            let from = p - n * 0.012;
+            for (q, u) in [(from, [0.1, 0.1]), (from + d * long * 0.5 + s * wide, [0.2, 0.1]), (from + d * long * 0.5 - s * wide, [0.1, 0.2]), (from + d * long - Vec3::Z * 0.008, [0.2, 0.2])] {
+                crown.vertices.push(Vertex { pos: q.into(), normal: (n + Vec3::Z * 0.5).normalize().into(), uv: [u[0] + h(7), u[1] + h(8)] });
+            }
+            crown.indices.extend([0, 1, 2, 1, 3, 2].map(|q| base + q));
+        }
     }
     let mut b = Builder::new();
-    b.boxr(Surface::Timber, Vec3::new(0.0, 0.0, 0.28), Vec3::new(0.045, 0.045, 0.60), Quat::from_rotation_y(0.05));
-    b.boxr(Surface::Timber, Vec3::new(0.07, 0.02, 0.46), Vec3::new(0.026, 0.026, 0.26), Quat::from_rotation_y(0.62));
-    b.boxr(Surface::Timber, Vec3::new(-0.07, 0.04, 0.46), Vec3::new(0.026, 0.026, 0.26), Quat::from_rotation_y(-0.62));
-    vec![(crown, Material { color: [0.060, 0.135, 0.030, 1.0], roughness: 0.9, sway: 0.003, ..Material::default() }), (b.finish().parts.remove(0).1, Material { color: [0.13, 0.095, 0.062, 1.0], roughness: 0.95, sway: 0.003, ..Material::default() })]
+    let round = if low { 7 } else { 12 };
+    let wood = b.mesh(Surface::Timber);
+    let lean = [0.02f32, -0.03, 0.01][shape.min(2)];
+    let fork = Vec3::new(lean, 0.01, [0.42f32, 0.46, 0.40][shape.min(2)]);
+    crate::far::tube(wood, &[Vec3::new(0.0, 0.0, -0.05), Vec3::new(0.0, 0.0, 0.03), Vec3::new(-lean * 0.6, 0.006, 0.18), fork, Vec3::new(lean * 0.5, 0.0, 0.62)], |t| 0.036 * (1.0 - 0.62 * t) + 0.030 * (1.0 - t * 7.0).max(0.0), round);
+    for i in 0..5 { let a = i as f32 * 1.257 + shape as f32; let d = Vec3::new(a.cos(), a.sin(), 0.0); crate::far::tube(wood, &[d * 0.018 + Vec3::Z * 0.07, d * 0.055 + Vec3::Z * 0.022, d * 0.11 - Vec3::Z * 0.02], |t| 0.020 - 0.012 * t, if low { 5 } else { 8 }) }
+    for (i, &(x, y, z, _)) in lumps.iter().enumerate().skip(1) {
+        let from = Vec3::new(0.0, 0.0, 0.0).lerp(fork, 0.72 + 0.05 * (i % 4) as f32);
+        let to = Vec3::new(x, y, z);
+        crate::far::tube(wood, &[from, from.lerp(to, 0.45) - Vec3::new(x, y, 0.0) * 0.08, to], |t| 0.017 - 0.011 * t, if low { 5 } else { 8 });
+    }
+    let n = if low { 128 } else { 512 };
+    let leaves = r.add_texture(&leaf_picture(n * 2), n as u32 * 2, n as u32 * 2)?;
+    let bark = r.add_texture(&bark_picture(n), n as u32, n as u32)?;
+    let green = [[0.150f32, 0.335, 0.075], [0.175, 0.335, 0.065], [0.125, 0.305, 0.090]][shape.min(2)];
+    Ok(vec![
+        (crown, Material { color: [green[0], green[1], green[2], 1.0], roughness: 0.9, texture: Some(leaves), double_sided: true, sway: 0.003, ..Material::default() }),
+        (b.finish().parts.remove(0).1, Material { color: [0.30, 0.225, 0.150, 1.0], roughness: 0.95, texture: Some(bark), sway: 0.003, ..Material::default() }),
+    ])
 }
 
 pub fn sea() -> Water {

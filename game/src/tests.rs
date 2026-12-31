@@ -226,7 +226,7 @@ fn talk_or(g: &mut Game, who: Who) {
 #[test]
 fn every_isle_can_be_reached_and_walked_to_the_end_of_its_road() {
     let (mut g, _) = new();
-    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24] {
+    for n in [1, 2, 3, 4, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33] {
         ferry(&mut g, n);
         let isle = &crate::isles::ISLES[n];
         let mut way: Vec<Vec2> = isle.roads[0].iter().map(|p| p.truncate() + isle.at()).collect();
@@ -1625,7 +1625,7 @@ fn the_isles_round_sky_peak_can_be_climbed_and_the_kite_made() {
     let (mut g, _) = new();
     let home = |n: usize| ISLES[n].at();
     // the conveyors up and down, and the bridges both ways
-    for (n, k) in [(KITEWIND, 8usize), (THUNDERHEAD, 9)] {
+    for (n, k) in [(KITEWIND, 8usize), (THUNDERHEAD, 9), (crate::outer::LARKSPIRE, 10), (crate::outer::LOFTMOOR, 11)] {
         ferry(&mut g, n);
         let l = Land::new(n);
         let foot = play(&g).belts[k][1];
@@ -1633,7 +1633,7 @@ fn the_isles_round_sky_peak_can_be_climbed_and_the_kite_made() {
         wait(&mut g, 0.5);
         ride(&mut g, k, true);
         let all = crate::sky::peaks_of(ISLES[n].kind);
-        for (a, c) in [(0usize, 1usize), (1, 0)] {
+        for (a, c) in [(0usize, 1usize), (1, 0), (0, 2), (2, 0)].into_iter().filter(|(a, c)| a.max(c) < &all.len()) {
             let (p, q) = crate::sky::span(&l, a, c);
             let d = (q - p).truncate().normalize();
             put(&mut g, (p.truncate() - d * 3.0 + home(n)).extend(all[a].high + 1.0));
@@ -1786,4 +1786,114 @@ fn a_waterspout_takes_a_captain_off_the_wheel() {
     assert!((at(&g).z - 0.9 - HIGH).abs() < 0.5, "{:?} by {mid}", at(&g));
     let s = g.world.resource::<Ship>().unwrap();
     assert!(s.helm.is_none() && matches!(s.lies, Lies::Sea { at, .. } if at.distance(mid) < 40.0), "she waits below");
+}
+
+#[test]
+fn the_south_sea_has_as_many_isles_as_the_east_and_room_between_them() {
+    let of = |sea: usize| ISLES.iter().filter(|i| crate::isles::sea_of(i.home) == sea && i.kind != crate::isles::Kind::Concord).count();
+    // (and the East has the turtle, the South the Sky Temple)
+    assert!(of(1) + 1 >= of(0), "{} in the East, {} in the South", of(0), of(1));
+    for (n, i) in ISLES.iter().enumerate().filter(|i| i.0 >= crate::sky::SKY) {
+        for (m, j) in ISLES.iter().enumerate().skip(n + 1) { assert!(i.home.distance(j.home) > (i.size + j.size) / 2.0 + 400.0, "{} by {}", i.name, j.name); let _ = m; }
+        // clear of the Great Wall, and all of its land inside its own ground
+        for k in 0..64 {
+            let d = Vec2::from_angle(k as f32 / 64.0 * std::f32::consts::TAU);
+            assert!(crate::isles::wall_height(i.home + d * i.size * 0.72) < -15.0, "{} under the Wall", i.name);
+            let e = d / d.abs().max_element() * (i.size * 0.5 - 2.0);
+            assert!(i.inland(e) < -6.0, "{} runs off its own edge at {e}: {}", i.name, i.inland(e));
+        }
+        assert!(crate::sail::inside(i.home - Vec2::Y * (i.size * 0.5 + 350.0)), "{} is past the edge of the map", i.name);
+    }
+}
+
+#[test]
+fn the_outer_isles_have_a_supper_and_an_eye_to_find() {
+    let (mut g, _) = new();
+    // over the humped bridge to the teahouse, dry-shod
+    ferry(&mut g, crate::outer::CANEBRAKE);
+    let m = ISLES[crate::outer::CANEBRAKE].at();
+    put(&mut g, (m + Vec2::new(0.0, -8.0)).extend(Land::new(crate::outer::CANEBRAKE).at(Vec2::new(0.0, -8.0)) + 1.2));
+    wait(&mut g, 0.4);
+    walk(&mut g, &[m + Vec2::new(0.0, 6.0), m + Vec2::new(0.0, 22.0), m + Vec2::new(0.0, 38.0), m + Vec2::new(0.0, 45.0)], 1.2);
+    assert!(!play(&g).swimming && (at(&g).z - 0.9 - DECK).abs() < 0.5, "in the teahouse: {:?}", at(&g));
+    for (part, flag) in [("updrift", "feast"), ("bung", "cider"), ("kilner", "bowl"), ("queenie", "honey"), ("steep", "tea"), ("updrift", "feast_done"), ("mossback", "eye"), ("finders", "eye_got"), ("mossback", "eye_done")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    assert!(done(&g, "feast") && done(&g, "eye") && play(&g).story.coins == 320, "{}", play(&g).story.coins);
+}
+
+/// Not a test: where there's room on each isle for something new (`cargo test survey -- --ignored --nocapture`).
+#[test]
+fn every_base_and_camp_can_be_walked_into_and_the_wrecks_climbed() {
+    use crate::camps::{decks, What, SPOTS};
+    let (mut g, _) = new();
+    let mut bad = vec![];
+    let mut tell = |what: String, done: Result<(), Box<dyn std::any::Any + Send>>| if done.is_err() { bad.push(what) };
+    for s in &SPOTS {
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        ferry(&mut g, s.isle);
+        let (l, home) = (Land::new(s.isle), ISLES[s.isle].at());
+        let q = |x: f32, y: f32| s.at + Vec2::from_angle(s.turn).rotate(Vec2::new(x, y));
+        let inside = if matches!(s.what, What::Bandits | What::Den) { q(0.6, -s.r * 0.34) } else { q(0.0, -s.r * 0.42) };
+        let from = s.from.truncate();
+        put(&mut g, (from + home).extend(l.at(from) + 1.2));
+        wait(&mut g, 0.4);
+        walk(&mut g, &[q(0.0, -s.r - 1.0) + home, q(0.0, -s.r * 0.6) + home, inside + home], 1.2);
+        assert!((at(&g).z - 0.9 - s.z).abs() < 0.8, "into the {:?} on {}: {:?}", s.what, ISLES[s.isle].name, at(&g));
+        }));
+        tell(format!("the {:?} on {}", s.what, ISLES[s.isle].name), done);
+    }
+    // Flotsam: off the pier, along to the great ship, and up the planks onto each of them
+    ferry(&mut g, 34);
+    let home = ISLES[34].at();
+    walk(&mut g, &[Vec2::new(0.0, -100.0) + home, Vec2::new(0.0, -20.0) + home, Vec2::new(0.0, 8.0) + home], 1.2);
+    for (k, (foot, side, on, deck)) in decks().into_iter().enumerate() {
+        let done = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        put(&mut g, (foot + home).extend(DECK + 1.2));
+        wait(&mut g, 0.4);
+        walk(&mut g, &[side + home, on + home], 0.9);
+        assert!((at(&g).z - 0.9 - deck).abs() < 0.8, "aboard hulk {k}: {:?}, not {deck}", at(&g));
+        }));
+        tell(format!("hulk {k}"), done);
+    }
+    assert!(bad.is_empty(), "can't be got to: {bad:?}");
+    // and it stays where it is
+    let before = at(&g);
+    wait(&mut g, 5.0);
+    assert!(at(&g).distance(before) < 0.05);
+}
+
+#[test]
+#[ignore]
+fn survey() {
+    for n in 0..ISLES.len() {
+        if n == 5 || n == 15 || n == 18 { continue }
+        let l = Land::new(n);
+        let p = crate::settle::settle(&l);
+        let cell = |q: Vec2| ((q.x / 4.0).floor() as i32, (q.y / 4.0).floor() as i32);
+        let full: std::collections::HashSet<(i32, i32)> = p.solid_parts().0.iter().filter(|v| v.z > l.at(v.truncate()) - 0.5).map(|v| cell(v.truncate())).chain(p.falls.iter().flat_map(|f| f.0.vertices.iter().map(|v| cell(Vec2::new(v.pos[0], v.pos[1]))))).collect();
+        for (what, r, most) in [("base", 36.0f32, 9.0f32), ("camp", 17.0, 7.0)] {
+            let mut out: Vec<(f32, Vec2, f32)> = Vec::new();
+            let half = ISLES[n].size as i32 / 2;
+            for x in (-half..half).step_by(6) { for y in (-half..half).step_by(6) {
+                let q = Vec2::new(x as f32, y as f32);
+                if l.inland(q) < r * 0.9 || l.road(q).0 < r + 2.0 || l.plot(q) < r { continue }
+                let ring: Vec<f32> = (0..24).map(|k| l.at(q + Vec2::from_angle(k as f32 * 0.2618) * r * if k % 2 == 0 { 1.0 } else { 0.5 })).collect();
+                let (lo, hi) = (ring.iter().cloned().fold(f32::MAX, f32::min), ring.iter().cloned().fold(f32::MIN, f32::max));
+                if hi - lo > most || lo < 1.6 { continue }
+                let mut hit = 0;
+                let c = (r / 4.0) as i32;
+                let m = cell(q);
+                for i in -c..=c { for j in -c..=c { if i * i + j * j <= c * c && full.contains(&(m.0 + i, m.1 + j)) { hit += 1 } } }
+                // (a tree or two can go; a house can't)
+                let road = l.road(q).0;
+                out.push((hit as f32 * 1.4 + (hi - lo) * 2.0 + road * 0.06, q, (hi + lo) / 2.0));
+            } }
+            out.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let mut kept: Vec<(f32, Vec2, f32)> = Vec::new();
+            for o in out { if kept.iter().all(|k| k.1.distance(o.1) > r * 2.0) { kept.push(o) } if kept.len() == 4 { break } }
+            println!("{n} {} {what}: {}", ISLES[n].name, kept.iter().map(|k| format!("({:.0},{:.0}) z{:.1} s{:.0}", k.1.x, k.1.y, k.2, k.0)).collect::<Vec<_>>().join("  "));
+        }
+    }
 }

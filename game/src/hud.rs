@@ -81,6 +81,16 @@ fn chart(lands: &[Land], n: usize, sea: usize) -> egui::ColorImage {
                     Kind::Copper => ink([206.0, 132.0, 84.0], light),
                     Kind::Drums => ink([244.0, 222.0, 178.0], light),
                     Kind::Thistle => ink([192.0, 204.0, 146.0], light),
+                    Kind::Spires => ink([150.0, 168.0, 140.0], light),
+                    Kind::Glass => ink([244.0, 216.0, 166.0], light),
+                    Kind::Steam => ink([240.0, 236.0, 224.0], light),
+                    Kind::Cane => ink([96.0, 140.0, 84.0], light),
+                    Kind::Statue => ink([150.0, 162.0, 118.0], light),
+                    Kind::Honey => ink([226.0, 182.0, 84.0], light),
+                    Kind::Loft => ink([178.0, 184.0, 118.0], light),
+                    Kind::Autumn => ink([206.0, 112.0, 56.0], light),
+                    Kind::Magpie => ink([112.0, 120.0, 112.0], light),
+                    Kind::Wrecks => ink([126.0, 92.0, 62.0], light),
                     Kind::Thunder => ink([96.0, 94.0, 112.0], light),
                     Kind::Peaks if h < 24.0 => ink([150.0, 132.0, 108.0], light),
                     Kind::Peaks => ink([150.0, 172.0, 104.0], light),
@@ -280,7 +290,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                         for (dx, dy, s) in [(-7.0f32, 1.0f32, 5.0f32), (0.0, -3.0, 7.0), (7.0, 1.0, 5.0)] { g.circle_filled(c + vec2(dx, dy) * u, s * u, Color32::from_rgb(240, 246, 250)); }
                         words(&g, c + vec2(0.0, 15.0 * u), Align2::CENTER_CENTER, "The Sky Temple, last seen", 13.0 * u, CREAM);
                     }
-                    words(&g, on(glam::Vec2::new(-3300.0, -12900.0)), Align2::CENTER_CENTER, "S O U T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
+                    words(&g, on(glam::Vec2::new(-3900.0, -15400.0)), Align2::CENTER_CENTER, "S O U T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
                     words(&g, on(glam::Vec2::new(300.0, -7040.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
                 } else {
                 words(&g, on(glam::Vec2::new(5230.0, 2700.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);
