@@ -24,7 +24,7 @@ const TOMB: Vec2 = Vec2::new(0.0, 128.0);
 const YARD: Vec2 = Vec2::new(0.0, 52.0);
 
 pub fn ours(k: K) -> bool {
-    matches!(k, K::Humps | K::Mesa | K::Needles | K::Paw | K::Grove | K::Azure | K::Pots | K::Kings)
+    matches!(k, K::Humps | K::Mesa | K::Needles | K::Paw | K::Grove | K::Azure | K::Pots | K::Kings | K::Arena)
 }
 
 /// How far out each one's coast is.
@@ -154,6 +154,7 @@ pub fn colour(k: K, p: Vec2, h: f32, steep: f32, c: Vec3, broad: f32, fine: f32,
             c = c.lerp(v(0.24, 0.36, 0.11).lerp(v(0.44, 0.30, 0.17), g) * (0.85 + 0.25 * grain), field * 0.85 * (1.0 - rocky));
             c.lerp(v(0.14, 0.34, 0.30), smooth(0.9, -0.6, h) * smooth(60.0, 50.0, p.distance(POND)))
         }
+        K::Arena => crate::arena::colour(p, c, fine, grain),
         K::Azure => c.lerp(laid(p, 1.7, v(0.88, 0.84, 0.76)), smooth(-1.0, 1.5, (27.0 - p.distance(mid)).max(40.0 - p.distance(Vec2::new(0.0, 96.0))).max(5.0 - p.x.abs().max(-(p.y + 150.0)).max(p.y - 70.0)))),
         K::Kings => c.lerp(laid(p, 2.6, v(0.84, 0.70, 0.48)), smooth(-1.0, 1.0, (9.5 - p.x.abs()).min(p.y + 108.0).min(64.0 - p.y)) * 0.9),
         K::Mesa => c.lerp(laid(p, 1.9, v(0.80, 0.56, 0.38)), smooth(-1.0, 2.0, (24.0 - p.distance(mid)).max(28.0 - p.distance(TABLE)))),
@@ -180,6 +181,8 @@ pub fn tinted(k: K, s: Surface) -> Option<[f32; 4]> {
         (K::Needles, Surface::Snow) => [0.30, 0.06, 0.26, 0.95],
         (K::Paw, Surface::Snow) => [0.62, 0.50, 0.30, 0.95],
         (K::Grove, Surface::Snow) => [0.10, 0.30, 0.10, 0.95],
+        (K::Arena, Surface::Snow) => [0.56, 0.035, 0.03, 0.95],
+        (K::Arena, Surface::Frame) => [1.0, 0.90, 0.74, 0.95],
         (K::Azure, Surface::Snow) => [0.04, 0.16, 0.44, 0.95],
         (K::Pots, Surface::Snow) => [0.66, 0.34, 0.05, 0.95],
         (_, Surface::Snow) => [0.34, 0.03, 0.10, 0.95],

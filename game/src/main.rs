@@ -31,6 +31,7 @@ mod south;
 mod doom;
 mod props;
 mod west;
+mod arena;
 mod outer;
 mod camps;
 mod wilds;
@@ -140,6 +141,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
 fn dress(g: &mut Game, r: &mut hearth_render::Renderer, lands: &[Land], places: Vec<Place>) -> Result<(), String> {
     place::draw(places, &mut g.world, r, lands)?;
     play::dress(&mut g.world, r)?;
+    arena::dress(&mut g.world, r)?;
     doom::dress(&mut g.world, r, &lands[doom::DOOM])
 }
 
@@ -500,7 +502,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
     for (n, i) in isles::ISLES.iter().enumerate().skip(36) {
         let m = i.home;
         let end = if n == 37 { glam::Vec2::new(4.0, -64.0) } else { i.roads[0][i.roads[0].len() - 2].truncate() };
-        for (k, at, turn, pitch, far) in [("sea", glam::Vec2::new(60.0, -330.0), 14.0f32, 1.0f32, 4.0f32), ("town", glam::Vec2::new(3.0, -182.0), 2.0, 7.0, 4.5), ("mid", end, 0.0, 2.0, 5.0), ("over", glam::Vec2::new(0.0, -110.0), 8.0, 24.0, 90.0)] { views.push((Box::leak(format!("{k}{n}").into_boxed_str()), (m + at).into(), turn, turn, pitch, far, "")) }
+        for (k, at, turn, pitch, far) in [("ring", if n == 44 { glam::Vec2::new(0.0, 10.0) } else { glam::Vec2::new(0.0, -120.0) }, 0.0, 3.0, 6.0), ("stand", if n == 44 { glam::Vec2::new(103.6, 16.2) } else { glam::Vec2::new(0.0, -120.0) }, 75.0, 14.0, 5.0), ("duel", if n == 44 { glam::Vec2::new(-24.0, 58.6) } else { glam::Vec2::new(0.0, -120.0) }, 28.0, 4.0, 3.4), ("win", if n == 44 { glam::Vec2::new(23.0, 61.0) } else { glam::Vec2::new(0.0, -120.0) }, -25.0, 2.0, 3.4), ("yard", if n == 36 { glam::Vec2::new(0.0, 22.0) } else if n == 37 { glam::Vec2::new(0.0, 74.0) } else if n == 43 { glam::Vec2::new(0.0, -60.0) } else { glam::Vec2::new(3.0, -150.0) }, 20.0, 6.0, 5.0), ("sea", glam::Vec2::new(60.0, -330.0), 14.0f32, 1.0f32, 4.0f32), ("town", glam::Vec2::new(3.0, -182.0), 2.0, 7.0, 4.5), ("mid", end, 0.0, 2.0, 5.0), ("over", glam::Vec2::new(0.0, -110.0), 8.0, 24.0, 90.0)] { views.push((Box::leak(format!("{k}{n}").into_boxed_str()), (m + at).into(), turn, turn, pitch, far, "")) }
     }
     views.push(("airtemple", drift::first().into(), 0.0, 22.0, 30.0, 190.0, ""));
     for (name, at, yaw, look, pitch, far, keys) in views {
@@ -515,7 +517,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
-            t.translation = Vec3::new(at[0], at[1], if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "airtemple" { drift::HIGH } else if name.starts_with("air") && name != "air5" { ground.clamp(-1.0, 30.0) + 1.0 } else if name == "crownhall" || name == "king" || name == "doomhall" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
+            t.translation = Vec3::new(at[0], at[1], if name == "stand44" { arena::FIRST + 30.0 * 0.9 + 1.2 } else if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "airtemple" { drift::HIGH } else if name.starts_with("air") && name != "air5" { ground.clamp(-1.0, 30.0) + 1.0 } else if name == "crownhall" || name == "king" || name == "doomhall" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
         }
         if let Some(p) = g.world.resource_mut::<play::Play>() {
             p.yaw = yaw.to_radians();

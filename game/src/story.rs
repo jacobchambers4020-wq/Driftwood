@@ -109,7 +109,7 @@ pub fn folk(isle: usize) -> Folk {
         // Steamstair
         27 => Folk::FishFolk,
         // Doom Island, High Mesa, Potsherd
-        35 | 37 | 42 => Folk::Giants,
+        35 | 37 | 42 | 44 => Folk::Giants,
         // Bluedome
         41 => Folk::Both,
         // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven, Cutlass Cay, Capstead
@@ -198,7 +198,7 @@ impl Thing {
     }
 }
 
-pub static LOCALS: [Local; 260] = [
+pub static LOCALS: [Local; 266] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -465,6 +465,13 @@ pub static LOCALS: [Local; 260] = [
     Local { name: "Menna", part: "menna", isle: 43, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Fisher, kin: Kin::Human },
     Local { name: "the Warden of Kings", part: "kingwarden", isle: 43, at: [5.6, 56.0], z: None, yaw: 2.90, like: Who::Vale, kin: Kin::Human },
     Local { name: "Hark", part: "hark", isle: 43, at: [-5.2, -44.0], z: None, yaw: -2.40, like: Who::Sailor, kin: Kin::Human },
+    // the Roar
+    Local { name: "Crust", part: "crust", isle: 44, at: [5.0, -190.0], z: None, yaw: 2.80, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Bellow the Ringmaster", part: "bellow", isle: 44, at: [5.4, -128.0], z: None, yaw: 2.90, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Odds", part: "odds", isle: 44, at: [-5.6, -160.0], z: None, yaw: -2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Runa Ironhand", part: "runa", isle: 44, at: [-7.0, -44.0], z: None, yaw: -2.40, like: Who::Sailor, kin: Kin::HalfGiant },
+    Local { name: "Stitch", part: "stitch", isle: 44, at: [3.6, -20.0], z: None, yaw: 2.90, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Granddad Fifty", part: "fifty", isle: 44, at: [37.6, -85.1], z: Some(crate::arena::FIRST + 48.0 * 0.9), yaw: 0.28, like: Who::Dockmaster, kin: Kin::Human },
 ];
 
 impl Who {
@@ -548,6 +555,7 @@ impl Story {
             Quest::new("drift", "The Temple That Drifts").in_order().objective("Find the temple in the clouds, and be on the sea when it goes up", "aloft", 1).objective("Speak to Abbess Cirra", "feather", 1).reward("coins", 100),
             // the West Sea's
             Quest::new("spring", "Two Villages, One Spring").in_order().objective("Ask the half-giants of Ashen Heights about the dry channels", "waves", 1).objective("Get the brass wheel back from the raiders in the canyon", "wheel", 1).objective("Fit the wheel at the oasis", "channels", 1).objective("Tell Samira the water's running", "spring_done", 1).reward("coins", 90),
+            Quest::new("band", "The Champion's Nerves").in_order().objective("Talk to Runa Ironhand, by the ring at the Roar", "band_lost", 1).objective("Ask Granddad Fifty, in the top row of the stadium", "band_found", 1).objective("Take Runa her wristband", "band_done", 1).reward("coins", 80),
             Quest::new("seals", "The Four Seals").objective("Ask after a king's seal at Old Paw", "seal_paw", 1).objective("Ask after one at Potsherd", "seal_pots", 1).objective("Ask after one at Dategrove", "seal_grove", 1).objective("Ask after one in the Needles", "seal_needles", 1).objective("Bring all four to the Warden of Kings at Kingsrow", "seals_done", 1).reward("coins", 140),
             Quest::new("pinch", "A Pinch of Red Gold").in_order().objective("Get a pouch of red-gold spice from Grand Oona, on top of High Mesa", "pouch", 1).objective("Take it to Saffron at Bluedome", "pinch_done", 1).reward("coins", 70),
             Quest::new("decree", "The King's Water Order").in_order().objective("Copy the king's order from the board by his gate", "order_read", 1).objective("Take the copy to Lieutenant Cassel", "decree_done", 1).reward("coins", 50),
@@ -658,6 +666,12 @@ impl Story {
             "sable" if has("caves_done") => "sable_after",
             "sable" if (1..=4).all(|n| self.has(&format!("cave{n}"))) => "sable_done",
             "sable" => "sable_wait",
+            "bellow" if not("band") => "bellow_new",
+            "bellow" if has("band_done") => "bellow_after",
+            "runa" if has("band_done") => "runa_after",
+            "runa" if has("band_found") => "runa_done",
+            "runa" if has("band") && not("band_lost") => "runa_lost",
+            "fifty" if has("band_lost") && not("band_found") => "fifty_band",
             "kingwarden" if not("seals") => "kingwarden_new",
             "kingwarden" if has("seals_done") => "kingwarden_after",
             "kingwarden" if has("seal_paw") && has("seal_pots") && has("seal_grove") && has("seal_needles") => "kingwarden_done",
@@ -873,6 +887,9 @@ impl Story {
             "gear_got" => local("bran"),
             "gear_done" => local("mira"),
             "caves_done" => local("sable"),
+            "band_lost" => local("runa"),
+            "band_found" => local("fifty"),
+            "band_done" => local("runa"),
             "seal_paw" => local("ines"),
             "seal_pots" => local("kiln"),
             "seal_grove" => local("yusra"),

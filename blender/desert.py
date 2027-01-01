@@ -564,12 +564,54 @@ def rugs():
     o.append(clay("f", flat, (-0.48, -0.98, -0.01), (0.48, -0.12, 0.05), 0.0085, 5200, "crimson", woven, 0))
     return merge("rugs", o)
 
+# ---- a crowd ----
+
+LOOKS.update({"tan": ((0.50, 0.28, 0.16), 0.6, 0.0, "skin"), "wrap": ((0.70, 0.66, 0.58), 0.9, 0.0, "linen")})
+
+def crowd(k):
+    """Five people on a bench, 3 m from end to end, looking at -y, their seats 0.45 m up: shouting, clapping, leaning in. What's pale of
+    their clothes takes the colour it's given."""
+    r = np.random.default_rng(40 + k)
+    parts = {}
+    def put(mat, d): parts.setdefault(mat, []).append(d)
+    for i in range(5):
+        x = (i - 2) * 0.60 + r.uniform(-0.05, 0.05); big = r.uniform(0.94, 1.08); lean = r.uniform(-0.16, 0.04); side = r.uniform(-0.05, 0.05)
+        pose = ("up", "clap", "rest", "one")[(i * 3 + k) % 4]
+        top = ("sand", "crimson", "sand", "indigo", "cream")[(i + k * 2) % 5]; legs = ("oak", "indigo", "sack")[(i + k) % 3]
+        at = lambda a, b, c, x=x, big=big: (x + a * big, b * big, 0.45 + c * big)
+        put(top, ("rod", at(0, 0, 0.06), at(side, lean, 0.52), 0.165, 0.185))
+        put(top, ("rod", at(-0.17 + side, lean, 0.53), at(0.17 + side, lean, 0.53), 0.085, 0.085))
+        put("tan", ("rod", at(side, lean, 0.56), at(side, lean - 0.03, 0.72), 0.058, 0.055)); put("tan", ("egg", at(side, lean - 0.045, 0.83), (0.088, 0.108, 0.125)))
+        put("tan", ("egg", at(side, lean - 0.155, 0.815), (0.018, 0.022, 0.028)))
+        if (i + k) % 3 == 0: put("wrap", ("egg", at(side, lean - 0.030, 0.885), (0.120, 0.135, 0.090))); put("wrap", ("rod", at(side, lean + 0.07, 0.86), at(side, lean + 0.10, 0.62), 0.065, 0.085))
+        else: put("hair", ("egg", at(side, lean - 0.022, 0.868), (0.100, 0.118, 0.108)))
+        if (i + k) % 5 == 1: put("hair", ("egg", at(side, lean - 0.135, 0.752), (0.062, 0.042, 0.070)))
+        for e in (-1, 1):
+            put(legs, ("rod", at(e * 0.10, 0, 0.07), at(e * 0.13, -0.44, 0.08), 0.092, 0.078)); put(legs, ("rod", at(e * 0.13, -0.44, 0.07), at(e * 0.13, -0.46, -0.28), 0.072, 0.055))
+            put("leather", ("rod", at(e * 0.13, -0.45, -0.37), at(e * 0.14, -0.57, -0.395), 0.052, 0.044))
+            a = at(e * 0.22 + side, lean, 0.52)
+            up = pose == "up" or pose == "one" and e > 0
+            b = at(e * 0.36 + side, lean - 0.06, 0.74) if up else at(e * 0.30 + side, lean - 0.14, 0.30)
+            c = at(e * 0.27 + side, lean - 0.10, 1.04) if up else at(e * 0.035 + side, lean - 0.36, 0.46) if pose == "clap" else at(e * 0.14, -0.36, 0.18)
+            put(top, ("rod", a, b, 0.066, 0.052)); put("tan", ("rod", b, c, 0.046, 0.038)); put("tan", ("egg", c, (0.048, 0.040, 0.056)))
+    obs = []
+    for mat, l in parts.items():
+        def f(p, l=l):
+            d = None
+            for q in l:
+                near = egg(p, q[1], q[2]) if q[0] == "egg" else rod(p, q[1], q[2], q[3], q[4])
+                d = near if d is None else join(d, near, 0.018)
+            return d + (0.004 * noise(p, 0.05, 3) if mat in ("sand", "crimson", "indigo", "cream", "sack", "oak") else 0)
+        tone = (lambda q: np.choose(np.clip(((q[0] + 1.5) / 0.6).astype(int), 0, 4), [np.float64(1.0), np.float64(1.5), np.float64(0.62), np.float64(1.25), np.float64(0.8)])[:, None] * np.ones(3)) if mat in ("tan", "hair") else None
+        obs.append(clay(mat, f, (-1.68, -0.74, -0.02), (1.68, 0.34, 1.78), 0.017, {"tan": 2600, "hair": 900, "wrap": 700, "leather": 500}.get(mat, 1500), mat, tone, 1))
+    return merge(f"crowd{k}", obs)
+
 # ---- all of them ----
 
 ALL = [(king, 1024, 3400, 700), (bearer, 1024, 3000, 500), (lion, 1024, 3600, 800), (lambda: column(True), 512, 1700, 260), (lambda: column(False), 512, 1000, 160), (obelisk, 512, 1300, 110), (portal, 1024, 3400, 560), (dome, 1024, 2400, 420),
        (crag, 1024, 1500, 320), (hoodoo, 512, 1200, 260), (boulder, 512, 500, 90), (rockarch, 1024, 2600, 500), (lambda: camel(False), 1024, 3400, 420), (lambda: camel(True), 1024, 3000, 360), (cactus, 512, 1500, 220), (aloe, 512, 1300, 200),
-       (thorntree, 256, 1500, 240), (jars, 512, 1300, 220), (spices, 512, 2000, 260), (rugs, 512, 1400, 180)]
-NAMES = ["king", "bearer", "lion", "column", "stump", "obelisk", "portal", "dome", "crag", "hoodoo", "boulder", "rockarch", "camel", "camel_rest", "cactus", "aloe", "thorntree", "jars", "spices", "rugs"]
+       (thorntree, 256, 1500, 240), (jars, 512, 1300, 220), (spices, 512, 2000, 260), (rugs, 512, 1400, 180), (lambda: crowd(0), 512, 1100, 190), (lambda: crowd(1), 512, 1100, 190), (lambda: crowd(2), 512, 1100, 190)]
+NAMES = ["king", "bearer", "lion", "column", "stump", "obelisk", "portal", "dome", "crag", "hoodoo", "boulder", "rockarch", "camel", "camel_rest", "cactus", "aloe", "thorntree", "jars", "spices", "rugs", "crowd0", "crowd1", "crowd2"]
 
 def count(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
 

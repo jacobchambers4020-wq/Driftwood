@@ -93,6 +93,8 @@ pub enum Kind {
     Pots,
     /// A road of kings to a stepped tomb.
     Kings,
+    /// A stadium as big as an isle (`arena.rs`).
+    Arena,
 }
 
 pub struct Isle {
@@ -136,7 +138,7 @@ pub const CONCORD: Vec2 = v2(10400.0, 200.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 44] = [
+pub static ISLES: [Isle; 45] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, home: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -467,6 +469,13 @@ pub static ISLES: [Isle; 44] = [
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
         places: &[("Kingsrow", v2(0.0, -144.0)), ("The Road of Kings", v2(0.0, -20.0)), ("The Stepped Tomb", v2(0.0, 128.0))],
     },
+    Isle {
+        name: "The Roar", kind: Kind::Arena, home: v2(-30400.0, -1400.0), size: 620.0, points: 243,
+        plots: &[(v2(0.0, -150.0), 36.0, 3.4), (v2(0.0, 44.0), 166.0, 3.6)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -150.0, 3.4), v3(0.0, -100.0, 3.6), v3(0.0, -46.0, 3.6), v3(0.0, 0.0, 3.6), v3(0.0, 24.0, 3.6)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("The Gate", v2(0.0, -140.0)), ("The Ring", v2(0.0, 44.0))],
+    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -568,7 +577,7 @@ impl Isle {
         let h = |i: i32| crate::land::hash(self.kind as i32, i, 3900);
         [0, 1].map(|i| {
             let a = 0.5 + 2.2 * i as f32 * 0.62 + 0.7 * h(i);
-            (c + Vec2::from_angle(a) * r * (0.42 + 0.12 * h(i + 4)), if h(i + 8) < 0.25 { 1.0 } else { 34.0 + 34.0 * h(i + 12) })
+            (c + Vec2::from_angle(a) * r * (0.42 + 0.12 * h(i + 4)), if h(i + 8) < 0.25 || self.kind == Kind::Mesa { 1.0 } else { 34.0 + 34.0 * h(i + 12) })
         })
     }
 
@@ -663,6 +672,7 @@ impl Isle {
             Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie => crate::outer::shore(self.kind, p),
             Kind::Wrecks => crate::camps::raft(p),
             Kind::Doom => crate::doom::shore(p),
+            Kind::Arena => crate::arena::shore(p),
             Kind::Humps | Kind::Mesa | Kind::Needles | Kind::Paw | Kind::Grove | Kind::Azure | Kind::Pots | Kind::Kings => crate::west::shore(self.kind, p),
             Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::shore(self.kind, p, round(236.0 + 8.0 * (self.kind == Kind::Nests) as i32 as f32, 2.9, 2000 + self.points as u32 + self.kind as u32 * 10)),
             Kind::Ribs => {
@@ -702,6 +712,7 @@ impl Isle {
             Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie => crate::outer::height(self.kind, p, d),
             Kind::Wrecks => return crate::camps::raft_height(p),
             Kind::Doom => crate::doom::height(p, d, self.way(p).0),
+            Kind::Arena => crate::arena::height(p, d),
             Kind::Humps | Kind::Mesa | Kind::Needles | Kind::Paw | Kind::Grove | Kind::Azure | Kind::Pots | Kind::Kings => crate::west::height(self.kind, p, d, self.way(p).0),
             Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::height(self.kind, p, d),
             Kind::Halcyon => {

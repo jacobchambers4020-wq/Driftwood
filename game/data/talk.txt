@@ -1945,3 +1945,66 @@ The Warden of Kings: It's been very quiet since. I hadn't noticed it wasn't.
 == hark
 Hark: Stand in the middle of the road and say your name. Go on. Somebody always says it back. It isn't always me.
 -> end
+
+// ---- The Roar ----
+
+== crust
+Crust: Pies! Hot pies! Fish pies, if you've brought any fish. Thirty thousand people up there and they all get hungry at the same moment.
+-> end
+
+== bellow_new
+Bellow the Ringmaster: WELCOME to the... sorry. Welcome to the Roar. I've been doing the voice all morning. The whole island's the arena! There wasn't room for anything else.
+Bellow the Ringmaster: Only I've a problem. My champion won't go on. Runa Ironhand, eleven feet of nerves. She's sat down by the ring and she won't say why.
+* I'll talk to her. -> bellow_yes
+* I only came to watch. -> bellow_watch
+
+== bellow_yes
+Bellow the Ringmaster: Straight through the gate, left of the sand. You can't miss her. Nobody ever has. [set band]
+-> end
+
+== bellow_watch
+Bellow the Ringmaster: Then sit anywhere! Stairs are just inside, either hand. The higher you go the better the view and the worse the pies.
+-> end
+
+== bellow
+Bellow the Ringmaster: She's by the sand, on the left. Be gentle. She once cried because somebody said her hammer looked heavy.
+-> end
+
+== bellow_after
+Bellow the Ringmaster: LADIES! GENTLEMEN! AND THE REST OF YOU! RUUUUNA... sorry. Habit. She's back on, and it's all down to you.
+-> end
+
+== odds
+Odds: I'll tell you who's going to win. The one who's still standing. I've never been wrong.
+-> end
+
+== runa
+Runa Ironhand: I'm stretching. This is what stretching looks like.
+-> end
+
+== runa_lost
+Runa Ironhand: Don't tell Bellow. I've lost my wristband. Red wool, my gran knitted it. I've never fought without it.
+Runa Ironhand: I threw it to the crowd last week when I won. I got carried away. It went up, and up. Row fifty, I think. There's an old man who's always there. Would you ask? I can't go. I don't like heights. [set band_lost]
+-> end
+
+== runa_done
+Runa Ironhand: That's it! That's it. He's washed it. Did he wash it? He's washed it. [set band_done]
+Runa Ironhand: Right. Where's my hammer. Here, take my share from last week. And sit near the front. Not too near.
+-> end
+
+== runa_after
+Runa Ironhand: Up next. Third fight. Watch for the bit where I pretend to trip. Everybody loves that bit.
+-> end
+
+== stitch
+Stitch: Nobody's died here in nine years, and I take all the credit. The blades are blunt. The hammers, well. You can't blunt a hammer.
+-> end
+
+== fifty
+Granddad Fifty: Row fifty, every day since they cut it. You can see the whole sea from up here, and a bit of the fighting.
+-> end
+
+== fifty_band
+Granddad Fifty: The wristband? Landed in my soup. I gave it a wash and I've been keeping my ear warm with it. Only the one ear.
+Granddad Fifty: Go on, take it to her. Tell her row fifty thinks she drops her left. She does, you know. [set band_found]
+-> end

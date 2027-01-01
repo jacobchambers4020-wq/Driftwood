@@ -308,7 +308,7 @@ pub fn sites(n: usize) -> String {
     ends.sort_by(|a, b| a.0.length().total_cmp(&b.0.length()));
     if tower.0 > -1e6 { ends.push((tower.1, false)) }
     if ruin.0 > -1e6 { ends.push((ruin.1, false)) }
-    let mut starts: Vec<Vec3> = i.roads.iter().flat_map(|l| l.iter().copied()).filter(|v| v.z > dry.min(2.6) && v.z < 60.0 + lift && v.y > -170.0).collect();
+    let mut starts: Vec<Vec3> = i.roads.iter().flat_map(|l| l.iter().copied()).filter(|v| v.z > dry.min(2.6) && v.z < if i.kind == K::Mesa { 12.0 } else { 60.0 + lift } && v.y > -170.0).collect();
     for (end, _) in ends {
         let goal = cell(end);
         let mut cost = vec![f32::MAX; (cells * cells) as usize];
@@ -328,7 +328,7 @@ pub fn sites(n: usize) -> String {
                 let m = (p + q) / 2.0;
                 let wet = [q, m].iter().any(|q| at(*q) < dry.min(2.6) - 0.2 || i.inland(*q) < 14.0);
                 // (across the swamp on causeways)
-                if wet && i.kind != K::Tangle || full[j] && (u, v) != goal || [m, q].iter().any(|q| i.plot(*q) < 5.0 && i.core(*q) > -30.0) { continue }
+                if wet && i.kind != K::Tangle || full[j] && (u, v) != goal || [m, q].iter().any(|q| i.plot(*q) < 5.0 && i.core(*q) > -30.0 || i.kind == K::Mesa && { let w = i.way(*q); w.0 < 36.0 && w.1 > 13.0 }) { continue }
                 let len = p.distance(q);
                 let g = (at(q) - at(p)).abs() / len;
                 let c = cost[k] + len * (1.0 + if wet { 1.6 } else { 0.0 } + (g * 9.0).powi(2) + if i.core(q) > 0.0 { 0.4 } else { 0.0 });

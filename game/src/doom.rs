@@ -176,7 +176,7 @@ pub fn royal(small: &mut Builder, c: Vec3, w: f32, h: f32) {
 }
 
 /// The sun of the king's house: a gilt disc and its rays, flat against a wall facing `out`.
-fn sun(b: &mut Builder, c: Vec3, out: Vec3, r: f32) {
+pub fn sun(b: &mut Builder, c: Vec3, out: Vec3, r: f32) {
     let q = Quat::from_rotation_arc(Vec3::Z, out);
     lump(b.mesh(Surface::Gold), c, (q * Vec3::new(r * 0.42, r * 0.42, 0.0)).abs() + out.abs() * 0.12, Quat::IDENTITY, 9, |_| 1.0);
     for i in 0..8 { let a = i as f32 / 8.0 * TAU; let d = q * Vec3::new(a.cos(), a.sin(), 0.0); b.boxr(Surface::Gold, c + d * r * 0.72, Vec3::new(r * 0.42, 0.14 * r, 0.10), Quat::from_mat3(&glam::Mat3::from_cols(d, out.cross(d), out))) }

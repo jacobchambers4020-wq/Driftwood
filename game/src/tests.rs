@@ -1633,6 +1633,7 @@ fn the_isles_round_doom_island_can_be_walked_and_their_quests_played() {
     }
     // up the stepped tomb's stair, to the door on top
     let mid = crate::isles::ISLES[43].at();
+    put(&mut g, (mid + Vec2::new(0.0, 50.0)).extend(9.6));
     walk(&mut g, &[mid + Vec2::new(0.0, 60.0), mid + Vec2::new(0.0, 116.0)], 1.4);
     assert!(at(&g).z > 36.0, "on top of the tomb: {:?}", at(&g));
     for (part, flag) in [("kingwarden", "seals"), ("ines", "seal_paw"), ("kiln", "seal_pots"), ("yusra", "seal_grove"), ("wick", "seal_needles"), ("kingwarden", "seals_done"), ("saffronlady", "pinch"), ("oona", "pouch"), ("saffronlady", "pinch_done")] {
@@ -1640,6 +1641,41 @@ fn the_isles_round_doom_island_can_be_walked_and_their_quests_played() {
         assert!(has(&g, flag), "{part}");
     }
     assert!(done(&g, "seals") && done(&g, "pinch") && play(&g).story.coins == 210, "{}", play(&g).story.coins);
+}
+
+#[test]
+fn the_stadium_can_be_climbed_its_fights_go_on_and_its_quest_is_played() {
+    use crate::arena::{now, FIRST, FLOOR, LAST, LONG, MID, ROAR};
+    let (mut g, _) = new();
+    ferry(&mut g, ROAR);
+    let m = crate::isles::ISLES[ROAR].at();
+    let q = |x: f32, y: f32| m + Vec2::new(x, y);
+    // through the gate, onto the sand, up the stairs by the gap, along the walk and up every row to the top
+    walk(&mut g, &[q(0.0, -206.0), q(0.0, -100.0), q(0.0, -40.0)], 2.0);
+    assert!((at(&g).z - 0.9 - FLOOR).abs() < 0.4, "in the ring: {:?}", at(&g));
+    walk(&mut g, &[q(4.0, -42.0), q(7.2, -38.0), q(7.2, -17.6), q(11.0, -16.6)], 0.7);
+    assert!((at(&g).z - 0.9 - FIRST).abs() < 0.5, "on the walk: {:?}", at(&g));
+    let a = -std::f32::consts::FRAC_PI_2 + 0.5 / 12.0 * std::f32::consts::TAU;
+    let up = |r: f32| m + MID + Vec2::from_angle(a) * r;
+    walk(&mut g, &[up(60.4), up(80.0), up(110.0), up(136.5)], 0.8);
+    assert!((at(&g).z - 0.9 - LAST).abs() < 1.6, "in the top row: {:?}", at(&g));
+    // the three pairs: always apart, always on the sand, and once a fight somebody's down
+    for pair in 0..3 {
+        let mut down = 0;
+        for i in 0..(LONG * 30.0) as i32 {
+            let t = i as f32 / 10.0;
+            let ((a, _, v, f), (b, _, _, e)) = (now(pair, 0, t), now(pair, 1, t));
+            assert!(a.length() < 54.0 && b.length() < 54.0 && a.distance(b) > 1.6 && v < 9.0, "pair {pair} at {t}: {a} {b} {v}");
+            assert!(f.kneel * e.kneel < 0.01 && f.blow * e.blow == 0.0);
+            down += (f.kneel > 0.99 || e.kneel > 0.99) as i32;
+        }
+        assert!(down > 60, "{down}");
+    }
+    for (part, flag) in [("bellow", "band"), ("runa", "band_lost"), ("fifty", "band_found"), ("runa", "band_done")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    assert!(done(&g, "band") && play(&g).story.coins == 80);
 }
 
 #[test]
@@ -2052,3 +2088,4 @@ fn stairs_never_catch_anybody() {
         walk(&mut g, &[v(-90.0, y)], 2.0);
     }
 }
+

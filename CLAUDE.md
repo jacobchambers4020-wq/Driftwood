@@ -159,6 +159,20 @@ The archived source packages and art (some still pending GitHub upload) are prio
   drawing and browser version (check changes to the layout with him). Its people are his (`play.rs`'s `desert` has their clothes);
   the half-giants are `Kin::HalfGiant`. The aqueducts are dry until the story's `channels`. Anything laid over the land with `max` must be
   above 0.01 there, or the seabed comes up to sea level.
+- **The isles round Doom Island** (`west.rs`; Jacob, Dec 31, 2026: "islands around it. Make them similar but not the exact same ... spread out"):
+  Camelback (36, caravan town, two great dunes), High Mesa (37, people and half-giants, a town cut in a cliff, another on top), the Needles
+  (38, wind-cut pillars, bandits), Old Paw (39, a stone beast being dug out, robbers), Dategrove (40, palms and water channels), Bluedome
+  (41, people and fish folk, domes, a Marine keep), Potsherd (42, half-giants who live in pots) and Kingsrow (43, statues and a stepped tomb).
+  `west::ours` says which: it picks their colours (`grounds`, `colour`, `tinted`), their country's hills (`relief`), hamlets and ruins. Two
+  quests: `seals` and `pinch`. Shots: `sea`, `town`, `mid`, `yard` and `over` with the isle's number.
+- **The Roar** (44, `arena.rs`; Jacob, Dec 31, 2026: "Make one of the islands a giant stadium where they have like battles ... just make the whole
+  island just a big old stadium"): fifty rows round a floor of sand, open to the south. Three pairs fight all day (`now` says where each is and
+  what they're about at any moment; `body.rs`'s `Fight` is how that's posed; `play.rs`'s `fighter` is how they look). The crowd are props (`crowd0` to 2).
+  They're to be watched: nobody can hurt the captain yet, nor the captain them. Quest `band`.
+- **Models that stand about, from Blender** (`blender/desert.py` -> `desert.glb`, `desert_low.glb`; `props.rs`): statues, columns, a carved door,
+  a dome, rock, camels, cactus, market goods. `Place::prop(name, foot, turn, size, colour)` puts one anywhere, on any isle: stone takes the
+  colour given, the rest keeps its own. One again: `python3 blender/desert.py lion --join`. They go on the card only when an isle that has
+  some is come to.
 - `Who::Local` is a `u16`: there are more than 256 townspeople.
 - `blender/low.py` takes away a shirt's hidden lining before thinning it (`unlined`), or it comes through the cloth. The people's models
   face inward: the game draws both sides.

@@ -177,6 +177,16 @@ impl Wardrobe {
     }
 }
 
+/// What somebody who fights is about: how far on guard, how far through a blow (0: none), behind a shield, down on a knee, blade held high.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Fight {
+    pub guard: f32,
+    pub blow: f32,
+    pub block: f32,
+    pub kneel: f32,
+    pub cheer: f32,
+}
+
 /// Somebody's joints, and how they're moving now.
 pub struct Figure {
     torso: Entity,
@@ -196,8 +206,17 @@ pub struct Figure {
     /// Holding a rod out in both hands, and how far into that they are.
     pub holds: bool,
     hold: f32,
+    /// How they fight, if they do.
+    pub fight: Fight,
     /// Where the head looks, away from straight ahead (radians: left, up).
     pub look: [f32; 2],
+}
+
+impl Figure {
+    /// Their forearms, left and right.
+    pub fn fores(&self) -> [Entity; 2] {
+        self.fores
+    }
 }
 
 /// Where somebody's right hand is, in the world.
@@ -229,7 +248,7 @@ pub fn joints(w: &mut World, root: Entity, seed: f32) {
     let fores = arms.map(|a| joint(a, Vec3::Z * -0.30));
     let thighs = [-1.0f32, 1.0].map(|s| joint(root, Vec3::new(s * 0.088, 0.0, 0.93)));
     let shins = thighs.map(|t| joint(t, Vec3::Z * -0.46));
-    w.insert(root, Figure { torso, head, parts: Vec::new(), arms, fores, thighs, shins, stride: 0.0, speed: 0.0, air: 0.0, swim: 0.0, clock: seed, holds: false, hold: 0.0, look: [0.0; 2] });
+    w.insert(root, Figure { torso, head, parts: Vec::new(), arms, fores, thighs, shins, stride: 0.0, speed: 0.0, air: 0.0, swim: 0.0, clock: seed, holds: false, hold: 0.0, fight: Fight::default(), look: [0.0; 2] });
 }
 
 /// Moves somebody's joints on by `dt` seconds.
@@ -251,7 +270,7 @@ pub fn step(w: &mut World, root: Entity, d: Doing, dt: f32) {
     let mix = |a: f32, b: f32, t: f32| a + (b - a) * t;
 
     let bob = (2.0 * s).cos() * (0.018 + 0.030 * run) * walk * ground;
-    let lean = -(0.03 * walk + 0.17 * run) * (1.0 - f.swim);
+    let lean = -(0.03 * walk + 0.17 * run) * (1.0 - f.swim) - 0.14 * f.fight.guard - 0.24 * f.fight.kneel + 0.10 * f.fight.cheer - 0.22 * crate::land::smooth(0.44, 0.60, f.fight.blow) * crate::land::smooth(1.0, 0.7, f.fight.blow);
     let sway = s.sin() * walk * ground;
     let torso = (Vec3::Z * (0.95 + bob - 0.012 * walk), Quat::from_rotation_z(-sway * (0.08 + 0.10 * run)) * Quat::from_rotation_x(lean + breath * 0.008) * Quat::from_rotation_y(sway * 0.025));
     let head = Quat::from_rotation_z(sway * (0.06 + 0.08 * run) + f.look[0]) * Quat::from_rotation_x(-lean * 0.8 + f.look[1] + f.swim * 0.95 + breath * 0.012);
@@ -270,9 +289,19 @@ pub fn step(w: &mut World, root: Entity, d: Doing, dt: f32) {
         let elbow = mix(mix(0.22 + 0.16 * walk + 1.15 * run, 0.75, f.air), 0.35, f.swim);
         // (the right hand's forward on the rod, the left at its butt)
         let (arm, out, elbow) = (mix(arm, if k == 1 { 0.62 } else { 0.10 }, f.hold), mix(out, if k == 1 { 0.02 } else { -0.10 }, f.hold), mix(elbow, if k == 1 { 0.95 } else { 1.45 }, f.hold));
-        turns.push((f.thighs[k], Quat::from_rotation_y(-side * 0.035) * Quat::from_rotation_x(thigh)));
+        // (fighting: a wide stance, the shield across, the blade back over the shoulder and down)
+        let g = f.fight;
+        let (thigh, knee) = (mix(thigh, thigh * 0.7 + if k == 0 { 0.34 } else { -0.16 }, g.guard), mix(knee, knee * 0.7 - 0.30, g.guard));
+        let (thigh, knee) = (mix(thigh, if k == 0 { 1.42 } else { 0.10 }, g.kneel), mix(knee, if k == 0 { -1.40 } else { -1.52 }, g.kneel));
+        let smooth = crate::land::smooth;
+        let (up, down) = (smooth(0.0, 0.42, g.blow) * smooth(0.60, 0.44, g.blow), smooth(0.44, 0.60, g.blow) * smooth(1.0, 0.72, g.blow));
+        let (arm, elbow) = if k == 1 { (mix(arm, 0.80 + 1.85 * up - 0.10 * down, g.guard), mix(elbow, 1.25 + 0.25 * up - 0.95 * down, g.guard)) } else { (mix(arm, 0.55 + 0.55 * g.block, g.guard), mix(elbow, 1.15 + 0.45 * g.block, g.guard)) };
+        let (arm, elbow) = (mix(arm, if k == 1 { 2.85 } else { 0.3 }, g.cheer), mix(elbow, 0.15, g.cheer));
+        let (arm, elbow) = (mix(arm, 0.55, g.kneel), mix(elbow, 0.35, g.kneel));
+        let across = if k == 0 { -1.15 * g.guard * (1.0 - g.kneel) * (1.0 - g.cheer) } else { 0.0 };
+        turns.push((f.thighs[k], Quat::from_rotation_y(-side * (0.035 + 0.10 * g.guard)) * Quat::from_rotation_x(thigh)));
         turns.push((f.shins[k], Quat::from_rotation_x(knee)));
-        turns.push((f.arms[k], Quat::from_rotation_y(-side * out) * Quat::from_rotation_x(arm)));
+        turns.push((f.arms[k], Quat::from_rotation_z(across) * Quat::from_rotation_y(-side * out) * Quat::from_rotation_x(arm)));
         turns.push((f.fores[k], Quat::from_rotation_x(elbow)));
     }
     let t = f.torso;

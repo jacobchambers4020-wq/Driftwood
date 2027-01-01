@@ -174,6 +174,22 @@ fn desert(who: Who, l: Look) -> Look {
     }
 }
 
+/// Those who fight at the Roar (`arena.rs`'s `CAST` has how tall they are and what they fight with).
+pub fn fighter(k: usize) -> Look {
+    let plain = Look { coat: [120, 40, 34], trim: [226, 178, 84], vest: [70, 44, 40], shirt: [150, 44, 36], trousers: [74, 52, 44], boots: [70, 46, 32], ..captain_look() };
+    match k {
+        // the Red Gate's champion, against Old Tideblade the shark
+        0 => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "beard", "bandana"], skin: [168, 112, 78], hair: [40, 28, 24], hat: [160, 30, 28], build: [1.14, 1.24, 1.08], ..plain },
+        1 => Look { pieces: &["shark", "webbed", "bare_legs", "shirt", "backfin"], skin: [112, 130, 146], fin: [82, 98, 114], shirt: [42, 70, 92], trousers: [46, 54, 70], head: [1.06; 3], build: stature(Kin::Shark).1, ..plain },
+        // the Boulder of Ashen Heights, against a reef man quick on his feet
+        2 => Look { pieces: &["head", "hands", "legs", "shirt", "beard", "hair_long"], skin: [176, 120, 88], hair: [130, 60, 34], shirt: [92, 70, 52], trousers: [84, 64, 48], head: [0.98; 3], build: stature(Kin::HalfGiant).1, ..plain },
+        3 => Look { pieces: &["reef", "webbed", "bare_legs", "shirt"], skin: [196, 104, 92], fin: [250, 214, 160], shirt: [38, 98, 104], trousers: [60, 54, 60], head: [1.06; 3], build: stature(Kin::Reef).1, ..plain },
+        // a woman of the sand scouts, against an eel
+        4 => Look { pieces: &["head", "hands", "legs", "shirt", "hair_long", "scarf"], skin: [128, 82, 58], hair: [28, 22, 24], shirt: [196, 150, 70], trim: [150, 36, 34], trousers: [96, 76, 54], build: [1.02, 1.08, 1.02], ..plain },
+        _ => Look { pieces: &["eel", "webbed", "bare_legs", "shirt"], skin: [82, 104, 112], fin: [210, 182, 92], shirt: [112, 84, 52], trousers: [52, 56, 52], head: [1.06; 3], build: stature(Kin::Eel).1, ..plain },
+    }
+}
+
 /// The Skyborn: each their own head, wings and talons, and what they wear. (Zephyr, Rook, Sable and the King as Jacob drew them.)
 fn skyborn(who: Who, l: Look) -> Look {
     let Who::Local(n) = who else { return l };
@@ -347,6 +363,8 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     }
     g.update.add("conveyors", crate::sky::system);
     g.update.add("the king's water", crate::doom::system);
+    crate::arena::begin(&mut g.world);
+    g.update.add("the fights", crate::arena::system);
     g.update.add("airs", crate::south::system);
     g.update.add("breezes", crate::outer::system);
     g.update.add("play", system);
@@ -365,6 +383,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     let p = w.resource::<Play>().ok_or("the game hasn't begun")?;
     let mut all = vec![(p.figure, captain_look())];
     all.extend(p.people.iter().map(|q| (q.root, look_of(q.who))));
+    if let Some(b) = w.resource::<crate::arena::Bouts>() { all.extend(b.all.iter().map(|f| (f.root, fighter(f.kind)))) }
     let spots: Vec<Vec3> = p.things.iter().map(|t| t.0).collect();
     if crate::low() {
         // no moving shadows on a small card: a soft dark patch under everybody's feet instead
