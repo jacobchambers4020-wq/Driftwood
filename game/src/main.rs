@@ -435,6 +435,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("larkrock", 25, [-118.0, 20.0], 0.0, -60.0, 8.0, 10.0, ""),
         ("eastmap", 0, [1.5, -104.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("southmap", 18, [0.0, -140.0], 0.0, 8.0, 12.0, 5.0, "M"),
+        ("westmap", 44, [0.0, -140.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         // choosing a trade (C), the workbench (G) and designing at it (V), at the wheel (H, and the way out from the pier), and
         // coming alongside (N)
