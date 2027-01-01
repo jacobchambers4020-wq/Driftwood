@@ -29,6 +29,8 @@ mod sky;
 mod towns;
 mod south;
 mod doom;
+mod props;
+mod west;
 mod outer;
 mod camps;
 mod wilds;
@@ -493,6 +495,12 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let i = &isles::ISLES[n];
         let far = i.span() * if n == 5 { 0.75 } else if n == 34 { 0.70 } else if n == 15 { 1.0 } else if i.wild().is_some() { 0.86 } else { 0.80 };
         views.push((Box::leak(format!("air{n}").into_boxed_str()), i.middle().into(), 0.0, 22.0, 46.0, far, ""));
+    }
+    // the West Sea's others: from the sea, the village, what's in the middle, and up over both
+    for (n, i) in isles::ISLES.iter().enumerate().skip(36) {
+        let m = i.home;
+        let end = if n == 37 { glam::Vec2::new(4.0, -64.0) } else { i.roads[0][i.roads[0].len() - 2].truncate() };
+        for (k, at, turn, pitch, far) in [("sea", glam::Vec2::new(60.0, -330.0), 14.0f32, 1.0f32, 4.0f32), ("town", glam::Vec2::new(3.0, -182.0), 2.0, 7.0, 4.5), ("mid", end, 0.0, 2.0, 5.0), ("over", glam::Vec2::new(0.0, -110.0), 8.0, 24.0, 90.0)] { views.push((Box::leak(format!("{k}{n}").into_boxed_str()), (m + at).into(), turn, turn, pitch, far, "")) }
     }
     views.push(("airtemple", drift::first().into(), 0.0, 22.0, 30.0, 190.0, ""));
     for (name, at, yaw, look, pitch, far, keys) in views {

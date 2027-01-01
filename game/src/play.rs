@@ -162,6 +162,14 @@ fn desert(who: Who, l: Look) -> Look {
         "vorn" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "beard"], skin: [122, 84, 64], hair: [30, 24, 24], shirt: [120, 40, 36], trousers: [56, 48, 50], ..l },
         "kael" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "scarf"], skin: [172, 120, 90], hair: [216, 190, 130], shirt: [72, 84, 96], trim: [160, 50, 40], trousers: [70, 60, 58], ..l },
         "cassel" => Look { hair: [52, 40, 36], skin: [184, 130, 96], ..l },
+        _ if LOCALS[n as usize].isle > crate::doom::DOOM && matches!(LOCALS[n as usize].kin, Kin::Human | Kin::HalfGiant) => {
+            // (the other desert isles: their own cut and colours, no two alike)
+            let h = |k: i32| crate::land::hash(n as i32, k, 5400);
+            let pick = |k: i32, of: &[[u8; 3]]| of[(h(k) * of.len() as f32) as usize % of.len()];
+            let cloth = [[150, 62, 40], [44, 92, 110], [196, 142, 62], [98, 54, 92], [66, 96, 62], [214, 200, 168], [120, 84, 56], [42, 56, 104]];
+            let sets: [&'static [&'static str]; 6] = [&["head", "hands", "legs", "shirt", "hair_long", "scarf", "bandana"], &["head", "hands", "legs", "coat", "hair_tied", "beard", "bandana"], &["head", "hands", "legs", "shirt", "hair_tied", "scarf", "satchel"], &["head", "hands", "legs", "coat", "hair_long", "scarf"], &["head", "hands", "legs", "shirt", "beard", "cap"], &["head", "hands", "legs", "coat", "hair_tied", "satchel"]];
+            Look { pieces: sets[(h(1) * 6.0) as usize % 6], skin: pick(2, &[[186, 128, 92], [158, 104, 72], [128, 82, 58], [104, 68, 50], [204, 148, 112]]), hair: pick(3, &[[34, 26, 24], [60, 42, 32], [30, 24, 26], [176, 168, 160], [110, 56, 34]]), coat: pick(4, &cloth), shirt: pick(5, &cloth), trim: pick(6, &[[222, 178, 92], [200, 92, 50], [70, 128, 130], [232, 222, 196]]), vest: pick(7, &cloth), trousers: pick(8, &[[86, 72, 58], [64, 60, 72], [120, 98, 70], [70, 54, 48]]), hat: pick(9, &cloth), build: [l.build[0] * (0.96 + 0.14 * h(10)), l.build[1] * (0.96 + 0.16 * h(11)), l.build[2]], ..l }
+        }
         _ => l,
     }
 }

@@ -101,9 +101,10 @@ pub fn build(p: &mut Place, land: &Land) {
     let kind = land.isle.kind;
     let far = FAR.with(|f| f.get());
     let (mut b, mut small) = (Builder::new(), Builder::new());
-    for (n, c) in w.hamlets.iter().enumerate() { hamlet(&mut b, &mut small, land, *c, kind, n + w.isle, far) }
+    let dry = crate::west::ours(kind);
+    for (n, c) in w.hamlets.iter().enumerate() { if dry { crate::west::hamlet(p, &mut b, &mut small, land, *c, n + w.isle, far) } else { hamlet(&mut b, &mut small, land, *c, kind, n + w.isle, far) } }
     if w.tower.z > 0.0 { put(&mut b, whole(landmarks::timber_tower(w.isle as u64 + 3, 15.0)), set(w.tower, w.isle as f32)) }
-    if w.ruin.z > 0.0 { ruin(&mut b, &mut small, w.ruin, w.isle as i32) }
+    if w.ruin.z > 0.0 { if dry { crate::west::ruin(p, w.ruin, kind, w.isle) } else { ruin(&mut b, &mut small, w.ruin, w.isle as i32) } }
     // the roads: posts at the turns, a cart or a milestone now and then
     if !far {
         for (j, line) in w.roads.iter().enumerate() { for (i, q) in line.iter().enumerate().skip(1) {
@@ -121,6 +122,7 @@ pub fn build(p: &mut Place, land: &Land) {
     stand(p, b);
     p.add(small.finish(), Mat4::IDENTITY, false);
     if far { return }
+    if dry { crate::west::shade(p, land); return crate::west::wilderness(p, land, true, &[]) }
     grow(p, land);
     crags(p, land);
 }

@@ -48,6 +48,8 @@ pub struct Place {
     pub leaves: Vec<([f32; 3], MeshData)>,
     /// Sprays of leaves about crowns that are built, not planted: each colour's.
     pub sprays: Vec<([f32; 3], MeshData)>,
+    /// The Blender models that stand about (`props.rs`).
+    pub props: Vec<crate::props::Lot>,
 }
 
 impl Place {
@@ -100,6 +102,15 @@ impl Place {
             to.vertices.extend(m.vertices.iter().copied());
             to.indices.extend(m.indices.iter().map(|k| base + k));
         }
+    }
+
+    /// Something that's drawn some other way close by, as it's seen from out at sea.
+    pub fn skyward(&mut self, s: Surface, m: &MeshData) {
+        let i = self.skyline.iter().position(|(k, _)| *k == s).unwrap_or_else(|| { self.skyline.push((s, MeshData::default())); self.skyline.len() - 1 });
+        let to = &mut self.skyline[i].1;
+        let base = to.vertices.len() as u32;
+        to.vertices.extend(m.vertices.iter().copied());
+        to.indices.extend(m.indices.iter().map(|k| base + k));
     }
 
     /// A boat or a ship at the waterline, `long` metres from end to end, its bow along +x. (Solid where it lies, but drawn on
@@ -391,7 +402,7 @@ impl Ready {
         let mut tufts = Vec::new();
         let across = isle.size * if isle.kind == Kind::Peaks { 0.86 } else if crate::outer::ours(isle.kind) { 0.90 } else { 0.72 };
         let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
-        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Doom { 14.0 } else if isle.kind == Kind::Shellback { 6.0 } else if isle.kind == Kind::Cutlass { 16.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
+        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Doom { 14.0 } else if isle.kind == Kind::Grove { 20.0 } else if crate::west::ours(isle.kind) { 0.0 } else if isle.kind == Kind::Shellback { 6.0 } else if isle.kind == Kind::Cutlass { 16.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
         for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
             // (cheapest questions first)
@@ -405,7 +416,7 @@ impl Ready {
                 tufts.push(Mat4::from_translation(at) * Mat4::from_scale_rotation_translation(Vec3::new(1.0, 1.0, 0.7 + k * 0.7), Quat::from_rotation_z(k * TAU * 7.0), land.on(q)));
             }
         }
-        if isle.wild().is_some() && isle.kind != Kind::Ribs && isle.kind != Kind::Glass {
+        if isle.wild().is_some() && isle.kind != Kind::Ribs && isle.kind != Kind::Glass && !crate::west::ours(isle.kind) {
             let (span, mid) = (isle.span(), isle.mid());
             let top = if matches!(isle.kind, Kind::Cinder | Kind::Sawtooth) { 24.0 } else { 90.0 };
             for i in 0..(span * span * if low { 0.36 } else { 0.8 }) as i32 {
@@ -511,6 +522,7 @@ pub struct Kit {
     little: Vec<(hearth_render::MeshId, Material, f32)>,
     tuft: hearth_render::MeshId,
     fleet: crate::craft::Fleet,
+    props: Option<crate::props::Props>,
     sender: hearth_render::Uploader,
 }
 
@@ -518,11 +530,12 @@ pub struct Kit {
 type Tint = Option<Kind>;
 
 fn tint(k: Kind) -> Tint {
-    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder | Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie | Kind::Wrecks | Kind::Doom).then_some(k)
+    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder | Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie | Kind::Wrecks | Kind::Doom).then_some(k).or(crate::west::ours(k).then_some(k))
 }
 
 /// A surface's colour on one of them, and how rough it is.
 fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
+    if crate::west::ours(k) { return crate::west::tinted(k, s) }
     Some(match (k, s) {
         // shell: rose, sea-green, pearl; sea-green crystal; coral
         (Kind::Hollow | Kind::Brine, Surface::Plaster) => [1.02, 0.66, 0.66, 0.38],
@@ -710,7 +723,7 @@ impl Kit {
     let little = if low { Vec::new() } else { little(r)? };
     let tuft = r.add_mesh(&tuft())?;
 
-        Ok(Kit { bone, pictures, made: Default::default(), sheets: Default::default(), bumps: Default::default(), shader, close, cliff, lava, water, plants, little, tuft, fleet: Default::default(), sender: r.uploader() })
+        Ok(Kit { bone, pictures, made: Default::default(), sheets: Default::default(), bumps: Default::default(), shader, close, cliff, lava, water, plants, little, tuft, fleet: Default::default(), props: None, sender: r.uploader() })
     }
 
     /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
@@ -870,6 +883,15 @@ impl Kit {
             for (parts, from, to) in &self.plants.kinds[k] {
                 let to = if low && *to > 300.0 && std::env::var_os("DRIFTWOOD_FAR").is_some() { 4000.0 } else { *to };
                 for &(mesh, material) in parts { s.copies.push(Instanced { mesh, material: bloom(material), set, max_distance: to, min_distance: *from, crowd: None }) }
+            }
+        }
+        if !p.props.is_empty() && self.props.is_none() { self.props = Some(crate::props::Props::load(r)?) }
+        for l in &p.props {
+            let set = r.add_instances(&out(&l.stood()))?;
+            s.held.2.push(set);
+            for (mesh, material, from, to) in self.props.as_ref().unwrap().steps(l) {
+                let to = if low && std::env::var_os("DRIFTWOOD_FAR").is_some() && to > 0.0 { to.max(4000.0) * (from > 0.0) as i32 as f32 + to * (from <= 0.0) as i32 as f32 } else { to };
+                s.copies.push(Instanced { mesh, material, set, max_distance: to, min_distance: from, crowd: None })
             }
         }
         let tufts = ready.grass;

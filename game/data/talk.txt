@@ -1781,3 +1781,167 @@ The king's order: BY ORDER OF KING OZMAR. All springs, wells, cisterns and RAIN 
 The king's order: You copy it down, seal and all, while Sahir pretends to look at a cloud. [set order_read]
 -> end
 
+// ---- The isles round Doom Island ----
+
+== hadi
+Hadi: Camelback! Two hills, one well, four hundred camels. I buy fish, and I buy it quick, because of the four hundred camels.
+-> end
+
+== amber
+Mother Amber: Nobody sleeps outside my walls and nobody fights inside them. The pillars have held since my grandmother's grandmother. The gate's always open. The soup's always on.
+-> end
+
+== whistle
+Whistle: We race at sundown, three times round. My girl's won every time since she was four. She doesn't run faster than the others. She just hates being behind.
+-> end
+
+== petra
+Petra: The bottom town, that's us. We cut the doors. The top town, that's them. They carry the roof. It works out. Any fish?
+-> end
+
+== oona
+Grand Oona: You walked up. Good. The ones who get here out of breath have time to think before they speak.
+Grand Oona: The eight who hold the roof were our first council. They were asked to hold it for a moment.
+-> end
+
+== oona_pouch
+Grand Oona: Red gold? It grows in the cracks on the north face, where nobody with sense goes. I have no sense. Here. [set pouch]
+Grand Oona: Tell Saffron a pinch. A PINCH. Last time she put in a spoonful and they saw the steam from here.
+-> end
+
+== chock
+Chock: I'm watching that stone. It moved, in the spring. If it moves again I'll be the one who saw.
+-> end
+
+== sorrel
+Sorrel: Keep to the path and keep your voice down. The needles don't fall often, but they do listen.
+-> end
+
+== wick
+Wick: I light the lamp on the Old Man's hat. A hundred and twelve steps up, pegged into him like a spine. Forty years. He's never once said good evening.
+-> end
+
+== wick_seal
+Wick: A seal? Brass thing, a king's face on it? It was wedged in the Old Man's hat when I took the job. I've been using it to keep the lamp from rattling. Take it, I'll find a stone. [set seal_needles]
+-> end
+
+== grit
+Grit: Nice boots. I'm only saying. Nobody's going to do anything about it.
+-> end
+
+== lou
+Dusty Lou: We rob caravans. Trouble is, there's no caravans this side. We've mostly been robbing each other.
+-> end
+
+== brush
+Brush: They dig him out all day and the wind fills him in all night. We've cleared his chin three times. I sell them the shovels.
+-> end
+
+== ines
+Professor Ines: He's far older than the kings. They found him here, just as we did, and I think he frightened them, so they carved a door in him. It doesn't go anywhere. We've been knocking for two years.
+-> end
+
+== ines_seal
+Professor Ines: The king's seal? We dug one out from under his left paw. I'd put it in a museum, but there isn't a museum, there's a tent. If the Warden wants it back where it belongs, take it, with my compliments. [set seal_paw]
+-> end
+
+== spade
+Spade: We're archaeologists. We're just quicker at it, and we do it at night.
+-> end
+
+== jack
+Magpie Jack: The professor writes down where everything was. I say, if it's in my pocket, I know exactly where it was.
+-> end
+
+== safia
+Safia: Fish in the channels, dates in the trees, shade in between. My cousin moved to the city. He writes to ask if it's still here.
+-> end
+
+== yusra
+Elder Yusra: The rule's simple. The water goes to the furthest field first. That way everybody between has a reason to keep the channel clean.
+-> end
+
+== yusra_seal
+Elder Yusra: A king gave my family that, for water, in a bad year. He said we could ask anything of him for it. We never thought of anything. Give it back to him, and tell him we're still all right. [set seal_grove]
+-> end
+
+== bucket
+Bucket: They called me Bucket before the wheel was built. Now I've nothing to carry and the name's stuck.
+-> end
+
+== corin
+Corin: Half of Bluedome lives over the water and half under it, and the rents are the same. What've you caught?
+-> end
+
+== saffron_new
+Saffron: Smell that? No. You don't, because it isn't THERE. The feast's in two days and I'm out of red gold, and without it this is just rice.
+* Where does it grow? -> saffron_ask
+* It looks like good rice. -> end
+
+== saffron_ask
+Saffron: Right up on the top of High Mesa, north and west of here. Grand Oona gathers it. Tell her it's for the feast. Tell her I'll be careful this time. [set pinch]
+-> end
+
+== saffronlady
+Saffron: No red gold, no feast. I'm not being dramatic. I'm being a cook.
+-> end
+
+== saffron_done
+Saffron: Oh, there it is. Give it here. Just a pinch. Just a... well, a large pinch. [set pinch_done]
+Saffron: They'll smell that in the harbour. They'll smell it under the harbour. Take this, you've earned it, and sit down and eat something.
+-> end
+
+== saffron_after
+Saffron: They licked the POT. An admiral licked the pot. Sit, sit, there's always some put by for you.
+-> end
+
+== tidekeeper
+The Keeper of Tides: Under the great dome there's a pool, and the pool rises and falls with the sea. We've written down every tide for three hundred years. Last winter it skipped one.
+-> end
+
+== gorda
+Gorda: Mind your head. No, you're fine. Mind MY head, I've just come out of a pot. Fish? Put it in the pot. Not that pot, that's the bedroom.
+-> end
+
+== kiln
+Old Kiln: Every half-giant on this isle was born in a pot, lives in a pot, and gets buried in one. Different pots.
+-> end
+
+== kiln_seal
+Old Kiln: That? My father pressed it into the clay for a pattern, and so did his. Look round you: there's a king's face on every jar on the island. I think we can manage from memory now. [set seal_pots]
+-> end
+
+== crumb
+Crumb: The big jar? They say it was for holding the sea, in case. It cracked the day it was finished. They laughed so much they stopped work for a week.
+-> end
+
+== menna
+Menna: Ten kings up that road and not one of them's ever bought a fish. Will you be buying or selling?
+-> end
+
+== kingwarden_new
+The Warden of Kings: Ten kings, and every one was buried with his seal. Four of them have gone missing. The seals, I mean. The kings are where we left them.
+The Warden of Kings: They say a king without his seal can't be told from anybody else. They were very worried about that.
+* Where would they be? -> kingwarden_ask
+* I've my own worries. -> end
+
+== kingwarden_ask
+The Warden of Kings: Scattered all over this sea by now. They dig at Old Paw. They press clay at Potsherd. Dategrove was given one, if you believe Dategrove. And there's a story about the Needles. Bring me all four, and I'll see the kings are grateful. [set seals]
+-> end
+
+== kingwarden
+The Warden of Kings: Old Paw, Potsherd, Dategrove and the Needles. Take your time. They have.
+-> end
+
+== kingwarden_done
+The Warden of Kings: All four. Look at their faces, would you? Worn away to nothing, and still cross. [set seals_done]
+The Warden of Kings: I'll put them back tonight. Here: grave-money. They'd want you to have it. And if they don't, they can say so.
+-> end
+
+== kingwarden_after
+The Warden of Kings: It's been very quiet since. I hadn't noticed it wasn't.
+-> end
+
+== hark
+Hark: Stand in the middle of the road and say your name. Go on. Somebody always says it back. It isn't always me.
+-> end

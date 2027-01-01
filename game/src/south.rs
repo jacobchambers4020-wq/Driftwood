@@ -148,6 +148,10 @@ fn plan(k: K) -> Plan {
         K::Steam | K::Thunder => Plan::Hall,
         K::Copper => Plan::Ring(1),
         K::Honey => Plan::Ring(2),
+        K::Paw | K::Humps => Plan::Front,
+        K::Grove | K::Mesa => Plan::Road,
+        K::Needles => Plan::Ring(2),
+        K::Pots | K::Azure => Plan::Ring(1),
         _ => Plan::Ring(0),
     }
 }
@@ -312,7 +316,8 @@ pub fn country(b: &mut Builder, small: &mut Builder, land: &Land, style: Style, 
         }
         // a hut looking at it, a haycock, a trough, somebody's hat on a pole to keep the birds off (they're the birds)
         let front = at(10.6, 0.0);
-        house(b, Mat4::from_rotation_translation(Quat::from_rotation_z(turn - FRAC_PI_2), front), 5.0, 4.4, (k + i) as u32 * 7, style);
+        let hut = Mat4::from_rotation_translation(Quat::from_rotation_z(turn - FRAC_PI_2), front);
+        if crate::west::ours(land.isle.kind) { crate::west::mud_tower(b, small, hut, 5.0, 4.6, 1 + i % 2, i) } else { house(b, hut, 5.0, 4.4, (k + i) as u32 * 7, style) }
         let c = at(9.6, 6.4);
         lathe(b.mesh(Surface::Thatch), Mat4::from_translation(c), &[(1.5, -0.2), (1.6, 0.5), (1.2, 1.5), (0.5, 2.3), (0.001, 2.6)], 14, false);
         b.boxr(Surface::Timber, c + Vec3::Z * 2.6, Vec3::new(0.09, 0.09, 1.0), Quat::IDENTITY);

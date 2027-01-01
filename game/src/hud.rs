@@ -91,6 +91,7 @@ fn chart(lands: &[Land], n: usize, sea: usize) -> egui::ColorImage {
                     Kind::Autumn => ink([206.0, 112.0, 56.0], light),
                     Kind::Magpie => ink([112.0, 120.0, 112.0], light),
                     Kind::Wrecks => ink([126.0, 92.0, 62.0], light),
+                    k if crate::west::ours(k) => { let (g, r) = (crate::west::grounds(k).1, crate::west::grounds(k).2); let c = (g[1] * crate::land::smooth(44.0, 20.0, h) + r[1] * crate::land::smooth(20.0, 44.0, h)) * 246.0; ink([c.x, c.y, c.z], light) }
                     Kind::Doom if h > 24.0 => ink([176.0, 112.0, 76.0], light),
                     Kind::Doom => ink([236.0, 202.0, 140.0], light),
                     Kind::Thunder => ink([96.0, 94.0, 112.0], light),

@@ -1,5 +1,5 @@
 // (worked out from the roads: which way each looks, and where its track comes in)
-pub static SPOTS: [Spot; 19] = [
+pub static SPOTS: [Spot; 22] = [
     // Driftwood Isle
     Spot { isle: 0, what: What::Bandits, at: Vec2::new(68.0, -10.0), z: 7.1, r: 15.0, turn: -1.3171, from: Vec3::new(14.0, -24.0, 6.0) },
     // Greenmantle
@@ -38,4 +38,10 @@ pub static SPOTS: [Spot; 19] = [
     Spot { isle: 25, what: What::Bandits, at: Vec2::new(48.0, -114.0), z: 6.0, r: 16.0, turn: -1.8158, from: Vec3::new(9.9, -104.5, 4.5) },
     // Doom Island
     Spot { isle: 35, what: What::Keep, at: Vec2::new(345.0, 84.0), z: 33.0, r: 36.0, turn: 0.0, from: Vec3::new(340.0, -12.0, 26.0) },
+    // The Needles
+    Spot { isle: 38, what: What::Bandits, at: Vec2::new(58.0, -70.0), z: 8.0, r: 16.0, turn: -1.4970, from: Vec3::new(-0.4, -74.0, 6.8) },
+    // Old Paw
+    Spot { isle: 39, what: What::Bandits, at: Vec2::new(60.0, -62.0), z: 7.0, r: 16.0, turn: -1.5351, from: Vec3::new(4.0, -64.0, 5.7) },
+    // Bluedome
+    Spot { isle: 41, what: What::Keep, at: Vec2::new(-116.0, -62.0), z: 7.0, r: 36.0, turn: 1.5708, from: Vec3::new(0.0, -62.0, 8.6) },
 ];

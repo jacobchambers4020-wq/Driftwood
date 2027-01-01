@@ -125,7 +125,7 @@ const SAND: Surface = Surface::PaleStone;
 const RED: Surface = Surface::Snow;
 
 /// Teeth along the top of a wall, from one place to another.
-fn teeth(b: &mut Builder, a: Vec3, c: Vec3, big: f32) {
+pub fn teeth(b: &mut Builder, a: Vec3, c: Vec3, big: f32) {
     let (d, long) = ((c - a).normalize_or_zero(), a.distance(c));
     let q = Quat::from_rotation_z(d.y.atan2(d.x));
     let n = (long / (big * 1.9)).round().max(1.0) as i32;
@@ -134,7 +134,7 @@ fn teeth(b: &mut Builder, a: Vec3, c: Vec3, big: f32) {
 }
 
 /// A square tower of cut stone: a battered foot, slits, a jutting top with teeth, and (`flag`) the king's colours over it.
-fn tower(b: &mut Builder, small: &mut Builder, c: Vec3, w: f32, h: f32, turn: f32, flag: bool) {
+pub fn tower(b: &mut Builder, small: &mut Builder, c: Vec3, w: f32, h: f32, turn: f32, flag: bool) {
     let q = Quat::from_rotation_z(turn);
     for (k, grow) in [(0.0f32, 1.18f32), (1.6, 1.12), (3.4, 1.06)] { b.boxr(SAND, c + Vec3::Z * (k - 0.6), Vec3::new(w * grow, w * grow, 3.4), q) }
     b.boxr(SAND, c + Vec3::Z * h / 2.0, Vec3::new(w, w, h), q);
@@ -164,7 +164,7 @@ fn pennant(b: &mut Builder, small: &mut Builder, c: Vec3, h: f32, to: f32) {
 }
 
 /// One of the king's banners on a wall facing -y: crimson, edged in gold, his sun on it, cut to a point. `c`: the middle of its top.
-fn royal(small: &mut Builder, c: Vec3, w: f32, h: f32) {
+pub fn royal(small: &mut Builder, c: Vec3, w: f32, h: f32) {
     small.boxr(Surface::Gold, c + Vec3::Z * 0.1, Vec3::new(w + 0.7, 0.16, 0.16), Quat::IDENTITY);
     small.boxr(Surface::Gold, c + Vec3::new(0.0, 0.02, -h * 0.43), Vec3::new(w + 0.3, 0.05, h * 0.86), Quat::IDENTITY);
     small.boxr(RED, c + Vec3::new(0.0, -0.02, -h * 0.425), Vec3::new(w, 0.07, h * 0.85), Quat::IDENTITY);
@@ -183,7 +183,7 @@ fn sun(b: &mut Builder, c: Vec3, out: Vec3, r: f32) {
 }
 
 /// An arch of cut blocks, `w` across inside and `h` to its crown, `deep` through and `thick` round, standing at `at` and looking along its -y.
-fn arch(b: &mut Builder, at: Mat4, w: f32, h: f32, deep: f32, thick: f32, k: i32) {
+pub fn arch(b: &mut Builder, at: Mat4, w: f32, h: f32, deep: f32, thick: f32, k: i32) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let r = w / 2.0 + thick / 2.0;
     let post = h - w / 2.0;
@@ -204,7 +204,7 @@ fn arch(b: &mut Builder, at: Mat4, w: f32, h: f32, deep: f32, thick: f32, k: i32
 }
 
 /// A flat-roofed house of white mud and plaster: one or two boxes, a stair up the side, beams' ends, an awning. Its front is -y.
-fn white_house(b: &mut Builder, small: &mut Builder, at: Mat4, w: f32, d: f32, k: i32) {
+pub fn white_house(b: &mut Builder, small: &mut Builder, at: Mat4, w: f32, d: f32, k: i32) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     let j = |n: i32| hash(k, n, 4320);
@@ -264,7 +264,7 @@ fn white_house(b: &mut Builder, small: &mut Builder, at: Mat4, w: f32, d: f32, k
 }
 
 /// A great pole tent: its cloth in panels, sagging from peak to eave, a frill round it. `r` across, `h` high.
-fn tent(b: &mut Builder, small: &mut Builder, c: Vec3, r: f32, h: f32, turn: f32, k: i32) {
+pub fn tent(b: &mut Builder, small: &mut Builder, c: Vec3, r: f32, h: f32, turn: f32, k: i32) {
     let n = if r > 6.0 { 14 } else { 9 };
     let eave = h * 0.30;
     let door = |a: f32| ((a - turn + PI).rem_euclid(TAU) - PI).abs() < TAU / n as f32 * 0.9;
@@ -313,22 +313,6 @@ fn derrick(b: &mut Builder, small: &mut Builder, c: Vec3, turn: f32, big: f32, l
     let o = tip - Vec3::Z * (load + 1.3 * big);
     b.boxr(SAND, o, Vec3::new(2.6, 1.7, 1.6) * big, q * Quat::from_rotation_z(0.3));
     for s in [-1.0f32, 1.0] { rope(small, &[tip - Vec3::Z * load, o + q * Quat::from_rotation_z(0.3) * Vec3::new(s * 1.0, 0.0, 0.8) * big], 0.06 * big); small.boxr(Surface::Thatch, o, Vec3::new(0.14, 1.76, 1.66) * big, q * Quat::from_rotation_z(0.3)) }
-}
-
-/// A carved column, whole or broken off.
-fn column(b: &mut Builder, c: Vec3, r: f32, h: f32, whole: bool, k: i32) {
-    b.boxr(SAND, c + Vec3::Z * 0.1, Vec3::new(r * 3.0, r * 3.0, 1.0), Quat::from_rotation_z(k as f32));
-    let n = if crate::low() { 10 } else { 18 };
-    crate::far::lump(b.mesh(Surface::Stone), c, Vec3::ZERO, Quat::IDENTITY, 3, |_| 1.0);
-    let drums = (h / (r * 1.5)).ceil() as i32;
-    for i in 0..drums {
-        let (z, t) = (0.6 + i as f32 * h / drums as f32, h / drums as f32);
-        let o = c + Vec3::new(0.05 * (hash(i, k, 4340) - 0.5), 0.05 * (hash(i, k, 4341) - 0.5), z) * r * 2.0 * Vec3::new(1.0, 1.0, 0.0) + Vec3::Z * z;
-        lathe(b.mesh(SAND), Mat4::from_rotation_translation(Quat::from_rotation_z(hash(i, k, 4342)), o), &[(r * 0.94, 0.0), (r, 0.08), (r, t - 0.08), (r * 0.94, t), (0.001, t)], n, false);
-        // rings of carving: waves, one over another
-        if i % 2 == 1 { for a in 0..10 { let a = a as f32 / 10.0 * TAU; b.boxr(Surface::Stone, o + Vec3::new(a.cos() * r, a.sin() * r, t * 0.5), Vec3::new(0.12, r * 0.42, 0.14), Quat::from_rotation_z(a) * Quat::from_rotation_x(if i % 4 == 1 { 0.6 } else { -0.6 })) } }
-    }
-    if whole { b.boxr(SAND, c + Vec3::Z * (h + 0.9), Vec3::new(r * 2.7, r * 2.7, 0.7), Quat::from_rotation_z(k as f32)); b.boxr(SAND, c + Vec3::Z * (h + 1.45), Vec3::new(r * 3.1, r * 3.1, 0.5), Quat::from_rotation_z(k as f32)) }
 }
 
 /// Two waves, one over the other: the old mark of the two channels. On a face looking along `out`, `w` across.
@@ -569,7 +553,7 @@ fn oasis(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land) {
     // ruins about the water: columns whole and broken, arches, a fallen shaft, steps down
     for (i, (a, out, rr, h, whole)) in [(2.55f32, 13.0f32, 1.35f32, 11.0f32, true), (2.95, 11.0, 0.9, 4.2, false), (3.45, 12.0, 1.1, 7.0, false), (3.85, 11.0, 0.9, 5.0, false), (-0.35, 13.0, 1.0, 6.4, false), (0.12, 12.0, 1.1, 8.6, true), (-0.85, 15.0, 0.9, 3.4, false)].into_iter().enumerate() {
         let q = c + Vec2::from_angle(a) * (r + out);
-        column(b, land.on(q) - Vec3::Z * 0.3, rr, h, whole, i as i32);
+        p.prop(if whole { "column" } else { "stump" }, land.on(q) - Vec3::Z * 0.3, i as f32 * 1.3, if whole { h / 2.0 } else { rr * 4.6 }, CUT);
     }
     let q = c + Vec2::from_angle(0.75) * (r + 13.0);
     arch(b, set(land.on(q) - Vec3::Z * 0.2, 0.5), 4.6, 8.6, 2.4, 1.7, 31);
@@ -590,7 +574,7 @@ fn oasis(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land) {
     b.boxr(Surface::Stone, s + Vec3::new(0.0, 1.4, 1.4), Vec3::new(3.1, 2.2, 0.24), Quat::IDENTITY);
     lathe(b.mesh(Surface::Gold), Mat4::from_translation(s + Vec3::new(0.0, 1.4, 1.5)), &[(0.34, 0.0), (0.12, 0.10), (0.11, 0.62), (0.17, 0.66), (0.001, 0.72)], 10, false);
     waves(small, s + Vec3::new(0.0, 0.42, 0.62), Vec3::NEG_Y, 1.3);
-    for s2 in [-1.0f32, 1.0] { column(b, s + Vec3::new(s2 * 3.6, 2.0, -0.2), 0.6, 3.4, s2 > 0.0, 40 + s2 as i32) }
+    for s2 in [-1.0f32, 1.0] { p.prop(if s2 > 0.0 { "column" } else { "stump" }, s + Vec3::new(s2 * 3.6, 2.0, -0.2), 0.0, 2.3, CUT) }
     // the spring's rocks, and lilies under the fall
     let mut seed = 4390u64;
     for (x, y, big) in [(-7.5f32, -11.0f32, 4.4f32), (7.5, -11.5, 4.6), (-14.0, -8.0, 3.8), (14.5, -8.0, 4.0), (-3.6, 4.0, 4.2), (5.0, 5.0, 3.8), (-20.0, -14.0, 2.8), (21.0, -14.0, 2.6)] { let q = SPRING + Vec2::new(x, y); hearth_game::crag::crag(b, Surface::Rock, &mut seed, q.extend(land.at(q) + big * 0.2), Vec3::new(big, big * 0.8, big * 0.9)) }
@@ -673,8 +657,8 @@ pub fn build(p: &mut Place, land: &Land) {
     let (mut b, mut small) = (Builder::new(), Builder::new());
     castle(p, &mut b, &mut small);
     heights(&mut b, &mut small, land);
-    // the great arch: weathered blocks as big as houses
-    arch(&mut b, set(land.on(ARCH) - Vec3::Z * 1.0, 0.72), 19.0, 20.0, 9.0, 7.4, 30);
+    // the great arch: one piece of wind-cut rock as big as a street
+    p.prop_as("rockarch", Mat4::from_scale_rotation_translation(Vec3::new(21.0, 21.0, 30.0), Quat::from_rotation_z(0.72), land.on(ARCH) - Vec3::Z * 1.6), [0.80, 0.50, 0.30]);
     for run in &RUNS { aqueduct(&mut b, land, run, 0) }
     for (k, (c, r)) in cisterns(land).into_iter().enumerate() {
         let n = if crate::low() { 14 } else { 26 };
@@ -692,11 +676,15 @@ pub fn build(p: &mut Place, land: &Land) {
     // two waves on the arch, pointing west
     let o = land.on(ARCH + Vec2::from_angle(0.72 - FRAC_PI_2) * 4.9 + Vec2::from_angle(0.72 + PI) * 13.2);
     waves(&mut small, o + Vec3::Z * 3.0, Vec3::new((0.72f32 - FRAC_PI_2).cos(), (0.72f32 - FRAC_PI_2).sin(), 0.0), 2.2);
+    dressed(p, land);
     stand(p, b);
     p.add(small.finish(), Mat4::IDENTITY, false);
     boats(p, land, &[(16.0, 7.0, 0.1, 7.5), (34.0, 8.0, 3.0, 8.0), (50.0, 7.0, 0.05, 7.0)]);
     for (x, y, t, l) in [(412.0f32, -152.0f32, 1.4f32, 8.0f32), (414.0, -232.0, 1.8, 7.2), (428.0, -168.0, 0.4, 7.8)] { p.float(crate::craft::Craft::Smack(x as usize % 7), set(Vec3::new(x, y, 0.0), t), l) }
-    rocks(p, land, Surface::Rock, 1500, 1.3);
+    p.clear.extend([(POOL.0, 74.0), (ARCH, 34.0), (RAIDERS, 62.0), (ORDER, 5.0)]);
+    crate::west::wilderness(p, land, false, &[]);
+    p.clear.clear();
+    rocks(p, land, Surface::Rock, 700, 1.3);
     grow(p, land, 2600, 0.30, 0.0, 30.0);
     // palms in twos and threes among the dunes, and dry bushes
     for i in 0..900 {
@@ -709,6 +697,47 @@ pub fn build(p: &mut Place, land: &Land) {
     }
     let clear = |m: &Mat4| !under(m.w_axis.truncate().truncate());
     p.palms.iter_mut().for_each(|l| l.retain(clear));
+}
+
+/// What its cut stone's dyed (the Blender models: `props.rs`).
+const CUT: [f32; 3] = [0.74, 0.50, 0.29];
+
+/// The statues, doors, beasts and goods about the isle, from Blender.
+fn dressed(p: &mut Place, land: &Land) {
+    let c = CASTLE.extend(RIDGE);
+    let v = |x: f32, y: f32, z: f32| c + Vec3::new(x, y, z);
+    // the king's own likeness, twice, before his gate; beasts at his steps; a dome over the keep
+    for s in [-1.0f32, 1.0] {
+        p.prop("king", v(s * 17.5, -54.0, -0.4), 0.0, 6.6, CUT);
+        p.prop("lion", v(s * 9.0, -2.4, 0.0), 0.0, 3.0, CUT);
+        p.prop("obelisk", v(s * 15.0, -30.0, 0.0), 0.0, 3.4, CUT);
+        p.prop("dome", v(s * 21.0, 5.0, 23.4), 0.0, 3.4, [0.74, 0.44, 0.07]);
+        p.prop("dome", v(s * 21.0, 35.0, 23.4), 0.0, 3.4, [0.74, 0.44, 0.07]);
+    }
+    for (x, y, t) in [(-33.0f32, -38.0f32, 0.7f32), (-28.0, -40.0, 0.2), (36.0, -38.0, -0.9)] { p.prop("camel", v(x, y, 0.0), t, 1.14, [1.0; 3]) }
+    for (i, (x, y)) in [(-38.0f32, -24.0f32), (28.0, -35.0), (37.0, -8.0), (-28.0, 6.0)].into_iter().enumerate() { p.prop(["jars", "spices", "rugs", "jars"][i], v(x, y, 0.0), i as f32, 1.7, [1.0; 3]) }
+    // giants in stone hold up the quarry's fronts
+    let on = |m: Vec2, x: f32, y: f32| land.on(m + Vec2::new(x, y));
+    for (i, x) in [-54.0f32, -18.0, 20.0, 56.0].into_iter().enumerate() {
+        let (w, h) = if i % 2 == 0 { (8.4f32, 11.0f32) } else { (7.0, 9.0) };
+        for s in [-1.0f32, 1.0] { p.prop("bearer", on(QUARRY, x + s * (w / 2.0 + 7.6), 34.4).truncate().extend(14.9), 0.0, (h + 1.6) / 2.2, CUT) }
+    }
+    for (i, (x, y)) in [(-26.0f32, -30.0f32), (30.0, -30.0), (-52.0, -12.0), (52.0, -14.0)].into_iter().enumerate() { p.prop(if i % 2 == 0 { "jars" } else { "spices" }, on(QUARRY, x, y), i as f32, 2.6, [1.0; 3]) }
+    for (x, y, t) in [(44.0f32, -40.0f32, 1.0f32), (50.0, -42.0, 1.4)] { p.prop("camel", on(QUARRY, x, y), t, 1.16, [1.0; 3]) }
+    // the market: what it sells, and what carried it there
+    for (i, (x, y)) in [(-17.0f32, 6.0f32), (-19.0, -5.0), (-7.0, -12.0), (7.0, -13.4), (9.0, 11.0), (21.0, 9.6), (23.4, -12.0), (31.0, -11.0), (35.0, 9.0), (-24.0, 6.0), (-13.0, -17.0), (27.6, 14.0)].into_iter().enumerate() {
+        let q = on(HARBOR, x, y);
+        if land.road(q.truncate()).0 > 1.8 { p.prop(["spices", "rugs", "jars"][i % 3], q, i as f32 * 1.7, 1.4, [1.0; 3]) }
+    }
+    for (i, (x, y, t)) in [(-30.0f32, 8.0f32, 1.9f32), (-31.0, 13.0, 1.5), (-27.0, -18.0, 0.6), (26.0, 19.0, 2.9), (48.0, 9.0, -1.7), (47.0, 14.0, -1.3)].into_iter().enumerate() { let q = on(HARBOR, x, y); if land.road(q.truncate()).0 > 2.6 { p.prop(if i % 3 == 1 { "camel" } else { "camel_rest" }, q, t, 1.14, [1.0; 3]) } }
+    p.prop("king", on(HARBOR, 9.0, 4.8), -FRAC_PI_2, 2.2, CUT);
+    // the raiders' string, and what was on it
+    for (i, (x, y, t)) in [(-20.0f32, -4.0f32, 1.2f32), (-22.0, 2.0, 1.7), (20.0, 14.0, -1.4), (21.0, -8.0, -2.0)].into_iter().enumerate() { p.prop(if i == 1 { "camel" } else { "camel_rest" }, on(RAIDERS, x, y), t, 1.14, [1.0; 3]) }
+    for (i, (x, y)) in [(-8.0f32, 6.0f32), (12.0, 3.0), (-16.0, 16.0), (17.0, 22.0)].into_iter().enumerate() { p.prop(["rugs", "jars", "spices", "rugs"][i], on(RAIDERS, x, y), i as f32 * 2.0, 1.5, [1.0; 3]) }
+    // the old beast that lies by the oasis, and its column-row
+    let q = POOL.0 + Vec2::from_angle(-2.25) * (POOL.1 + 17.0);
+    if land.road(q).0 > 7.0 { p.prop("lion", land.on(q) - Vec3::Z * 0.5, 2.25 + FRAC_PI_2 * 0.3, 5.0, CUT) }
+    for i in 0..4 { let q = POOL.0 + Vec2::from_angle(0.25 + 0.17 * i as f32) * (POOL.1 + 19.0); if land.road(q).0 > 4.0 { p.prop(if i == 2 { "stump" } else { "column" }, land.on(q) - Vec3::Z * 0.3, 0.3, 4.0, CUT) } }
 }
 
 /// Whether a place is under an aqueduct.

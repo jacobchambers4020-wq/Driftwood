@@ -1619,6 +1619,30 @@ fn doom_island_can_be_begun_on_and_its_quests_played_to_the_end() {
 }
 
 #[test]
+fn the_isles_round_doom_island_can_be_walked_and_their_quests_played() {
+    let (mut g, _) = new();
+    // from each pier, up through the village, to the end of the road on foot
+    for n in 36..crate::isles::ISLES.len() {
+        ferry(&mut g, n);
+        let i = &crate::isles::ISLES[n];
+        let way: Vec<Vec2> = i.roads[0].iter().skip(1).map(|p| p.truncate() + i.at()).collect();
+        walk(&mut g, &way[..1], 3.0);
+        walk(&mut g, &way[1..], 2.6);
+        let last = i.roads[0][i.roads[0].len() - 1];
+        assert!((at(&g).z - 0.9 - last.z).abs() < 1.6, "{}: {:?}, not {last:?}", i.name, at(&g));
+    }
+    // up the stepped tomb's stair, to the door on top
+    let mid = crate::isles::ISLES[43].at();
+    walk(&mut g, &[mid + Vec2::new(0.0, 60.0), mid + Vec2::new(0.0, 116.0)], 1.4);
+    assert!(at(&g).z > 36.0, "on top of the tomb: {:?}", at(&g));
+    for (part, flag) in [("kingwarden", "seals"), ("ines", "seal_paw"), ("kiln", "seal_pots"), ("yusra", "seal_grove"), ("wick", "seal_needles"), ("kingwarden", "seals_done"), ("saffronlady", "pinch"), ("oona", "pouch"), ("saffronlady", "pinch_done")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    assert!(done(&g, "seals") && done(&g, "pinch") && play(&g).story.coins == 210, "{}", play(&g).story.coins);
+}
+
+#[test]
 fn no_ferry_crosses_the_wild_water_but_a_ship_can() {
     let (mut g, _) = new();
     let dock = play(&g).docks[0].0;
