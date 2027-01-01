@@ -614,13 +614,14 @@ fn nestfall(p: &mut Place, land: &Land) {
     let trunks: Vec<(Vec2, f32)> = TREES.iter().map(|t| (t.0, t.2)).chain([(Vec2::new(-44.0, -52.0), 10.0)]).collect();
     p.clear = country(&mut b, &mut small, land, Style { wall: Surface::Thatch, roof: Surface::Thatch, framed: false }, [Surface::Leaf, Surface::Frame], &trunks, 4, 81);
     stand(p, b);
-    p.add(leaves.finish(), Mat4::IDENTITY, false);
     for (x, y) in links {
         let ((a, _, ra), (c, _, rc)) = (TREES[x], TREES[y]);
         let d = (c - a).normalize();
         crate::sky::rope_bridge(p, (a + d * (ra - 0.4)).extend(CANOPY + 0.04), (c - d * (rc - 0.4)).extend(CANOPY + 0.04), 0.13);
     }
     p.seen();
+    p.seen_too(&leaves);
+    for (_, m) in leaves.finish().parts { p.crown(m, [0.15, 0.30, 0.06], 3.4) }
     p.add(small.finish(), Mat4::IDENTITY, false);
     // eggs in a great open nest by the road, bigger than anybody
     let mut b = Builder::new();

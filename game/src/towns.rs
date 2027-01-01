@@ -60,6 +60,8 @@ pub fn flags(b: &mut Builder, land: &Land, c: Vec2, r: f32, k: i32) {
 /// One flat stone of five to seven sides, just proud of the ground.
 pub fn slab(b: &mut Builder, c: Vec3, r: f32, k: i32, s: Surface) {
     let n = 5 + k.rem_euclid(3) as usize;
+    // (a stone's own picture from the middle of one block of the wall's, so no joint runs across it)
+    let block = [(0.238f32, 0.30f32), (0.44, 0.50), (0.335, 0.70), (0.66, 0.70), (0.62, 0.095)][k.rem_euclid(5) as usize];
     // (one flat face, its picture laid straight across it; a worn edge falling away all round)
     let m = b.mesh(s);
     let base = m.vertices.len() as u32;
@@ -71,7 +73,7 @@ pub fn slab(b: &mut Builder, c: Vec3, r: f32, k: i32, s: Surface) {
             let d = r * (0.88 + 0.24 * hash(k, i as i32, 1921)) * wide;
             let q = c + Vec3::new(a.cos() * d, a.sin() * d, z);
             let normal = if z > 0.05 { Vec3::Z } else { Vec3::new(a.cos(), a.sin(), if z > 0.0 { 1.4 } else { 0.2 }).normalize() };
-            m.vertices.push(hearth_render::Vertex { pos: q.into(), normal: normal.into(), uv: [q.x * 0.31 + k as f32 * 0.37, q.y * 0.31 + k as f32 * 0.61] });
+            m.vertices.push(hearth_render::Vertex { pos: q.into(), normal: normal.into(), uv: if s == Surface::Stone { [block.0 + a.cos() * d / r * 0.066, block.1 + a.sin() * d / r * 0.066] } else { [q.x * 0.16 + k as f32 * 0.37, q.y * 0.16 + k as f32 * 0.61] } });
         }
     }
     let n = n as u32;

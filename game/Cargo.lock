@@ -1463,6 +1463,8 @@ dependencies = [
  "glam 0.34.4",
  "hearth-assets",
  "hearth-render",
+ "image",
+ "serde",
  "serde_json",
 ]
 

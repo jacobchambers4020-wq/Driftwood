@@ -11,7 +11,7 @@ use hearth_physics::{Body, Shape, ShapeKind};
 use hearth_render::water::{Ocean, Water};
 use hearth_render::{Instanced, Material, MeshData, Renderer, Vertex};
 use hearth_world::{Entity, Transform, World};
-use std::f32::consts::{FRAC_PI_2, PI, TAU};
+use std::f32::consts::{FRAC_PI_2, TAU};
 
 /// The pier's walk is this high over the sea.
 pub const DECK: f32 = 1.75;
@@ -46,6 +46,8 @@ pub struct Place {
     pub bony: bool,
     /// Leaves that have turned: each colour, and what has it.
     pub leaves: Vec<([f32; 3], MeshData)>,
+    /// Sprays of leaves about crowns that are built, not planted: each colour's.
+    pub sprays: Vec<([f32; 3], MeshData)>,
 }
 
 impl Place {
@@ -57,23 +59,36 @@ impl Place {
     /// Crowns whose leaves have turned (snow for red, gold, terracotta for orange): drawn as leaves close by, plain from afar.
     pub fn turned(&mut self, b: Builder) {
         self.seen_too(&b);
-        for (s, mut m) in b.parts {
-            let c = match s { Surface::Snow => [1.10, 0.11, 0.045], Surface::Gold => [1.55, 0.86, 0.06], _ => [1.45, 0.42, 0.05] };
-            // (sprays standing out of the edge)
-            let every = if crate::low() { 7 } else { 3 };
-            for i in (0..m.vertices.len()).step_by(every) {
-                let h = |k: i32| hash(i as i32, k, 2854);
-                let (p, n) = (Vec3::from(m.vertices[i].pos), Vec3::from(m.vertices[i].normal).normalize_or(Vec3::Z));
-                let side = n.cross(Vec3::Z).normalize_or(Vec3::X);
-                let d = (n + side * (h(1) - 0.5) * 1.6 + Vec3::Z * (h(2) - 0.6)).normalize();
-                let w = d.cross(n + Vec3::Z * 0.3).normalize_or(side) * (0.17 + 0.10 * h(3));
-                let long = 0.45 + 0.35 * h(4);
-                let base = m.vertices.len() as u32;
-                for (q, u) in [(p - n * 0.1, [0.0f32, 0.0f32]), (p + d * long * 0.5 + w, [0.1, 0.0]), (p + d * long * 0.5 - w, [0.0, 0.1]), (p + d * long, [0.1, 0.1])] { m.vertices.push(Vertex { pos: q.into(), normal: (n + Vec3::Z * 0.5).normalize().into(), uv: [u[0] + h(5), u[1] + h(6)] }) }
-                m.indices.extend([0, 1, 2, 1, 3, 2].map(|k| base + k));
-            }
-            self.leaves.push((c, m));
+        for (s, m) in b.parts {
+            let c = match s { Surface::Snow => [0.62, 0.075, 0.03], Surface::Gold => [0.86, 0.50, 0.04], _ => [0.82, 0.25, 0.03] };
+            self.crown(m, c, 1.5);
         }
+    }
+
+    /// A built crown: leaves on leaves, sprays of them (about `size` metres) all over its edge.
+    pub fn crown(&mut self, mut m: MeshData, c: [f32; 3], size: f32) {
+        self.fringe(&m, c, size);
+        // (laid on from the side it mostly faces)
+        for v in &mut m.vertices { let (p, n) = (Vec3::from(v.pos) / 3.2, Vec3::from(v.normal).abs()); v.uv = if n.z > n.x.max(n.y) { [p.x, p.y] } else if n.x > n.y { [p.y, -p.z] } else { [p.x, -p.z] } }
+        self.leaves.push((c, m));
+    }
+
+    /// Sprays of leaves standing out of a crown's edge all over, each about `size` metres.
+    fn fringe(&mut self, m: &MeshData, c: [f32; 3], size: f32) {
+        let mut out = MeshData::default();
+        for i in (0..m.vertices.len()).step_by(if crate::low() { 3 } else { 1 }) {
+            let h = |k: i32| hash(i as i32, k, 2854);
+            let (p, n) = (Vec3::from(m.vertices[i].pos), Vec3::from(m.vertices[i].normal).normalize_or(Vec3::Z));
+            let side = n.cross(Vec3::Z).normalize_or(Vec3::X);
+            let d = (n + side * (h(1) - 0.5) * 1.3 + Vec3::Z * (h(2) - 0.55)).normalize();
+            let w = d.cross(n + side * (h(5) - 0.5) + Vec3::Z * 0.6).normalize_or(side) * size * 0.5;
+            let long = d * size * (0.8 + 0.4 * h(4));
+            let (x, y) = if h(3) < 0.5 { (0.002, 0.002) } else { (0.502, 0.502) };
+            let base = out.vertices.len() as u32;
+            for (q, u, v) in [(p - long * 0.45 - w, 0.0f32, 1.0f32), (p - long * 0.45 + w, 1.0, 1.0), (p + long * 0.55 - w, 0.0, 0.0), (p + long * 0.55 + w, 1.0, 0.0)] { out.vertices.push(Vertex { pos: q.into(), normal: (n + Vec3::Z * 0.4).normalize().into(), uv: [x + u * 0.496, y + v * 0.496] }) }
+            out.indices.extend([0, 1, 2, 1, 3, 2].map(|k| base + k));
+        }
+        self.sprays.push((c, out));
     }
 
     /// And this too, that's to be put up later than the rest.
@@ -104,6 +119,7 @@ impl Place {
                 m.indices = m.indices.chunks_exact(3).filter(|t| t.iter().all(|k| Vec3::from(m.vertices[*k as usize].pos).is_finite())).flatten().copied().collect();
                 for v in m.vertices.iter_mut().filter(|v| !Vec3::from(v.pos).is_finite()) { v.pos = [0.0; 3] }
             }
+            if s == Surface::Timber { along_the_grain(&mut m) }
             let bone = self.bony && s == Surface::Banner;
             if bone { self.parts.push((s, std::mem::take(&mut self.bones))) }
             let i = if bone { Some(self.parts.len() - 1) } else { self.parts.iter().position(|(k, _)| *k == s) }.unwrap_or_else(|| { self.parts.push((s, MeshData::default())); self.parts.len() - 1 });
@@ -466,21 +482,33 @@ pub fn painted(n: usize) -> Option<(Vec<u8>, u32, u32)> {
     Some((p.into_raw(), w, h))
 }
 
+/// A surface's picture from Blender (`blender/surfaces.py`): its colour, its bumps (`_n`) or a laptop's (`_low`).
+fn sheet(s: Surface, which: &str) -> Option<(Vec<u8>, u32, u32)> {
+    named(&format!("{s:?}{which}"))
+}
+
+fn named(name: &str) -> Option<(Vec<u8>, u32, u32)> {
+    let p = image::open(crate::body::data(&format!("surfaces/{name}.jpg"))).ok()?.to_rgba8();
+    let (w, h) = p.dimensions();
+    Some((p.into_raw(), w, h))
+}
+
 /// What all the isles are drawn with: each surface's look, what grows, the small things.
 pub struct Kit {
     bone: Material,
     pictures: Pictures,
     made: std::collections::HashMap<(Surface, Tint), Material>,
     sheets: std::collections::HashMap<Surface, hearth_render::TextureId>,
+    /// Their bumps (a strong card only).
+    bumps: std::collections::HashMap<Surface, hearth_render::TextureId>,
     shader: Option<hearth_render::MaterialShaderId>,
+    close: Option<hearth_render::TextureId>,
     cliff: Material,
     lava: Material,
     /// Falling water.
     water: Material,
-    grown: Vec<Vec<(hearth_render::MeshId, hearth_render::MeshId, Material)>>,
-    near_trees: Vec<(hearth_render::MeshId, Material)>,
+    plants: Plants,
     little: Vec<(hearth_render::MeshId, Material, f32)>,
-    bush: hearth_render::MeshId,
     tuft: hearth_render::MeshId,
     fleet: crate::craft::Fleet,
     sender: hearth_render::Uploader,
@@ -644,6 +672,7 @@ impl Kit {
         let n = if low { 1024 } else { 2048 };
         Material { roughness: 0.95, texture: Some(r.add_texture(&crate::land::cliff_picture(n), n as u32, n as u32)?), ..Material::default() }
     };
+    let close = match named("Close") { Some((p, w, h)) if low => Some(r.add_data_texture(&p, w, h, hearth_render::DataKind::Linear)?), _ => None };
     let water = {
         let n = if low { 256 } else { 1024 };
         Material { roughness: 0.35, texture: Some(r.add_texture(&crate::sky::water_picture(n), n as u32, n as u32)?), alpha_cutoff: 0.5, double_sided: true, no_shadow: true, emissive: [0.03, 0.05, 0.06], ..Material::default() }
@@ -667,43 +696,11 @@ impl Kit {
     };
 
     // what grows, once for all the isles: close by, and further off a few of its triangles
-    let leaf = |c: [f32; 3], sway: f32| Material { color: [c[0], c[1], c[2], 1.0], roughness: 0.8, double_sided: true, sway, ..Material::default() };
-    let bark = Material { color: [0.36, 0.27, 0.18, 1.0], roughness: 0.95, sway: 0.004, ..Material::default() };
-    let mut plants: Vec<Vec<(MeshData, Material)>> = (0..3u64).map(|k| {
-        let (fronds, trunk) = landmarks::palm(k * 17 + 3, 1.0);
-        // a bunch of coconuts under the fronds
-        let mut trunk = trunk;
-        let top = trunk.vertices.iter().map(|v| Vec3::from(v.pos)).fold(Vec3::NEG_INFINITY, |a, b| if b.z > a.z { b } else { a });
-        for i in 0..5 { let a = i as f32 * 1.26 + k as f32; crate::far::lump(&mut trunk, top + Vec3::new(a.cos() * 0.022, a.sin() * 0.022, -0.012 - 0.008 * (i % 2) as f32), Vec3::splat(0.0155), Quat::IDENTITY, 6, |_| 1.0) }
-        vec![(fronds, leaf([0.105, 0.20, 0.045], 0.004)), (trunk, bark)]
-    }).collect();
-    let near_trees = if low { None } else { Some(leafy()) };
-    plants.push(tree(r, 0)?);
-    let (tiers, stem) = landmarks::pine(5, 1.0);
-    plants.push(vec![(tiers, leaf([0.055, 0.115, 0.055], 0.003)), (stem, bark)]);
-    // (two more shapes of broad tree)
-    for k in 1..3 { plants.push(tree(r, k)?) }
-    let mut grown = Vec::new();
-    for parts in plants {
-        let mut out = Vec::new();
-        for (mesh, material) in parts {
-            let less = hearth_assets::lod::lods(&mesh).into_iter().nth(1).unwrap_or_else(|| mesh.clone());
-            out.push((r.add_mesh(&mesh)?, r.add_mesh(&less)?, material));
-        }
-        grown.push(out);
-    }
-    let near_trees = match near_trees {
-        Some(parts) => {
-            let mut out = Vec::new();
-            for (mesh, material) in parts { out.push((r.add_mesh(&mesh)?, material)); }
-            out
-        }
-        None => Vec::new(),
-    };
+    let plants = trees(r)?;
     let little = if low { Vec::new() } else { little(r)? };
-    let (bush, tuft) = (r.add_mesh(&bush())?, r.add_mesh(&tuft())?);
+    let tuft = r.add_mesh(&tuft())?;
 
-        Ok(Kit { bone, pictures, made: Default::default(), sheets: Default::default(), shader, cliff, lava, water, grown, near_trees, little, bush, tuft, fleet: Default::default(), sender: r.uploader() })
+        Ok(Kit { bone, pictures, made: Default::default(), sheets: Default::default(), bumps: Default::default(), shader, close, cliff, lava, water, plants, little, tuft, fleet: Default::default(), sender: r.uploader() })
     }
 
     /// (`tint`: the isles with colours of their own, like the World Government's blue roofs)
@@ -724,12 +721,17 @@ impl Kit {
             Some(match self.sheets.get(&s) {
                 Some(t) => *t,
                 None => {
-                    let t = r.add_texture(rgba, self.pictures.size, self.pictures.size)?;
+                    let t = match sheet(s, if crate::low() { "_low" } else { "" }) {
+                        Some((p, w, h)) => r.add_texture(&p, w, h)?,
+                        None => r.add_texture(rgba, self.pictures.size, self.pictures.size)?,
+                    };
                     self.sheets.insert(s, t);
+                    if let (false, Some((p, w, h))) = (crate::low(), sheet(s, "_n")) { self.bumps.insert(s, r.add_data_texture(&p, w, h, hearth_render::DataKind::Normal)?); }
                     t
                 }
             })
         };
+        let lie = lie.or_else(|| self.bumps.get(&s).copied());
         let own = tint.and_then(|k| tinted(k, s));
         let (color, roughness, metallic) = own.map_or_else(|| match s {
             Surface::Glass => ([0.55, 0.75, 0.80, 1.0], 0.12, 0.0),
@@ -747,6 +749,8 @@ impl Kit {
             Surface::PaleStone => ([1.12, 1.10, 1.06, 1.0], 0.9, 0.0),
             _ => ([1.0; 4], 0.9, 0.0),
         }, |c| ([c[0], c[1], c[2], 1.0], c[3], 0.0));
+        // (white walls burn out in a laptop's plainer light)
+        let color = if crate::low() && matches!(s, Surface::Plaster | Surface::Frame | Surface::PaleStone | Surface::Stone | Surface::Snow) { [color[0] * 0.86, color[1] * 0.86, color[2] * 0.86, color[3]] } else { color };
         // (Pearl Hollow's crystals and falling water shine a little)
         let glow = if s.glows() { [0.9, 0.55, 0.25] } else if s == Surface::Glass && tint == Some(Kind::Hollow) { [0.02, 0.30, 0.27] } else if s == Surface::Glass && tint == Some(Kind::Peaks) { [0.02, 0.10, 0.12] } else if s == Surface::Glass && tint == Some(Kind::Thunder) { [0.16, 0.26, 0.55] } else if s == Surface::Glass && matches!(tint, Some(Kind::Steam | Kind::Glass)) { [0.01, 0.10, 0.11] } else if tint == Some(Kind::Glass) && s == Surface::Snow { [0.10, 0.01, 0.05] } else if tint == Some(Kind::Glass) && s == Surface::Slate { [0.01, 0.03, 0.14] } else if tint == Some(Kind::Glass) && s == Surface::Gold { [0.14, 0.06, 0.0] } else if tint == Some(Kind::Honey) && s == Surface::Gold { [0.10, 0.045, 0.0] } else { [0.0; 3] };
         let m = Material { color, roughness, metallic, emissive: glow, emissive_map: s.glows().then_some(texture).flatten(), texture, normal_map: lie, double_sided: matches!(s, Surface::Awning | Surface::Banner | Surface::Leaf | Surface::Thatch), ..Material::default() };
@@ -792,7 +796,8 @@ impl Kit {
             Some(q) => Some(match q.sent.take() { Some(t) => r.add_ready_texture(t)?, None => r.add_texture(&q.picture.0, q.picture.1, q.picture.2)? }),
             None => small,
         };
-        let ground = Material { color: [1.0; 4], roughness: 0.96, texture, shader: self.shader, ..Material::default() };
+        // (a laptop's has its close-up over it, 4 m across: `close_up` in the engine's simple picture)
+        let ground = Material { color: if low { [1.10, 0.95, 1.04, 1.0] } else { [1.0; 4] }, roughness: 0.96, texture, shader: self.shader, occlusion_map: self.close, height_scale: 4.0, ..Material::default() };
         s.held.1.extend(texture.filter(|_| near));
         let grounds = ready.iter_mut().flat_map(|q| { let [a, b] = std::mem::take(&mut q.ground); [(a, "Ground piece", ground), (b, "Cliffs", cliff)] });
         for (list, name, material) in grounds {
@@ -832,7 +837,8 @@ impl Kit {
 
         if !p.bones.indices.is_empty() { put(w, r, true, "Bones", &p.bones, self.bone)? }
         if near {
-            for (c, m) in &p.leaves { put(w, r, true, "Turned leaves", m, Material { color: [c[0] * 0.55, c[1] * 0.55, c[2] * 0.55, 1.0], roughness: 0.9, double_sided: true, sway: 0.003, texture: self.grown[3][0].2.texture, ..Material::default() })? }
+            for (c, m) in &p.leaves { put(w, r, true, "Turned leaves", m, Material { color: [c[0], c[1], c[2], 1.0], sway: 0.0, ..self.plants.mass })? }
+            for (c, m) in &p.sprays { for m in pieces(m, 60.0) { put(w, r, true, "Sprays of leaves", &m, Material { color: [c[0] * 0.8, c[1] * 0.8, c[2] * 0.8, 1.0], sway: 0.0, ..self.plants.spray })? } }
         }
         for (water, white) in &p.falls {
             put(w, r, true, "Waterfall", water, self.water)?;
@@ -841,39 +847,20 @@ impl Kit {
 
         let Some(mut ready) = ready else { return Ok(s) };
         let out = |list: &[Mat4]| list.iter().map(|m| Mat4::from_translation(at) * *m).collect::<Vec<_>>();
-        // (broad trees come in three shapes, turn about; on a strong card they're all leaves close by, and that's one shape)
-        let many = self.near_trees.is_empty();
-        let shape = |n: usize| p.trees.iter().enumerate().filter(|(i, _)| if many { i % 3 == n } else { n == 0 }).map(|(_, m)| *m).collect::<Vec<Mat4>>();
-        for (k, list) in [&p.palms[0], &p.palms[1], &p.palms[2], &shape(0), &p.pines, &shape(1), &shape(2)].into_iter().enumerate() {
+        // (broad trees come in three shapes, turn about)
+        let shape = |n: usize| p.trees.iter().enumerate().filter(|(i, _)| i % 3 == n).map(|(_, m)| *m).collect::<Vec<Mat4>>();
+        for (k, list) in [&p.palms[0], &p.palms[1], &p.palms[2], &shape(0), &p.pines, &shape(1), &shape(2), &p.bushes].into_iter().enumerate() {
             if list.is_empty() {
                 continue;
             }
             let set = r.add_instances(&out(list))?;
             s.held.2.push(set);
-            // (on a strong card, trees have all their leaves close by)
-            let leaves = k == 3 && !self.near_trees.is_empty();
             // (Petalmere's are in blossom: what would be green is pink)
-            let bloom = |m: Material| if isle.kind == Kind::Petal && matches!(k, 3 | 5 | 6) && m.color[1] > m.color[0] { Material { color: [0.80, 0.33, 0.44, 1.0], ..m } } else { m };
-            for &(mesh, material) in self.near_trees.iter().filter(|_| leaves) {
-                s.copies.push(Instanced { mesh, material: bloom(material), set, max_distance: 75.0, min_distance: 0.0, crowd: None });
+            let bloom = |m: Material| if isle.kind == Kind::Petal && matches!(k, 3 | 5 | 6) && m.color[1] > m.color[0] { Material { color: [0.92, 0.42, 0.55, 1.0], ..m } } else { m };
+            for (parts, from, to) in &self.plants.kinds[k] {
+                let to = if low && *to > 300.0 && std::env::var_os("DRIFTWOOD_FAR").is_some() { 4000.0 } else { *to };
+                for &(mesh, material) in parts { s.copies.push(Instanced { mesh, material: bloom(material), set, max_distance: to, min_distance: *from, crowd: None }) }
             }
-            let near = if low { 26.0 } else { 0.0 };
-            for &(mesh, less, material) in &self.grown[k] {
-                let material = bloom(material);
-                if leaves {
-                    s.copies.push(Instanced { mesh, material, set, max_distance: 0.0, min_distance: 75.0, crowd: None });
-                    continue;
-                }
-                s.copies.push(Instanced { mesh, material, set, max_distance: near, min_distance: 0.0, crowd: None });
-                if low {
-                    s.copies.push(Instanced { mesh: less, material, set, max_distance: if std::env::var_os("DRIFTWOOD_FAR").is_some() { 4000.0 } else { 520.0 }, min_distance: near, crowd: None });
-                }
-            }
-        }
-        if !p.bushes.is_empty() {
-            let set = r.add_instances(&out(&p.bushes))?;
-            s.held.2.push(set);
-            s.copies.push(Instanced { mesh: self.bush, material: Material { color: [0.09, 0.155, 0.030, 1.0], roughness: 1.0, double_sided: true, sway: 0.02, ..Material::default() }, set, max_distance: if low { 80.0 } else { 170.0 }, min_distance: 0.0, crowd: None });
         }
         let tufts = ready.grass;
         if !tufts.is_empty() {
@@ -1170,40 +1157,6 @@ fn limb(m: &mut MeshData, a: Vec3, b: Vec3, ra: f32, rb: f32) {
     }
 }
 
-/// A broad tree with all its leaves, 1 m tall (the same shape as `tree`, so one can stand in for the other).
-fn leafy() -> Vec<(MeshData, Material)> {
-    let mut wood = MeshData::default();
-    limb(&mut wood, Vec3::new(0.0, 0.0, -0.03), Vec3::new(0.008, 0.0, 0.10), 0.038, 0.026);
-    limb(&mut wood, Vec3::new(0.008, 0.0, 0.10), Vec3::new(-0.004, 0.006, 0.34), 0.026, 0.020);
-    let lumps = [(0.0f32, 0.0f32, 0.76f32, 0.235f32), (0.20, 0.06, 0.66, 0.185), (-0.17, 0.12, 0.67, 0.175), (-0.04, -0.20, 0.64, 0.175), (0.10, 0.20, 0.72, 0.14), (0.15, -0.13, 0.73, 0.15)];
-    for (x, y, z, _) in lumps {
-        let mid = Vec3::new(x * 0.45, y * 0.45, 0.48);
-        limb(&mut wood, Vec3::new(-0.004, 0.006, 0.33), mid, 0.014, 0.010);
-        limb(&mut wood, mid, Vec3::new(x, y, z), 0.010, 0.003);
-    }
-    let mut leaves = MeshData::default();
-    for i in 0..3600 {
-        let h = |k: i32| hash(i, k, 910);
-        let (x, y, z, r) = lumps[(h(1) * 6.0) as usize % 6];
-        let (a, up) = (h(2) * TAU, h(3) * 1.75 - 0.75);
-        let out = Vec3::new(a.cos() * (1.0 - up * up).max(0.0).sqrt(), a.sin() * (1.0 - up * up).max(0.0).sqrt(), up);
-        let c = Vec3::new(x, y, z) + out * Vec3::new(1.0, 1.0, 0.72) * r * (0.62 + 0.45 * h(4));
-        // each a leaf bent along its middle, hanging a little
-        let q = Quat::from_rotation_z(a + (h(5) - 0.5) * 2.4) * Quat::from_rotation_y(0.35 + h(6) * 0.9);
-        let (long, wide) = (0.026 + 0.018 * h(7), 0.011 + 0.006 * h(8));
-        let n = (out + Vec3::Z * 0.35).normalize();
-        let base = leaves.vertices.len() as u32;
-        for p in [Vec3::ZERO, Vec3::new(long * 0.5, wide, 0.004), Vec3::new(long * 0.5, -wide, 0.004), Vec3::new(long * 1.1, 0.0, -0.004)] {
-            leaves.vertices.push(Vertex { pos: (c + q * p).into(), normal: (n + q * Vec3::Z * 0.35).normalize().into(), uv: [0.5; 2] });
-        }
-        leaves.indices.extend([0, 1, 2, 1, 3, 2].map(|k| base + k));
-    }
-    vec![
-        (leaves, Material { color: [0.085, 0.175, 0.022, 1.0], roughness: 1.0, double_sided: true, sway: 0.003, ..Material::default() }),
-        (wood, Material { color: [0.13, 0.095, 0.062, 1.0], roughness: 0.95, sway: 0.003, ..Material::default() }),
-    ]
-}
-
 /// The small things on the ground, on a strong card: each a shape, what it's made of, and how far off it's drawn.
 fn little(r: &mut Renderer) -> Result<Vec<(hearth_render::MeshId, Material, f32)>, String> {
     let mut out = Vec::new();
@@ -1293,109 +1246,57 @@ fn scattered(land: &Land, kind: usize) -> Vec<Mat4> {
     out
 }
 
-/// Leaves, close together: light on top of dark, with gaps to look into. (Grey: the tree's own colour goes over it.)
-fn leaf_picture(n: usize) -> Vec<u8> {
-    let mut out = vec![[52.0f32, 60.0, 50.0]; n * n];
-    let count = 1500i32;
-    for i in 0..count {
-        let h = |k: i32| hash(i, k, 2850);
-        let (cx, cy, a) = (h(1), h(2), h(3) * TAU);
-        let (long, wide) = (0.030 + 0.022 * h(4), 0.011 + 0.008 * h(5));
-        let over = i as f32 / count as f32;
-        let tone = (70.0 + 150.0 * over) * (0.80 + 0.35 * h(6));
-        let warm = h(7);
-        let reach = (long * n as f32) as i32 + 1;
-        let (px, py) = ((cx * n as f32) as i32, (cy * n as f32) as i32);
-        for y in -reach..=reach { for x in -reach..=reach {
-            let q = Vec2::from_angle(-a).rotate(Vec2::new(x as f32, y as f32) / n as f32);
-            let u = q.x / long;
-            let side = wide * (1.0 - u * u).max(0.0) * (1.0 - 0.35 * u);
-            if u.abs() > 1.0 || q.y.abs() > side { continue }
-            // (a rib down the middle, one half in its own shade)
-            let k = if q.y.abs() < wide * 0.10 { 1.16 } else if q.y > 0.0 { 1.0 } else { 0.80 } * (1.0 - 0.28 * (q.y.abs() / side.max(1e-5)).powi(4));
-            let to = ((py + y).rem_euclid(n as i32) * n as i32 + (px + x).rem_euclid(n as i32)) as usize;
-            out[to] = [tone * k * (0.90 + 0.35 * warm), tone * k, tone * k * (0.96 - 0.25 * warm)];
-        } }
-    }
-    out.into_iter().flat_map(|c| [c[0].min(255.0) as u8, c[1].min(255.0) as u8, c[2].min(255.0) as u8, 255]).collect()
+/// What grows, by kind (palms, a broad tree, a pine, two more broad trees, a bush): what it's drawn with, from how far off to how far.
+pub struct Plants {
+    kinds: Vec<Vec<(Vec<(hearth_render::MeshId, Material)>, f32, f32)>>,
+    /// Leaves on leaves, and sprays of them, for crowns that are built: white, to be given a colour.
+    mass: Material,
+    spray: Material,
 }
 
-/// Bark: ridges running up it, broken across.
-fn bark_picture(n: usize) -> Vec<u8> {
-    (0..n * n).flat_map(|i| {
-        let (u, v) = ((i % n) as f32 / n as f32, (i / n) as f32 / n as f32);
-        let wave = 0.035 * (v * TAU * 2.0).sin() + 0.02 * (v * TAU * 5.0 + 1.0).sin();
-        let ridge = ((u + wave) * TAU * 6.0).sin() * 0.5 + 0.5;
-        let cell = hash(((u + wave) * 12.0).floor() as i32 % 12, (v * 14.0).floor() as i32, 2851);
-        let across = crate::land::smooth(0.10, 0.0, ((v * 14.0).fract() - 0.5).abs()) * (cell > 0.45) as i32 as f32;
-        let k = (0.42 + 0.58 * ridge.powf(0.7)) * (1.0 - 0.45 * across) * (0.82 + 0.3 * cell) * 235.0;
-        [k as u8, (k * 0.94) as u8, (k * 0.86) as u8, 255]
-    }).collect()
-}
-
-/// A broad tree, 1 m tall, one of three shapes: roots spread at its foot, a trunk that bends and forks, and a crown of leafy lumps with
-/// loose sprays standing out of them.
-fn tree(r: &mut Renderer, shape: usize) -> Result<Vec<(MeshData, Material)>, String> {
+/// The trees (`blender/trees.py`).
+fn trees(r: &mut Renderer) -> Result<Plants, String> {
     let low = crate::low();
-    let lumps: &[(f32, f32, f32, f32)] = match shape {
-        // round and full; wide and flat-topped; tall, in tiers
-        0 => &[(0.0, 0.0, 0.78, 0.23), (0.21, 0.06, 0.66, 0.18), (-0.18, 0.13, 0.67, 0.18), (-0.05, -0.21, 0.63, 0.18), (0.10, 0.20, 0.72, 0.14), (0.15, -0.14, 0.74, 0.15), (-0.20, -0.08, 0.76, 0.13)],
-        1 => &[(0.03, 0.02, 0.80, 0.19), (0.30, 0.05, 0.71, 0.17), (-0.27, 0.12, 0.72, 0.18), (-0.06, -0.29, 0.69, 0.17), (0.12, 0.27, 0.73, 0.16), (0.22, -0.20, 0.75, 0.14), (-0.24, -0.16, 0.77, 0.14)],
-        _ => &[(0.0, 0.0, 0.88, 0.15), (0.11, 0.05, 0.73, 0.17), (-0.13, 0.05, 0.69, 0.16), (0.02, -0.15, 0.62, 0.17), (0.13, 0.12, 0.54, 0.15), (-0.12, -0.12, 0.50, 0.14), (-0.06, 0.16, 0.79, 0.12)],
+    let tail = if low { "_low" } else { "" };
+    let picture = |name: &str| -> Result<(Vec<u8>, u32, u32), String> { named(&format!("{name}{tail}")).ok_or_else(|| format!("{name}{tail}.jpg is missing")) };
+    let (mut sprays, holes, mass, bark) = (picture("Sprays")?, picture("SpraysA")?, picture("Mass")?, picture("Bark")?);
+    for (to, from) in sprays.0.chunks_exact_mut(4).zip(holes.0.chunks_exact(4)) { to[3] = from[0] }
+    let mut add = |p: &(Vec<u8>, u32, u32)| r.add_texture(&p.0, p.1, p.2);
+    let (sprays, mass, bark) = (add(&sprays)?, add(&mass)?, add(&bark)?);
+    let bumps = match named("Bark_n") { Some((p, w, h)) if !low => Some(r.add_data_texture(&p, w, h, hearth_render::DataKind::Normal)?), _ => None };
+    let plain = Material { roughness: 0.9, double_sided: true, sway: 0.003, ..Material::default() };
+    let spray = Material { texture: Some(sprays), alpha_cutoff: 0.38, color: [1.0; 4], ..plain };
+    let mass = Material { texture: Some(mass), color: [1.0; 4], double_sided: false, ..plain };
+    let file = hearth_assets::load(&crate::body::data("trees.glb"))?;
+    let up = hearth_assets::ModelFile::UP_FIX;
+    let mut shape = |name: &str| -> Result<Option<hearth_render::MeshId>, String> {
+        let Some(n) = file.nodes.iter().find(|n| n.name == name).and_then(|n| n.mesh) else { return Ok(None) };
+        let mut m = file.meshes[n].parts[0].0.clone();
+        for v in &mut m.vertices { (v.pos, v.normal) = ((up * Vec3::from(v.pos)).into(), (up * Vec3::from(v.normal)).into()) }
+        r.add_mesh(&m).map(Some)
     };
-    let mut crown = MeshData::default();
-    let (rows, cols) = if low { (7u32, 11u32) } else { (13, 21) };
-    for (k, &(x, y, z, big)) in lumps.iter().enumerate() {
-        let base = crown.vertices.len() as u32;
-        let at = |th: f32, ph: f32| {
-            let n = Vec3::new(th.sin() * ph.cos(), th.sin() * ph.sin(), th.cos());
-            let rag = 0.90 + 0.13 * (n.x * 7.0 + n.z * 5.0 + k as f32).sin() * (n.y * 8.0 - n.z * 4.0 + 2.0 * k as f32).cos() + 0.16 * (fbm(Vec2::new(n.x * 2.6 + n.z * 1.7 + k as f32 * 9.0, n.y * 2.6 - n.z), 2852) - 0.5);
-            (Vec3::new(x, y, z) + n * big * rag * Vec3::new(1.0, 1.0, if n.z < 0.0 { 0.62 } else { 0.86 }), n)
+    let mut kinds = Vec::new();
+    for (name, c) in [("palm0", [0.20f32, 0.34, 0.085]), ("palm1", [0.22, 0.33, 0.08]), ("palm2", [0.18, 0.32, 0.09]), ("broad0", [0.17, 0.33, 0.07]), ("pine", [0.095, 0.215, 0.105]), ("broad1", [0.20, 0.33, 0.065]), ("broad2", [0.14, 0.30, 0.085]), ("bush", [0.16, 0.30, 0.06])] {
+        let steps: &[(&str, f32, f32)] = match (name, low) {
+            ("bush", true) => &[("low", 0.0, 30.0), ("far", 30.0, 90.0)],
+            ("bush", false) => &[("near", 0.0, 30.0), ("low", 30.0, 90.0), ("far", 90.0, 220.0)],
+            (_, true) => &[("low", 0.0, 34.0), ("far", 34.0, 520.0)],
+            (_, false) => &[("near", 0.0, 45.0), ("low", 45.0, 170.0), ("far", 170.0, 0.0)],
         };
-        for i in 0..=rows { for j in 0..=cols {
-            let (th, ph) = (i as f32 / rows as f32 * PI, j as f32 / cols as f32 * TAU);
-            let (p, n) = at(th, ph);
-            // (lit as one crown, not as so many balls)
-            let whole = (p - Vec3::new(0.0, 0.0, 0.60)).normalize_or(Vec3::Z);
-            crown.vertices.push(Vertex { pos: p.into(), normal: (n * 0.6 + whole * 0.7 + Vec3::Z * 0.15).normalize().into(), uv: [ph / TAU * (big * 9.0).round().max(1.0), th / PI * big * 5.0 + k as f32 * 0.37] });
-        } }
-        for i in 0..rows { for j in 0..cols { let a = base + i * (cols + 1) + j; let c = a + cols + 1; crown.indices.extend([a, c, a + 1, a + 1, c, c + 1]) } }
-        // sprays of leaves past its edge
-        for i in 0..if low { 26 } else { 60 } {
-            let h = |q: i32| hash(i + k as i32 * 100, q, 2853);
-            let (p, n) = at((h(1) * 0.72 + 0.10) * PI, h(2) * TAU);
-            let side = n.cross(Vec3::Z).normalize_or(Vec3::X);
-            let d = (n + side * (h(3) - 0.5) * 1.4 + Vec3::Z * (h(4) - 0.6)).normalize();
-            let s = d.cross(n + Vec3::Z * 0.3).normalize_or(side);
-            let (long, wide) = (0.050 + 0.035 * h(5), 0.019 + 0.012 * h(6));
-            let base = crown.vertices.len() as u32;
-            let from = p - n * 0.012;
-            for (q, u) in [(from, [0.1, 0.1]), (from + d * long * 0.5 + s * wide, [0.2, 0.1]), (from + d * long * 0.5 - s * wide, [0.1, 0.2]), (from + d * long - Vec3::Z * 0.008, [0.2, 0.2])] {
-                crown.vertices.push(Vertex { pos: q.into(), normal: (n + Vec3::Z * 0.5).normalize().into(), uv: [u[0] + h(7), u[1] + h(8)] });
-            }
-            crown.indices.extend([0, 1, 2, 1, 3, 2].map(|q| base + q));
+        let mut all = Vec::new();
+        for &(how, from, to) in steps {
+            let mut parts = Vec::new();
+            if let Some(m) = shape(&format!("{name}_spray_{how}"))? { parts.push((m, Material { color: [c[0], c[1], c[2], 1.0], sway: if name == "bush" { 0.02 } else { 0.003 }, no_shadow: name == "bush", ..spray })) }
+            // (in the dark under the rest)
+            let dim = if name == "pine" { 0.42 } else if how == "far" { 0.95 } else { 0.62 };
+            if let Some(m) = shape(&format!("{name}_mass_{how}"))? { parts.push((m, Material { color: [c[0] * dim, c[1] * dim, c[2] * dim, 1.0], ..mass })) }
+            if let Some(m) = shape(&format!("{name}_bark_{how}"))? { parts.push((m, Material { texture: Some(bark), normal_map: bumps, color: if name.starts_with("palm") { [1.25, 1.18, 1.05, 1.0] } else { [0.95, 0.90, 0.85, 1.0] }, double_sided: false, ..plain })) }
+            if parts.is_empty() { return Err(format!("trees.glb has no {name}")) }
+            all.push((parts, from, to));
         }
+        kinds.push(all);
     }
-    let mut b = Builder::new();
-    let round = if low { 7 } else { 12 };
-    let wood = b.mesh(Surface::Timber);
-    let lean = [0.02f32, -0.03, 0.01][shape.min(2)];
-    let fork = Vec3::new(lean, 0.01, [0.42f32, 0.46, 0.40][shape.min(2)]);
-    crate::far::tube(wood, &[Vec3::new(0.0, 0.0, -0.05), Vec3::new(0.0, 0.0, 0.03), Vec3::new(-lean * 0.6, 0.006, 0.18), fork, Vec3::new(lean * 0.5, 0.0, 0.62)], |t| 0.036 * (1.0 - 0.62 * t) + 0.030 * (1.0 - t * 7.0).max(0.0), round);
-    for i in 0..5 { let a = i as f32 * 1.257 + shape as f32; let d = Vec3::new(a.cos(), a.sin(), 0.0); crate::far::tube(wood, &[d * 0.018 + Vec3::Z * 0.07, d * 0.055 + Vec3::Z * 0.022, d * 0.11 - Vec3::Z * 0.02], |t| 0.020 - 0.012 * t, if low { 5 } else { 8 }) }
-    for (i, &(x, y, z, _)) in lumps.iter().enumerate().skip(1) {
-        let from = Vec3::new(0.0, 0.0, 0.0).lerp(fork, 0.72 + 0.05 * (i % 4) as f32);
-        let to = Vec3::new(x, y, z);
-        crate::far::tube(wood, &[from, from.lerp(to, 0.45) - Vec3::new(x, y, 0.0) * 0.08, to], |t| 0.017 - 0.011 * t, if low { 5 } else { 8 });
-    }
-    let n = if low { 128 } else { 512 };
-    let leaves = r.add_texture(&leaf_picture(n * 2), n as u32 * 2, n as u32 * 2)?;
-    let bark = r.add_texture(&bark_picture(n), n as u32, n as u32)?;
-    let green = [[0.150f32, 0.335, 0.075], [0.175, 0.335, 0.065], [0.125, 0.305, 0.090]][shape.min(2)];
-    Ok(vec![
-        (crown, Material { color: [green[0], green[1], green[2], 1.0], roughness: 0.9, texture: Some(leaves), double_sided: true, sway: 0.003, ..Material::default() }),
-        (b.finish().parts.remove(0).1, Material { color: [0.30, 0.225, 0.150, 1.0], roughness: 0.95, texture: Some(bark), sway: 0.003, ..Material::default() }),
-    ])
+    Ok(Plants { kinds, mass, spray })
 }
 
 pub fn sea() -> Water {
@@ -1449,6 +1350,24 @@ fn coarse(m: &MeshData, least: f32) -> MeshData {
     out
 }
 
+/// Turns the picture on every side of a beam or a post that's taller than it's wide, so wood's grain runs along it.
+fn along_the_grain(m: &mut MeshData) {
+    let mut done = vec![false; m.vertices.len()];
+    for q in m.indices.chunks_exact(6) {
+        let mut four = Vec::with_capacity(4);
+        for k in q { if !four.contains(k) { four.push(*k) } }
+        if four.len() != 4 { continue }
+        // (how far it goes along the picture's two ways)
+        let (mut along, mut across) = (0.0f32, 0.0f32);
+        for t in q.chunks_exact(3) { for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+            let (a, b) = (&m.vertices[a as usize], &m.vertices[b as usize]);
+            let (d, long) = ((Vec2::from(a.uv) - Vec2::from(b.uv)).abs(), Vec3::from(a.pos).distance(Vec3::from(b.pos)));
+            if d.x > d.y * 20.0 { along = along.max(long) } else if d.y > d.x * 20.0 { across = across.max(long) }
+        } }
+        if across > along * 1.25 && along > 0.0 { for k in four { if !std::mem::replace(&mut done[k as usize], true) { let v = &mut m.vertices[k as usize].uv; *v = [v[1], v[0]]; } } }
+    }
+}
+
 /// A mesh in squares `size` metres across, each only the corners it uses.
 fn pieces(m: &MeshData, size: f32) -> Vec<MeshData> {
     let mut by: std::collections::BTreeMap<(i32, i32), (MeshData, std::collections::HashMap<u32, u32>)> = Default::default();
@@ -1494,11 +1413,3 @@ fn tuft() -> MeshData {
     blades(13, 0.030, 0.40, 0.30, 3)
 }
 
-fn bush() -> MeshData {
-    let mut m = blades(46, 0.16, 0.95, 0.95, 8);
-    let low = blades(30, 0.17, 0.5, 1.0, 12);
-    let base = m.vertices.len() as u32;
-    m.vertices.extend(low.vertices);
-    m.indices.extend(low.indices.iter().map(|i| i + base));
-    m
-}

@@ -115,7 +115,7 @@ impl Land {
                 }
                 let q = [i, i + 1, i + r + 1, i, i + r + 1, i + r];
                 let drop = four.iter().fold(f32::MIN, |a, b| a.max(*b)) - four.iter().fold(f32::MAX, |a, b| a.min(*b));
-                if matches!(self.isle.kind, Kind::Concord | Kind::Peaks | Kind::Kites | Kind::Thunder | Kind::Spires | Kind::Loft) && drop > size / points as f32 * 1.2 { cliffs.indices.extend(q) } else { m.indices.extend(q) }
+                if matches!(self.isle.kind, Kind::Concord | Kind::Peaks | Kind::Kites | Kind::Thunder | Kind::Spires | Kind::Loft) && drop > size / points as f32 * 1.2 && (self.isle.wild().is_none() || self.isle.core(Vec3::from(m.vertices[i as usize].pos).truncate()) > -25.0) { cliffs.indices.extend(q) } else { m.indices.extend(q) }
             }
         }
         if !cliffs.indices.is_empty() {

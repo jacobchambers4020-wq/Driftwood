@@ -149,9 +149,9 @@ The archived source packages and art (some still pending GitHub upload) are prio
 - **Flotsam** (`camps.rs`: `flotsam`; "just out of floating ships ... broken down ships ... in a island shape, and it stays still"): 18 hulks
   round and on a raft of old decks, no land at all. `RAFT`, `HOLES`, `HULKS`; its ground (`raft_height`) lies hidden just under the boards.
 - **Pirates' shops** ("a few more shops on the pirate village"): `STANDS` and `shop` (eight trades). They talk; there's no buying there yet.
-- **Trees and bones** ("add all the detail to the bones and trees"): broad trees are `place.rs`'s `tree`, three shapes with pictures of leaves
-  and bark (one shape on a strong card, all leaves close by); turned leaves go through `Place::turned`. Bones outside Ribhaven and Cutlass Cay
-  are built in `Surface::Snow` through `camps::bony`, which hands them to `Place::bones` with the old-bone picture (needs `p.bony = true` first).
+- **Trees and bones** ("add all the detail to the bones and trees"): trees are from Blender now (below). Crowns that are built go through
+  `Place::turned` (turned leaves) or `Place::crown`. Bones outside Ribhaven and Cutlass Cay are built in `Surface::Snow` through `camps::bony`,
+  which hands them to `Place::bones` with the old-bone picture (needs `p.bony = true` first).
 - An isle whose ground, buildings or trees change needs its laptop ground baked again (`BAKE_ISLE`).
 - **The sea is flat** (`place.rs`: `round: 0.0`): the engine bends it from the middle of the map, which laid it 7 m too low in the South Sea.
 - **Old Shellback swims** (Jacob, Dec 29, 2026: "make that move around so you can find it in different spots"): `roam.rs`. It goes to and fro along
@@ -204,3 +204,12 @@ The archived source packages and art (some still pending GitHub upload) are prio
   (`sea.rs`), stairs have a step assist (`play.rs`: `held`), and pictures from high up need a camera whose `near` is large, or the depth's
   too coarse and the sea seems metres off (`DRIFTWOOD_FAR=1` sets it, and draws trees far away; shots `air0` to `air34`, `airtemple`).
 - **Memory**: isles far off are only a skyline, without small triangles (`place.rs`: `coarse`). The laptop version takes 2 to 2.8 GB.
+- **Everything's look is from Blender** (Jacob, Dec 30, 2026: "put everything in the blender and make it look better"):
+  - `blender/surfaces.py` models what walls, roofs, doors, rock, straw and leaves are made of, piece by piece, and keeps it as pictures in
+    `game/data/surfaces/`: `<Surface>.jpg` and `_n.jpg` (bumps) for a strong card, `_low.jpg` (light painted in) for a laptop. They average to
+    the colours in `MEAN`, which every isle's own colours (`tinted`) are reckoned from: keep those. Gold, glass, flowers, banners and awnings
+    are still the engine's. One surface again: `python3 blender/surfaces.py Stone`.
+  - `blender/trees.py` makes `trees.glb` and the sprays and bark it's drawn with (`--shapes` for only the shapes): three broad trees, a pine,
+    three palms, a bush, each for close by on a strong card (`near`), close by on a laptop (`low`) and far off (`far`). `place.rs`: `trees`.
+  - Underfoot on a laptop, `surfaces/Close.jpg` (grass, earth, rock) lies over the painted ground. That needs the engine's branch
+    `jacob/close-ground` (pull request 3, on top of 2): without it the game builds, but the ground is soft close up.
