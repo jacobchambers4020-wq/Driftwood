@@ -195,7 +195,7 @@ impl Land {
         let grass = greens[0].lerp(greens[1], smooth(0.25, 0.8, broad * 0.6 + fine * 0.4)) * (0.74 + 0.40 * grain);
         let band = noise(Vec2::new(h * 0.9 + broad * 3.0, 0.5), 70) * 0.7 + fbm(p / 3.0, 72) * 0.3;
         let rock = rocks[0].lerp(rocks[1], band * 0.6 + fine * 0.4);
-        let dirt = v(0.60, 0.46, 0.31).lerp(v(0.71, 0.58, 0.41), fine) * (0.84 + 0.26 * grain) * if kind == Kind::Cinder { 0.62 } else { 1.0 };
+        let dirt = v(0.60, 0.46, 0.31).lerp(v(0.71, 0.58, 0.41), fine) * (0.84 + 0.26 * grain) * if kind == Kind::Night { 0.42 } else if kind == Kind::Cinder { 0.62 } else { 1.0 };
         let wobble = (fine - 0.5) * 1.6 + (broad - 0.5) * 1.4;
         // above this height it's bare rock
         let bare = match kind { Kind::Driftwood => (24.0, 34.0), Kind::Cinder => (16.0, 46.0), Kind::Sawtooth => (6.0, 16.0), Kind::Cutlass => (15.0, 27.0), _ => (5000.0, 6000.0) };
@@ -317,7 +317,7 @@ impl Land {
                 c *= 0.92 + 0.10 * ripple;
                 c = c.lerp(v(0.52, 0.50, 0.28) * (0.8 + 0.3 * grain), smooth(0.62, 0.72, fbm(p / 15.0, 87)) * 0.6 * smooth(2.4, 3.4, h));
             }
-            k if crate::west::ours(k) => c = crate::west::colour(k, p, h, steep, c, broad, fine, grain).lerp(dirt * 1.16, ((1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)) * if k == Kind::Kings || k == Kind::Azure { 0.2 } else { 0.7 }).max((1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0)) * if k == Kind::Azure || k == Kind::Mesa { 0.0 } else { 0.6 })),
+            k if crate::west::ours(k) => c = crate::west::colour(k, p, h, steep, c, broad, fine, grain).lerp(dirt * 1.16, ((1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)) * if k == Kind::Kings || k == Kind::Azure { 0.2 } else if k == Kind::Night || k == Kind::Salt { 0.3 } else { 0.7 }).max((1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0)) * if k == Kind::Azure || k == Kind::Mesa || k == Kind::Noon || k == Kind::Salt || k == Kind::Night { 0.0 } else { 0.6 })),
             Kind::Doom => {
                 c = crate::doom::colour(p, h, steep, c, broad, fine, grain).lerp(dirt * 1.16, (1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)) * smooth(28.0, 34.0, p.distance(crate::doom::HARBOR)) * 0.75);
             }

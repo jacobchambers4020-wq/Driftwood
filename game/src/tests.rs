@@ -1641,6 +1641,17 @@ fn the_isles_round_doom_island_can_be_walked_and_their_quests_played() {
         assert!(has(&g, flag), "{part}");
     }
     assert!(done(&g, "seals") && done(&g, "pinch") && play(&g).story.coins == 210, "{}", play(&g).story.coins);
+    // the second eight's
+    for (part, flag) in [("timekeeper", "sun"), ("glasskeeper", "sun_lens"), ("brack", "sun_gold"), ("crimson", "sun_cord"), ("timekeeper", "sun_done"), ("sefa", "echo"), ("answer", "echo_heard"), ("sefa", "echo_done"), ("saltlash", "cup"), ("needle", "cup_grease"), ("sefa", "cup_wheel"), ("saltlash", "cup_done")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    assert!(done(&g, "sun") && done(&g, "cup") && done(&g, "echo") && play(&g).story.coins == 540, "{}", play(&g).story.coins);
+    // up the dial's pointer on foot, to the look-out on top
+    let mid = crate::isles::ISLES[51].at() + crate::sands::DIAL;
+    put(&mut g, (mid + Vec2::new(0.0, -24.0)).extend(12.6));
+    walk(&mut g, &[mid + Vec2::new(0.0, -18.0), mid + Vec2::new(0.0, 20.5)], 1.4);
+    assert!(at(&g).z > 41.0, "on top of the dial: {:?}", at(&g));
 }
 
 #[test]

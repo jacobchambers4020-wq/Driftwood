@@ -48,7 +48,7 @@ fn way(w: &Wild, p: Vec2, reach: f32) -> (f32, f32) {
         for s in line.windows(2) {
             let (a, b) = (s[0].truncate(), s[1].truncate());
             if (p - a).abs().max_element() > reach + 46.0 { continue }
-            let t = ((p - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+            let t = ((p - a).dot(b - a) / (b - a).length_squared().max(1e-6)).clamp(0.0, 1.0);
             let d = p.distance(a + (b - a) * t);
             near = near.min(d);
             let k = 1.0 / (0.6 + d).powi(4);

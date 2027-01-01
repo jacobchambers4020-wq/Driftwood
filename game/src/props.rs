@@ -9,11 +9,14 @@ use std::sync::OnceLock;
 
 /// What there is: its name, how far its foot is under its origin, and (at its own size) how tall it is and how thick what's solid of it
 /// is when it's only to be walked round (0: all of its shape's solid).
-const ALL: [(&str, f32, f32, f32); 23] = [
+const ALL: [(&str, f32, f32, f32); 33] = [
     ("king", 0.29, 2.2, 0.0), ("bearer", 0.15, 2.2, 0.0), ("lion", 0.17, 1.5, 0.0), ("column", 0.0, 2.0, 0.0), ("stump", 0.0, 1.2, 0.0), ("obelisk", 0.19, 2.6, 0.0), ("portal", 0.08, 2.3, 0.0), ("dome", 0.45, 2.4, 0.0),
     ("crag", 0.08, 1.1, 0.0), ("hoodoo", 0.06, 2.0, 0.0), ("boulder", 0.08, 0.6, 0.0), ("rockarch", 0.14, 1.1, 0.0), ("camel", 0.0, 2.1, 0.34), ("camel_rest", 0.0, 1.2, 0.36), ("cactus", 0.03, 2.1, 0.14), ("aloe", 0.0, 1.0, 0.0),
     ("thorntree", 0.05, 2.0, 0.12), ("jars", 0.0, 0.75, 0.34), ("spices", 0.0, 0.5, 0.45), ("rugs", 0.0, 1.3, 0.34),
     ("crowd0", 0.0, 1.5, 0.0), ("crowd1", 0.0, 1.5, 0.0), ("crowd2", 0.0, 1.5, 0.0),
+    // (the second eight isles', `blender/sands.py`)
+    ("landship", 0.0, 3.1, 0.0), ("headframe", 0.08, 4.5, 0.0), ("minecart", 0.0, 0.95, 0.40), ("barrel", 0.05, 0.95, 0.46), ("pear", 0.04, 1.4, 0.30), ("shard", 0.08, 2.1, 0.0), ("orrery", 0.08, 2.5, 0.50),
+    ("vat", 0.10, 0.66, 1.0), ("drying", 0.08, 3.05, 0.0), ("minaret", 0.60, 4.2, 0.0),
 ];
 
 /// One kind of them in one colour, and where they are.
@@ -119,7 +122,7 @@ impl Props {
             let c = m.color;
             // (a laptop's plainer light is half as bright again)
             let k = |j: usize| stone.map_or(if crate::low() { c[j].powf(1.45) * 0.62 } else { c[j] * 0.95 }, |s| if crate::low() { l.colour[j].powf(1.35) * s[j] * 0.56 } else { l.colour[j].powf(1.15) * s[j] * 0.80 });
-            (*mesh, Material { color: [k(0), k(1), k(2), 1.0], no_shadow: l.kind > 19, ..*m }, from * big, if i + 1 == n && tall > 7.0 { 0.0 } else { to * big })
+            (*mesh, Material { color: [k(0), k(1), k(2), 1.0], no_shadow: (20..23).contains(&l.kind), ..*m }, from * big, if i + 1 == n && tall > 7.0 { 0.0 } else { to * big })
         })).collect()
     }
 }

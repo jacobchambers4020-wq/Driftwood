@@ -38,8 +38,8 @@ pub fn settle(land: &Land) -> Place {
         Kind::Wrecks => crate::camps::flotsam(&mut p, land),
         Kind::Doom => crate::doom::build(&mut p, land),
         Kind::Arena => crate::arena::build(&mut p, land),
-        Kind::Humps | Kind::Mesa | Kind::Needles | Kind::Paw | Kind::Grove | Kind::Azure | Kind::Pots | Kind::Kings => crate::west::build(&mut p, land),
         Kind::Driftwood => {}
+        _ => crate::west::build(&mut p, land),
     }
     if land.isle.kind != Kind::Driftwood { crate::camps::build(&mut p, land) }
     crate::wilds::build(&mut p, land);

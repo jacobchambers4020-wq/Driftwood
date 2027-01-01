@@ -172,6 +172,11 @@ The archived source packages and art (some still pending GitHub upload) are prio
 - **Half-giants** (Jacob, Jan 1, 2027: "three islands fully giant islands ... maybe four of them, a mix between them. Plus the beginner island"): all
   half-giants on High Mesa, Potsherd and Kingsrow; people and half-giants on Doom Island, Camelback, Old Paw, Dategrove and the Roar. People
   only in the Needles; people and fish folk at Bluedome. Houses are built to their size (`west.rs`: `roomy`, `grown`).
+- **The second eight** (`sands.rs`, isles 45-52; Jacob, Jan 1, 2027: "make the same amount of islands that you have in the other two": 18 in each
+  sea now): Halfburied (a city up to its roofs in sand), Whitepan (salt, ships on wheels, a pirates' den), Gildvein (gold mine, stockade),
+  Spikebloom (cactus houses), Nightsand (black sand, a glass mirror, bandits), Echo Gap (houses hung in a gorge; people and Skyborn), Noonstone
+  (a sundial you can climb, star fort), Manyhue (dye vats; people and fish folk). `west.rs` hands over to `sands.rs` for all of them
+  (`sands::mine`). Their own models are in `blender/sands.py`, built and joined by `desert.py`. Quests: `sun`, `cup`, `echo`. Shots: `look45`-`look52`.
 - **Models that stand about, from Blender** (`blender/desert.py` -> `desert.glb`, `desert_low.glb`; `props.rs`): statues, columns, a carved door,
   a dome, rock, camels, cactus, market goods. `Place::prop(name, foot, turn, size, colour)` puts one anywhere, on any isle: stone takes the
   colour given, the rest keeps its own. One again: `python3 blender/desert.py lion --join`. They go on the card only when an isle that has

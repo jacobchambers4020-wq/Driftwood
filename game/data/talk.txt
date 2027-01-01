@@ -2058,3 +2058,193 @@ Tiny: They hired me to lift his paw. I've been lifting for a fortnight. I think 
 == marra
 Marra: I do the high dates, they do the low ones. Nobody here owns a ladder.
 -> end
+
+== delve
+Delve: My shop's the top floor. It used to be the attic. Before that it was the top floor of something else. Sell me a fish and I'll tell you what's under the stairs. More stairs.
+-> end
+
+== sefa_new
+Warden Sefa: The city went down in one night, they say, singing. Some nights we still hear it, through the floor. I need somebody to find out what it's singing.
+* Who'd know that? -> sefa_ask
+* I hear nothing. -> end
+
+== sefa_ask
+Warden Sefa: There's an owl at Echo Gap, south-west of here. They say whatever's ever been said ends up in that gorge sooner or later, and he writes it down. Ask him for ours. [set echo]
+-> end
+
+== sefa
+Warden Sefa: Listen. No, lower. With your feet. There. Did you hear it?
+-> end
+
+== sefa_done
+Warden Sefa: A lullaby? All this time. I thought it was a warning. My grandmother moved house over that sound. [set echo_done]
+Warden Sefa: They weren't frightened, then. They were putting the children to bed. Take this, and thank the owl for me.
+-> end
+
+== sefa_after
+Warden Sefa: We sing it back to them now, of an evening. It's only manners.
+-> end
+
+== sefa_wheel
+Warden Sefa: A wheel that won't sink? You've come to the right place, we've nothing here but things that did. This came off a king's carriage: as broad as a table. It's been on top of the sand for nine hundred years. [set cup_wheel]
+-> end
+
+== rafters
+Rafters: Mind the chimney. That's the baker's. He's four floors down and he's still open.
+-> end
+
+== brine
+Brine: Salt cod, salt herring, salt salt. I'll take anything fresh, I've forgotten what it's like.
+-> end
+
+== saltlash_new
+Captain Saltlash: Any fool can sail on water. It holds you up. Out on the pan you've wheels and wind and nothing to drown in, and that's how you find out who's good.
+* You race those things? -> saltlash_ask
+* I'll stay with water. -> end
+
+== saltlash_ask
+Captain Saltlash: For the Salt Cup, and I've lost it three years running. One wheel sinks and the axle screams. Get me grease from Mother Needle on Spikebloom, and from Halfburied a wheel that won't go down in sand, and I'll see you right. [set cup]
+-> end
+
+== saltlash
+Captain Saltlash: Grease and a wheel. The wind's going to be from the west all week and I'm sitting here looking at it.
+-> end
+
+== saltlash_done
+Captain Saltlash: Would you look at the WIDTH of it. And that's Needle's green stuff, I can smell it. Hold my hat. [set cup_done]
+Captain Saltlash: No, I won't need the hat. Here's your share, and it's out of the prize, which I haven't won yet, so that's how sure I am.
+-> end
+
+== saltlash_after
+Captain Saltlash: First by a mile and a half. I'd have been first by two, but I stopped to wave.
+-> end
+
+== axleannie
+Axle Annie: There's only three rules on the pan. Don't stop on the thin bits. Don't ask which are the thin bits.
+-> end
+
+== toll
+Toll: This is a toll road. It wasn't this morning. It might not be tomorrow. You've just been unlucky.
+-> end
+
+== sluicer
+Sluicer: There's gold in the stream and fish in the sea, and I'll tell you which one's fed me.
+-> end
+
+== brack
+Forewoman Brack: Three shafts, and the deepest's called Patience. We hit the good stuff at the bottom of Patience. You may have that one for nothing.
+-> end
+
+== brack_gold
+Forewoman Brack: Leaf, for the big dial? My mother gilded it the last time. Here. That's beaten so thin you can see the lamp through it, so for pity's sake don't breathe on it. [set sun_gold]
+-> end
+
+== canary
+Canary: If I stop whistling, run. That's the whole job.
+-> end
+
+== guard47
+The Gold Guard: I count the carts in and I count the carts out. One of them's got a cat in it. I don't count the cat.
+-> end
+
+== prick
+Prick: Everybody here's called something sharp. My sister's called Thorn. Our brother's called Gerald, we don't know what happened there.
+-> end
+
+== needle
+Mother Needle: The big ones flower for one night every thirty years. The whole isle stays up. I've seen it twice, and I mean to see it again.
+-> end
+
+== needle_grease
+Mother Needle: Saltlash wants it, does he? You tap the old ones low down, and say thank you, and boil it till the spoon stands up. Don't get it on your hands, you'll not hold anything till Tuesday. [set cup_grease]
+-> end
+
+== sap
+Sap: Came down from the third platform without the ladder once. Lovely soft landing, I thought, all that green.
+-> end
+
+== inky
+Inky: You'll be finding black sand in your boots for a year. I call it a souvenir, and there's no charge. What've you got for me?
+-> end
+
+== glasskeeper
+The Glasskeeper: A star fell here and melted the ground, and that's the Mirror. It shows you the sky. Once a year it shows you a different one.
+-> end
+
+== glasskeeper_lens
+The Glasskeeper: A lens for the Timekeeper. This is from the very middle, where it's clear as water. Look at the sun through it and you'll see there's somebody in no hurry at all. [set sun_lens]
+-> end
+
+== cindernell
+Cinder Nell: Don't go barefoot at noon. Don't go barefoot at midnight either, that's when the glass is sharp. Just wear boots.
+-> end
+
+== soot
+Soot: We rob people at night. On black sand. In black clothes. We mostly rob each other, it turns out.
+-> end
+
+== gapswift
+Swift: I dropped a fish from the top bridge once, and heard it land on Thursday. What can I do for you? Do for you? Sorry, it does that.
+-> end
+
+== answer
+Old Answer: Shout something. Go on. They all do. Somebody shouted "sorry" in here sixty years ago and it still comes round, every spring.
+-> end
+
+== answer_echo
+Old Answer: Halfburied's song? I've had it in the book for years with no name to it. It's a lullaby. It's only ever the last verse, and it stops before the end, as if whoever was listening had gone to sleep. [set echo_heard]
+-> end
+
+== pebbletom
+Pebble Tom: I sweep up what falls off. Shoes, mostly. Never two the same.
+-> end
+
+== gno
+Gno: The dial says it's time to buy something. It always says that from where I'm standing.
+-> end
+
+== timekeeper_new
+The Timekeeper: It's four minutes slow. The biggest sundial in the world, and it's four minutes slow. Do you know what that means? Either the dial's wrong or the sun is.
+* Which is it? -> timekeeper_ask
+* Four minutes is nothing. -> end
+
+== timekeeper_ask
+The Timekeeper: I'd sooner it were the dial. I need a lens of black glass from Nightsand, gold leaf from Gildvein to catch the edge of the light, and a cord from Manyhue that doesn't stretch. Then I can measure it properly. [set sun]
+-> end
+
+== timekeeper
+The Timekeeper: A lens from Nightsand, leaf from Gildvein, a cord from Manyhue. Take your time. Don't take four minutes more than your time.
+-> end
+
+== timekeeper_done
+The Timekeeper: Hold the cord. Tighter. There's the edge... and there's the mark. Ha! It isn't slow at all. I've been standing on the wrong stone. [set sun_done]
+The Timekeeper: Eleven years. We won't tell the Admiralty. Take this, and not a word.
+-> end
+
+== timekeeper_after
+The Timekeeper: Right to the second. I've put a cross on the stone where you're meant to stand.
+-> end
+
+== lin
+Star-Eyed Lin: I've named nine hundred stars. I've run out of uncles.
+-> end
+
+== guard51
+A Marine: We set our watches by the dial, and the dial's keeper sets it by our noon gun. Nobody's ever brought that up.
+-> end
+
+== woad
+Woad: Eight arms, eight colours, and I've never got one of them off. Hand me the fish with the clean one. There isn't a clean one.
+-> end
+
+== crimson
+Madam Crimson: Every flag you ever ran from was dyed here. The black ones are harder than they look: four reds and a blue, and a good deal of patience.
+-> end
+
+== crimson_cord
+Madam Crimson: A cord that won't stretch wants soaking nine times and drying eight. The ninth time you leave it wet, and it sulks, and goes as hard as wire. This one's been sulking since spring. [set sun_cord]
+-> end
+
+== splash
+Splash: I fell in the green when I was six. I don't mind. You should see the other lad, he fell in the stripes.
+-> end

@@ -618,6 +618,12 @@ def count(o): return sum(len(p.vertices) - 2 for p in o.data.polygons)
 def thinned(o, name, tris):
     c = o.copy(); c.data = o.data.copy(); c.name = c.data.name = name
     bpy.context.collection.objects.link(c); bpy.context.view_layer.objects.active = c
+    if name.startswith(("barrel", "pear")):
+        # (spines are only for close to: further off they'd use up all the detail there is)
+        import bmesh
+        b = bmesh.new(); b.from_mesh(c.data)
+        gone = [f for f in b.faces if c.material_slots[f.material_index].material.name.endswith(("thorn", "yolk", "fruit") if name.endswith("_far") else "thorn")]
+        bmesh.ops.delete(b, geom=gone, context="FACES"); b.to_mesh(c.data); b.free()
     w = c.modifiers.new("weld", "WELD"); w.merge_threshold = 0.0003
     bpy.ops.object.modifier_apply(modifier="weld")
     m = c.modifiers.new("thin", "DECIMATE"); m.ratio = min(1, tris / max(1, count(c)))
@@ -627,6 +633,8 @@ def thinned(o, name, tris):
 
 if __name__ == "__main__":
     import time
+    import sands  # (the second eight isles' things)
+    ALL += [m[:4] for m in sands.MORE]; NAMES += [m[4] for m in sands.MORE]
     parts = os.path.join(os.environ.get("TMPDIR", "/tmp"), "desert_parts"); os.makedirs(parts, exist_ok=True)
     for (make, size, low, far), name in zip(ALL, NAMES):
         if ONLY and name not in ONLY: continue

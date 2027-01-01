@@ -95,6 +95,22 @@ pub enum Kind {
     Kings,
     /// A stadium as big as an isle (`arena.rs`).
     Arena,
+    /// A city up to its roofs in sand (the rest of these are in `sands.rs`).
+    Sunk,
+    /// A salt flat, and ships on wheels.
+    Salt,
+    /// A gold mine.
+    Gild,
+    /// A wood of cactus with people in it.
+    Spikes,
+    /// Black sand round a mirror of black glass.
+    Night,
+    /// A gorge with houses hung on its walls.
+    Split,
+    /// A sundial as big as a square.
+    Noon,
+    /// Where cloth is dyed.
+    Dyes,
 }
 
 pub struct Isle {
@@ -138,7 +154,7 @@ pub const CONCORD: Vec2 = v2(10400.0, 200.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 45] = [
+pub static ISLES: [Isle; 53] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, home: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -476,6 +492,62 @@ pub static ISLES: [Isle; 45] = [
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
         places: &[("The Gate", v2(0.0, -140.0)), ("The Ring", v2(0.0, 44.0))],
     },
+    Isle {
+        name: "Halfburied", kind: Kind::Sunk, home: v2(-18600.0, -2000.0), size: 700.0, points: 273,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 100.0), 34.0, 5.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(4.0, -96.0, 5.0), v3(-4.0, -44.0, 5.4), v3(4.0, 6.0, 5.2), v3(0.0, 62.0, 5.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Halfburied", v2(0.0, -144.0)), ("The Sunken Hall", v2(0.0, 100.0))],
+    },
+    Isle {
+        name: "Whitepan", kind: Kind::Salt, home: v2(-25000.0, -5700.0), size: 720.0, points: 281,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 84.0), 44.0, 4.2)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(2.0, -96.0, 3.8), v3(-2.0, -44.0, 4.0), v3(0.0, 8.0, 4.2), v3(0.0, 50.0, 4.2)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Whitepan", v2(0.0, -144.0)), ("The Salt Queen", v2(0.0, 84.0))],
+    },
+    Isle {
+        name: "Gildvein", kind: Kind::Gild, home: v2(-18000.0, 6000.0), size: 720.0, points: 281,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 66.0), 40.0, 9.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(0.0, -96.0, 5.6), v3(-3.0, -50.0, 7.6), v3(0.0, -6.0, 8.8), v3(0.0, 40.0, 9.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Gildvein", v2(0.0, -144.0)), ("The Workings", v2(0.0, 66.0))],
+    },
+    Isle {
+        name: "Spikebloom", kind: Kind::Spikes, home: v2(-29800.0, 7000.0), size: 680.0, points: 265,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 84.0), 33.0, 10.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(5.0, -96.0, 5.4), v3(-6.0, -50.0, 7.6), v3(5.0, -4.0, 9.2), v3(0.0, 44.0, 10.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Spikebloom", v2(0.0, -144.0)), ("The Old Ring", v2(0.0, 84.0))],
+    },
+    Isle {
+        name: "Nightsand", kind: Kind::Night, home: v2(-36800.0, -8600.0), size: 690.0, points: 269,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 92.0), 34.0, 5.0), (v2(0.0, 133.0), 17.0, 7.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(-5.0, -96.0, 4.6), v3(5.0, -50.0, 5.2), v3(-3.0, -6.0, 5.2), v3(0.0, 40.0, 5.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Nightsand", v2(0.0, -144.0)), ("The Mirror", v2(0.0, 92.0))],
+    },
+    Isle {
+        name: "Echo Gap", kind: Kind::Split, home: v2(-32200.0, -11000.0), size: 710.0, points: 277,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 112.0), 36.0, 7.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(0.0, -104.0, 4.4), v3(16.0, -62.0, 5.4), v3(-14.0, -18.0, 6.2), v3(13.0, 26.0, 6.8), v3(0.0, 66.0, 7.0), v3(0.0, 100.0, 7.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Echo Gap", v2(0.0, -144.0)), ("The Gap", v2(0.0, -20.0)), ("The Echo", v2(0.0, 112.0))],
+    },
+    Isle {
+        name: "Noonstone", kind: Kind::Noon, home: v2(-17900.0, -10600.0), size: 730.0, points: 285,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 84.0), 58.0, 11.0), (v2(92.0, 150.0), 22.0, 21.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(0.0, -96.0, 5.2), v3(0.0, -50.0, 7.4), v3(0.0, -4.0, 10.0), v3(0.0, 36.0, 11.0)], &[v3(0.0, 36.0, 11.0), v3(30.0, 46.0, 11.0), v3(60.0, 70.0, 11.2), v3(84.0, 104.0, 15.0), v3(90.0, 132.0, 20.6)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Noonstone", v2(0.0, -144.0)), ("The Great Dial", v2(0.0, 84.0)), ("The Watch-house", v2(92.0, 150.0))],
+    },
+    Isle {
+        name: "Manyhue", kind: Kind::Dyes, home: v2(-23800.0, -11400.0), size: 690.0, points: 269,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 76.0), 42.0, 9.0), (v2(0.0, 138.0), 18.0, 11.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(4.0, -96.0, 5.4), v3(-4.0, -50.0, 7.6), v3(3.0, -6.0, 8.8), v3(0.0, 50.0, 9.0)]],
+        pier: (v2(0.0, -202.0), SOUTH, 40.0),
+        places: &[("Manyhue", v2(0.0, -144.0)), ("The Vats", v2(0.0, 76.0)), ("The Dye-house", v2(0.0, 138.0))],
+    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -529,6 +601,14 @@ impl Isle {
             Kind::Azure => (-130.0, 680.0, -40.0),
             Kind::Pots => (-120.0, 620.0, -30.0),
             Kind::Kings => (-140.0, 700.0, 30.0),
+            Kind::Sunk => (-130.0, 660.0, -40.0),
+            Kind::Salt => (-130.0, 640.0, 30.0),
+            Kind::Gild => (-130.0, 680.0, -30.0),
+            Kind::Spikes => (-120.0, 640.0, 50.0),
+            Kind::Night => (-130.0, 640.0, -40.0),
+            Kind::Split => (-130.0, 680.0, 40.0),
+            Kind::Noon => (-130.0, 680.0, -50.0),
+            Kind::Dyes => (-120.0, 640.0, 30.0),
             _ => return None,
         };
         Some((v2(x, south + r), r))
@@ -577,7 +657,7 @@ impl Isle {
         let h = |i: i32| crate::land::hash(self.kind as i32, i, 3900);
         [0, 1].map(|i| {
             let a = 0.5 + 2.2 * i as f32 * 0.62 + 0.7 * h(i);
-            (c + Vec2::from_angle(a) * r * (0.42 + 0.12 * h(i + 4)), if h(i + 8) < 0.25 || self.kind == Kind::Mesa { 1.0 } else { 34.0 + 34.0 * h(i + 12) })
+            (c + Vec2::from_angle(a) * r * (0.42 + 0.12 * h(i + 4)), if h(i + 8) < 0.25 || matches!(self.kind, Kind::Mesa | Kind::Split) { 1.0 } else { 34.0 + 34.0 * h(i + 12) })
         })
     }
 
@@ -673,12 +753,12 @@ impl Isle {
             Kind::Wrecks => crate::camps::raft(p),
             Kind::Doom => crate::doom::shore(p),
             Kind::Arena => crate::arena::shore(p),
-            Kind::Humps | Kind::Mesa | Kind::Needles | Kind::Paw | Kind::Grove | Kind::Azure | Kind::Pots | Kind::Kings => crate::west::shore(self.kind, p),
             Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::shore(self.kind, p, round(236.0 + 8.0 * (self.kind == Kind::Nests) as i32 as f32, 2.9, 2000 + self.points as u32 + self.kind as u32 * 10)),
             Kind::Ribs => {
                 let q = v2(p.x * 1.42, p.y);
                 226.0 * (1.0 + 0.07 * (3.0 * a + 1.0).sin() + 0.05 * (5.0 * a).sin()) + (fbm(p / 26.0, 1240) - 0.5) * 24.0 - q.length()
             }
+            _ => crate::west::shore(self.kind, p),
         }
     }
 
@@ -713,7 +793,6 @@ impl Isle {
             Kind::Wrecks => return crate::camps::raft_height(p),
             Kind::Doom => crate::doom::height(p, d, self.way(p).0),
             Kind::Arena => crate::arena::height(p, d),
-            Kind::Humps | Kind::Mesa | Kind::Needles | Kind::Paw | Kind::Grove | Kind::Azure | Kind::Pots | Kind::Kings => crate::west::height(self.kind, p, d, self.way(p).0),
             Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::height(self.kind, p, d),
             Kind::Halcyon => {
                 let hills = 27.0 * hill(p, v2(0.0, 66.0), 78.0) + 44.0 * hill(p, v2(-120.0, 130.0), 62.0) + 34.0 * hill(p, v2(136.0, 104.0), 58.0);
@@ -778,6 +857,7 @@ impl Isle {
             }
             // (never much above the tide)
             Kind::Tangle => if d < 0.0 { (d * 0.10).max(if p.length() < 190.0 { -2.2 } else { -22.0 }) } else { 1.5 * (1.0 - (-d / 9.0).exp()) + smooth(8.0, 30.0, d) * fbm(p / 17.0, 807) * 1.1 },
+            _ => crate::west::height(self.kind, p, d, self.way(p).0),
         };
         h += self.relief(p, d);
         for &(c, r, z) in self.plots {
@@ -805,7 +885,10 @@ impl Isle {
             Kind::Ribs => (46.0, 0.4),
             Kind::Glass => (40.0, 0.4),
             Kind::Humps | Kind::Paw | Kind::Kings | Kind::Grove => (50.0, 0.42),
-            Kind::Azure | Kind::Pots => (72.0, 0.45),
+            Kind::Azure | Kind::Pots | Kind::Noon | Kind::Dyes | Kind::Spikes => (72.0, 0.45),
+            Kind::Salt => (26.0, 0.25),
+            Kind::Sunk | Kind::Night => (46.0, 0.4),
+            Kind::Split | Kind::Gild => (118.0, 0.55),
             Kind::Mesa | Kind::Needles => (118.0, 0.55),
             Kind::Downs | Kind::Honey => (62.0, 0.45),
             Kind::Driftwood | Kind::Gullrest | Kind::Thistle | Kind::Autumn | Kind::Caps => (92.0, 0.5),
