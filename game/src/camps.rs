@@ -289,7 +289,7 @@ fn keep(b: &mut Builder, small: &mut Builder, at: Mat4, r: f32) {
 }
 
 /// Logs side by side, sharpened, from one place to another.
-fn palisade(b: &mut Builder, a: Vec3, c: Vec3, h: f32, k: i32) {
+pub fn palisade(b: &mut Builder, a: Vec3, c: Vec3, h: f32, k: i32) {
     let n = (a.distance(c) / 0.62) as i32;
     for i in 0..n {
         let p = a.lerp(c, (i as f32 + 0.5) / n as f32);
@@ -309,7 +309,7 @@ fn ring(b: &mut Builder, at: Mat4, r: f32, h: f32, gap: f32, sides: i32) {
 }
 
 /// A ridge tent, its mouth to -y.
-fn ridge(b: &mut Builder, small: &mut Builder, at: Mat4, w: f32, l: f32, cloth: Surface, patch: bool) {
+pub fn ridge(b: &mut Builder, small: &mut Builder, at: Mat4, w: f32, l: f32, cloth: Surface, patch: bool) {
     let (_, q, c) = at.to_scale_rotation_translation();
     let v = |x: f32, y: f32, z: f32| c + q * Vec3::new(x, y, z);
     let h = w * 0.72;
@@ -359,7 +359,7 @@ fn stockade(b: &mut Builder, small: &mut Builder, at: Mat4, r: f32) {
 // ---- Everybody else's ----
 
 /// A cooking fire: stones, logs, a pot or a beast on a spit, somewhere to sit.
-fn fire(b: &mut Builder, small: &mut Builder, c: Vec3, spit: bool, k: i32) {
+pub fn fire(b: &mut Builder, small: &mut Builder, c: Vec3, spit: bool, k: i32) {
     for i in 0..10 { let a = i as f32 / 10.0 * TAU; lump(b.mesh(Surface::Stone), c + Vec3::new(a.cos() * 1.05, a.sin() * 1.05, 0.12), Vec3::splat(0.27), Quat::from_rotation_z(a), 6, |_| 1.0) }
     for i in 0..5 { small.boxr(Surface::Timber, c + Vec3::Z * 0.3, Vec3::new(0.15, 0.15, 1.3), Quat::from_rotation_z(i as f32 * 1.26) * Quat::from_rotation_x(0.9)) }
     lump(small.mesh(Surface::LitGlass), c + Vec3::Z * 0.55, Vec3::new(0.42, 0.42, 0.75), Quat::IDENTITY, 7, |d| 1.0 - 0.35 * d.z.max(0.0));
@@ -375,7 +375,7 @@ fn fire(b: &mut Builder, small: &mut Builder, c: Vec3, spit: bool, k: i32) {
 }
 
 /// What they've taken: a chest open on its coins, sacks, crates, a barrel, somebody's best chair.
-fn loot(b: &mut Builder, small: &mut Builder, c: Vec3, k: i32) {
+pub fn loot(b: &mut Builder, small: &mut Builder, c: Vec3, k: i32) {
     let q = Quat::from_rotation_z(k as f32);
     b.boxr(Surface::Door, c + Vec3::Z * 0.32, Vec3::new(1.2, 0.8, 0.64), q);
     for x in [-0.5f32, 0.0, 0.5] { b.boxr(Surface::Iron, c + q * Vec3::X * x + Vec3::Z * 0.33, Vec3::new(0.08, 0.84, 0.68), q) }
@@ -388,14 +388,14 @@ fn loot(b: &mut Builder, small: &mut Builder, c: Vec3, k: i32) {
 }
 
 /// Stakes lashed crosswise, points out.
-fn stakes(b: &mut Builder, c: Vec3, turn: f32, w: f32) {
+pub fn stakes(b: &mut Builder, c: Vec3, turn: f32, w: f32) {
     let q = Quat::from_rotation_z(turn);
     b.boxr(Surface::Timber, c + Vec3::Z * 0.8, Vec3::new(w, 0.16, 0.16), q);
     let n = (w / 0.55) as i32;
     for i in 0..n { let x = (i as f32 + 0.5) / n as f32 * w - w / 2.0; let s = if i % 2 == 0 { 1.0 } else { -1.0 }; b.boxr(Surface::Timber, c + q * Vec3::X * x + Vec3::Z * 0.8, Vec3::new(0.11, 0.11, 2.4), q * Quat::from_rotation_x(s * 0.72)) }
 }
 
-fn lookout(b: &mut Builder, small: &mut Builder, c: Vec3, q: Quat, h: f32) {
+pub fn lookout(b: &mut Builder, small: &mut Builder, c: Vec3, q: Quat, h: f32) {
     for (x, y) in [(-1.0f32, -1.0f32), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)] { tube(b.mesh(Surface::Timber), &[c + q * Vec3::new(x * 1.7, y * 1.7, -0.5), c + q * Vec3::new(x * 1.1, y * 1.1, h + 2.6)], |t| 0.17 - 0.05 * t, 6) }
     b.boxr(Surface::Door, c + Vec3::Z * h, Vec3::new(3.0, 3.0, 0.16), q * Quat::from_rotation_z(0.05));
     for k in 0..4 { let t = q * Quat::from_rotation_z(k as f32 * FRAC_PI_2); b.boxr(Surface::Timber, c + t * Vec3::new(0.0, -1.35, h + 0.9), Vec3::new(2.9, 0.1, 0.12), t); b.boxr(Surface::Timber, c + t * Vec3::new(0.0, -1.5, h * 0.45), Vec3::new(3.3, 0.12, 0.13), t * Quat::from_rotation_y(0.6)) }

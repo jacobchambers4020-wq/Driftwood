@@ -75,6 +75,8 @@ pub enum Kind {
     Magpie,
     /// No land at all: broken ships, lashed together.
     Wrecks,
+    /// The desert kingdom: a castle on a ridge, a quarry, an oasis, red canyons.
+    Doom,
 }
 
 pub struct Isle {
@@ -118,7 +120,7 @@ pub const CONCORD: Vec2 = v2(10400.0, 200.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 35] = [
+pub static ISLES: [Isle; 36] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, home: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -379,6 +381,20 @@ pub static ISLES: [Isle; 35] = [
         pier: (v2(0.0, -112.0), SOUTH, 40.0),
         places: &[("Flotsam", v2(0.0, -72.0)), ("The Hollow Queen", v2(0.0, 34.0))],
     },
+    // ---- The West Sea ----
+    Isle {
+        name: "Doom Island", kind: Kind::Doom, home: v2(-25600.0, -2400.0), size: 1080.0, points: 328,
+        plots: &[(v2(300.0, -190.0), 60.0, 3.2), (v2(-190.0, 222.0), 80.0, 70.0), (v2(-330.0, -58.0), 50.0, 15.0), (v2(160.0, 262.0), 50.0, 17.0), (v2(24.0, 36.0), 18.0, 11.0)],
+        roads: &[
+            &[v3(384.0, -190.0, 2.3), v3(350.0, -190.0, 3.1), v3(300.0, -190.0, 3.2), v3(240.0, -150.0, 4.6), v3(170.0, -90.0, 8.0), v3(90.0, -20.0, 10.4), v3(24.0, 36.0, 11.0), v3(-20.0, 66.0, 13.0), v3(-74.0, 74.0, 19.0), v3(-128.0, 62.0, 28.0), v3(-190.0, 62.0, 38.0), v3(-246.0, 84.0, 48.0), v3(-238.0, 116.0, 57.0), v3(-190.0, 134.0, 69.0), v3(-190.0, 166.0, 70.0)],
+            &[v3(300.0, -190.0, 3.2), v3(320.0, -130.0, 6.4), v3(332.0, -80.0, 14.0), v3(340.0, -12.0, 26.0)],
+            &[v3(300.0, -190.0, 3.2), v3(230.0, -240.0, 3.8), v3(150.0, -262.0, 3.8), v3(60.0, -256.0, 3.6), v3(-30.0, -252.0, 3.6), v3(-120.0, -224.0, 4.4), v3(-200.0, -156.0, 7.4), v3(-270.0, -98.0, 12.0), v3(-330.0, -58.0, 15.0)],
+            &[v3(24.0, 36.0, 11.0), v3(60.0, 90.0, 12.6), v3(110.0, 142.0, 14.2), v3(150.0, 196.0, 16.2), v3(160.0, 262.0, 17.0)],
+            &[v3(-330.0, -58.0, 15.0), v3(-240.0, -30.0, 13.4), v3(-130.0, 0.0, 12.0), v3(-50.0, 18.0, 11.4), v3(24.0, 36.0, 11.0)],
+        ],
+        pier: (v2(366.0, -190.0), v2(1.0, 0.0), 64.0),
+        places: &[("Dune Market", v2(300.0, -190.0)), ("The King's Castle", v2(-190.0, 222.0)), ("Ashen Heights", v2(-330.0, -58.0)), ("The Oasis", v2(-30.0, -176.0)), ("The Great Arch", v2(24.0, 36.0)), ("Raiders' Canyon", v2(160.0, 262.0)), ("Marine Outpost", v2(345.0, 72.0))],
+    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -566,6 +582,7 @@ impl Isle {
             Kind::Peaks => crate::sky::inland(p),
             Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie => crate::outer::shore(self.kind, p),
             Kind::Wrecks => crate::camps::raft(p),
+            Kind::Doom => crate::doom::shore(p),
             Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::shore(self.kind, p, round(236.0 + 8.0 * (self.kind == Kind::Nests) as i32 as f32, 2.9, 2000 + self.points as u32 + self.kind as u32 * 10)),
             Kind::Ribs => {
                 let q = v2(p.x * 1.42, p.y);
@@ -603,6 +620,7 @@ impl Isle {
             Kind::Peaks => return crate::sky::height(p, d),
             Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie => crate::outer::height(self.kind, p, d),
             Kind::Wrecks => return crate::camps::raft_height(p),
+            Kind::Doom => crate::doom::height(p, d, self.way(p).0),
             Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::height(self.kind, p, d),
             Kind::Halcyon => {
                 let hills = 27.0 * hill(p, v2(0.0, 66.0), 78.0) + 44.0 * hill(p, v2(-120.0, 130.0), 62.0) + 34.0 * hill(p, v2(136.0, 104.0), 58.0);
@@ -772,11 +790,11 @@ impl Isle {
 }
 
 /// The seas there's a chart of: their names, the middle of the chart, and how far across it is.
-pub const SEAS: [(&str, Vec2, f32); 2] = [("The East Sea", v2(1000.0, -2400.0), 24800.0), ("The South Sea", v2(-900.0, -23400.0), 22600.0)];
+pub const SEAS: [(&str, Vec2, f32); 3] = [("The East Sea", v2(1000.0, -2400.0), 24800.0), ("The South Sea", v2(-900.0, -23400.0), 22600.0), ("The West Sea", v2(-28600.0, -2200.0), 20600.0)];
 
-/// Which sea a place is in: the Wild Water's middle is the line between them.
+/// Which sea a place is in: the Wild Water's middle is the line between them (it runs south of the East Sea, and up the west of it).
 pub fn sea_of(p: Vec2) -> usize {
-    (p.y < -11400.0) as usize
+    if p.x < -15200.0 { 2 } else { (p.y < -11400.0) as usize }
 }
 
 /// The isle nearest a place in the world.

@@ -121,7 +121,7 @@ fn look_of(who: Who) -> Look {
     let k = match who { Who::Local(n) => n as usize, _ => 1 };
     // (two or three colours of each kind: skin, fins)
     let (coat, plain, colours): (&'static [&'static str], &'static [&'static str], [([u8; 3], [u8; 3]); 3]) = match who.kin() {
-        Kin::Human => return l,
+        Kin::Human | Kin::HalfGiant => return desert(who, l),
         Kin::Reef => (&["reef", "webbed", "bare_legs", "coat"], &["reef", "webbed", "bare_legs", "shirt"], [([92, 134, 152], [240, 196, 84]), ([62, 150, 126], [238, 132, 48]), ([196, 104, 92], [250, 214, 160])]),
         Kin::Shark => (&["shark", "webbed", "bare_legs", "coat", "backfin"], &["shark", "webbed", "bare_legs", "shirt", "backfin"], [([124, 142, 156], [96, 112, 126]), ([92, 112, 136], [70, 86, 106]), ([150, 138, 118], [116, 104, 88])]),
         Kin::Angler => (&["angler", "webbed", "bare_legs", "coat"], &["angler", "webbed", "bare_legs", "shirt"], [([98, 74, 96], [168, 84, 104]), ([72, 82, 104], [120, 150, 170]), ([118, 78, 66], [196, 120, 80])]),
@@ -133,6 +133,37 @@ fn look_of(who: Who) -> Look {
     };
     let (skin, fin) = colours[k % 3];
     Look { pieces: if l.pieces.contains(&"coat") { coat } else { plain }, skin, fin, head: [1.06; 3], build: stature(who.kin()).1, ..l }
+}
+
+/// Doom Island's people, as Jacob drew them and wrote them; everybody else as they are.
+fn desert(who: Who, l: Look) -> Look {
+    let Who::Local(n) = who else { return l };
+    let l = if LOCALS[n as usize].kin == Kin::HalfGiant { Look { build: stature(Kin::HalfGiant).1, head: [0.98; 3], ..l } } else { l };
+    match LOCALS[n as usize].part {
+        "samira" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_long", "bandana", "scarf"], skin: [184, 124, 86], hair: [44, 30, 26], shirt: [232, 222, 200], trim: [58, 74, 108], trousers: [66, 70, 88], hat: [226, 226, 222], ..l },
+        "goltan" => Look { pieces: &["head", "hands", "legs", "coat", "hair_tied", "beard", "bandana", "sword"], skin: [158, 102, 70], hair: [60, 46, 40], coat: [150, 96, 48], trim: [214, 176, 96], vest: [96, 44, 40], shirt: [226, 212, 184], hat: [150, 40, 38], ..l },
+        "zara" => Look { pieces: &["head", "hands", "legs", "coat", "hair_long", "satchel"], skin: [142, 90, 62], hair: [34, 26, 26], coat: [112, 46, 78], trim: [222, 178, 92], vest: [210, 160, 84], shirt: [236, 220, 190], ..l },
+        "barek" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "beard"], skin: [150, 98, 68], hair: [30, 24, 24], shirt: [126, 84, 54], trousers: [66, 54, 48], head: [1.04, 1.0, 1.0], build: [1.14, 1.20, 1.06], ..l },
+        "sahir" => Look { pieces: &["head", "hands", "legs", "coat", "epaulettes", "scarf", "bandana", "sword"], skin: [166, 110, 76], hair: [36, 26, 24], coat: [122, 30, 34], trim: [226, 180, 84], vest: [70, 40, 38], trousers: [62, 50, 48], hat: [124, 30, 34], build: [1.06, 1.08, 1.02], ..l },
+        "doomguard1" | "doomguard2" => Look { pieces: &["head", "hands", "legs", "coat", "epaulettes", "cap", "spear"], skin: if n % 2 == 0 { [176, 120, 84] } else { [134, 86, 60] }, hair: [34, 26, 24], coat: [36, 48, 112], trim: [230, 184, 84], vest: [196, 150, 66], trousers: [70, 60, 58], hat: [206, 160, 70], build: [1.08, 1.10, 1.02], ..l },
+        "ozmar" => Look { pieces: &["head", "hands", "legs", "coat", "epaulettes", "beard", "hair_long", "crown"], skin: [190, 134, 98], hair: [72, 60, 56], coat: [132, 22, 34], trim: [238, 190, 84], vest: [228, 196, 120], shirt: [240, 230, 206], trousers: [84, 30, 44], head: [1.06, 1.04, 1.0], build: [1.22, 1.12, 1.04], ..l },
+        "nima" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "scarf", "quiver"], skin: [170, 114, 80], hair: [52, 36, 28], shirt: [196, 164, 112], trim: [60, 128, 122], trousers: [120, 96, 68], ..l },
+        "nara" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_long", "bandana", "quiver"], skin: [128, 82, 58], hair: [30, 24, 24], shirt: [108, 124, 84], trousers: [104, 84, 62], hat: [206, 168, 106], ..l },
+        "tarsa" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_long", "scarf", "sword"], skin: [178, 116, 80], hair: [36, 26, 26], shirt: [70, 54, 48], trim: [150, 32, 36], trousers: [60, 48, 46], ..l },
+        "azrak" => Look { pieces: &["head", "hands", "legs", "coat", "beard", "bandana", "sword"], skin: [150, 98, 70], hair: [26, 22, 24], coat: [44, 38, 42], trim: [216, 84, 36], vest: [110, 30, 28], shirt: [60, 50, 52], trousers: [46, 40, 44], hat: [120, 26, 28], build: [1.10, 1.12, 1.02], ..l },
+        "khezan" => Look { pieces: &["head", "hands", "legs", "coat", "hair_tied", "scarf", "sword"], skin: [132, 86, 62], hair: [28, 22, 22], coat: [84, 30, 32], trim: [196, 92, 44], vest: [50, 42, 44], trousers: [54, 46, 46], ..l },
+        "orren" => Look { pieces: &["head", "hands", "legs", "coat", "beard", "cap", "spear"], skin: [172, 118, 84], hair: [178, 170, 160], coat: [150, 132, 98], trim: [96, 130, 118], vest: [112, 96, 74], hat: [134, 116, 86], ..l },
+        "rokar" => Look { pieces: &["head", "hands", "legs", "coat", "hair_tied", "beard", "satchel"], skin: [124, 80, 56], hair: [210, 204, 196], coat: [86, 118, 112], trim: [222, 186, 110], vest: [160, 132, 88], ..l },
+        "bulan" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_long", "beard", "bandana"], skin: [188, 132, 98], hair: [48, 34, 28], shirt: [214, 200, 174], trousers: [104, 78, 56], hat: [222, 212, 190], ..l },
+        "dargan" => Look { pieces: &["head", "hands", "legs", "coat", "hair_long", "beard"], skin: [160, 108, 78], hair: [196, 188, 180], coat: [112, 72, 48], trim: [214, 168, 84], vest: [146, 42, 40], trousers: [84, 66, 54], ..l },
+        "merek" => Look { pieces: &["head", "hands", "legs", "coat", "epaulettes", "beard", "cap"], skin: [140, 94, 68], hair: [40, 30, 28], coat: [92, 96, 104], trim: [180, 150, 92], vest: [120, 84, 54], hat: [104, 108, 116], ..l },
+        "risa" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_long", "scarf"], skin: [196, 140, 104], hair: [126, 60, 36], shirt: [92, 62, 48], trim: [44, 112, 118], trousers: [78, 64, 56], ..l },
+        "tharan" => Look { pieces: &["head", "hands", "legs", "shirt", "beard", "bandana"], skin: [150, 98, 72], hair: [150, 62, 34], shirt: [78, 58, 50], trousers: [58, 48, 46], hat: [60, 50, 48], ..l },
+        "vorn" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "beard"], skin: [122, 84, 64], hair: [30, 24, 24], shirt: [120, 40, 36], trousers: [56, 48, 50], ..l },
+        "kael" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "scarf"], skin: [172, 120, 90], hair: [216, 190, 130], shirt: [72, 84, 96], trim: [160, 50, 40], trousers: [70, 60, 58], ..l },
+        "cassel" => Look { hair: [52, 40, 36], skin: [184, 130, 96], ..l },
+        _ => l,
+    }
 }
 
 /// The Skyborn: each their own head, wings and talons, and what they wear. (Zephyr, Rook, Sable and the King as Jacob drew them.)
@@ -195,6 +226,8 @@ pub fn stature(k: Kin) -> (f32, [f32; 3]) {
         Kin::Falcon => (0.91, [1.02, 1.04, 1.0]),
         Kin::Owl => (0.90, [1.04, 1.06, 1.0]),
         Kin::Macaw => (0.89, [1.02, 1.04, 1.0]),
+        // (half as tall again as anybody, and then some)
+        Kin::HalfGiant => (1.74, [1.26, 1.40, 1.20]),
     }
 }
 
@@ -267,7 +300,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         let solid = solid_person(w, l.name, at, false);
         let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(l.yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) * stature(l.kin).0 });
         body::joints(w, root, n as f32 * 1.7);
-        people.push(Person { who: Who::Local(n as u8), root, solid, at, yaw: l.yaw, home: l.yaw });
+        people.push(Person { who: Who::Local(n as u16), root, solid, at, yaw: l.yaw, home: l.yaw });
     }
     let things = THINGS.iter().map(|t| {
         let (p, isle) = (Vec2::from(t.at), &ISLES[t.isle]);
@@ -305,6 +338,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         input.bind(name, Control::Pad(b));
     }
     g.update.add("conveyors", crate::sky::system);
+    g.update.add("the king's water", crate::doom::system);
     g.update.add("airs", crate::south::system);
     g.update.add("breezes", crate::outer::system);
     g.update.add("play", system);
@@ -820,7 +854,7 @@ fn frame(p: &mut Play, w: &mut World) {
 pub const STARTS: [(&str, &str, &str, Option<usize>); 4] = [
     ("Driftwood Isle", "East Sea", "A harbour village, a Marine fort and a mountain pass with a bad name", Some(0)),
     ("Sky Peak Island", "South Sea", "Eight peaks over the water, and the castle of the bird folk", Some(crate::sky::SKY)),
-    ("Doom Island", "West Sea", "The desert kingdom. Still being built", None),
+    ("Doom Island", "West Sea", "A desert kingdom with a greedy king, and half-giants in the quarry under his castle", Some(crate::doom::DOOM)),
     ("Frostbite Island", "North Sea", "Snow, ice and werebears. Still being built", None),
 ];
 
@@ -857,7 +891,7 @@ impl Play {
         self.yard = None;
         // (facing Bess, or the bench)
         let at = w.get::<Transform>(self.captain).map_or(self.docks[self.slip.0].0, |t| t.translation);
-        let to = if self.slip.1 { self.benches[self.slip.0] } else { LOCALS.iter().position(|l| l.part == "bess").map_or(at, |n| where_is(self, Who::Local(n as u8))) };
+        let to = if self.slip.1 { self.benches[self.slip.0] } else { LOCALS.iter().position(|l| l.part == "bess").map_or(at, |n| where_is(self, Who::Local(n as u16))) };
         self.camera_behind(w, heading((to - at).truncate()));
     }
 
@@ -867,6 +901,7 @@ impl Play {
         self.go(w, dock, yaw);
         self.isle = isle;
         if isle == crate::sky::SKY { self.story.note("sky_start") }
+        if isle == crate::doom::DOOM { self.story.note("doom_start") }
         let news = self.story.class.map_or(ISLES[isle].name.to_string(), |c| format!("{}. Fair winds, {}", ISLES[isle].name, c.name()));
         self.story.news = Some((news, 0.0));
     }

@@ -1567,3 +1567,217 @@ Creeper Moss: Keep to the causeway. If it squelches, that's the path. If it burp
 == bench_no
 Workbench: Saws, chisels, and half a little ship. You know which end of a hammer to hold, and that's about all. Bess Oakum at Port Halcyon could build you a ship.
 -> end
+
+// ---- Doom Island, in the West Sea ----
+
+== samira_new
+Samira: Off the boat, and thirsty already? Here. Last sip in the flask. No, take it, I've had mine.
+Samira: There used to be water running in the channel over there. The king sealed it. Now every barrel goes up to his castle, and we buy it back from him by the cup.
+* Who can open it again? -> samira_who
+* That's not my fight. -> end
+
+== samira_who
+Samira: The half-giants built it. Ashen Heights, west across the sand, under the castle. They're dry too, and they don't talk to us much these days. They might talk to you.
+* I'll ask them. -> samira_yes
+* Maybe later. -> end
+
+== samira_yes
+Samira: Then here's the flask back with something in it, when you've done it. Follow the dry channel or follow the road. They both get there. [set spring]
+-> end
+
+== samira_wait
+Samira: Still dry. I check it every morning, like a fool.
+-> end
+
+== samira_done
+Samira: Listen to that. No, listen. I'd forgotten it makes a noise. [set spring_done]
+Samira: Somebody rang the harbour bell and somebody up at the quarry answered with a hammer. First time in years. Here, we took up a collection.
+-> end
+
+== samira_after
+Samira: The children won't get out of the cistern. I've stopped trying. Drink? It's free.
+-> end
+
+== goltan
+Captain Goltan: I trade along this coast. Used to be by land too, but the dunes have closed in on the old paths. I'll buy your fish, if you've any: nothing keeps out here, so bring it fresh.
+-> end
+
+== zara
+Zara: Old coins, carved stones and charts of forgotten ruins. The best of it came out of the sand by the oasis. Do you see this mark, one wave over another? It's on everything down there.
+-> end
+
+== barek
+Barek: The sand gets into every joint. A good blade needs a careful hand, and a good smith needs iron, and the iron comes from the quarry. So when the quarry goes thirsty, I go hungry.
+-> end
+
+== sahir
+Sahir: The king's seal commands this ridge. You may look. You may even walk in and bow. But I've counted the spoons, and I know your face now.
+-> end
+
+== doomguard1
+The royal guard: Every barrel goes to the castle. Anyone who opens the old sluice answers to the king.
+-> end
+
+== doomguard2
+The royal guard: I've a cousin in the harbour. She doesn't write any more.
+-> end
+
+== ozmar
+King Ozmar: You've crossed my desert to stand on my carpet. So. You'll have seen my fountain. It runs day and night. My father could never afford that.
+* People are going thirsty. -> ozmar_thirst
+* Very handsome, your majesty. -> ozmar_flatter
+
+== ozmar_thirst
+King Ozmar: People are going CAREFULLY. Before me they spilled it, they bathed goats in it. I've taught this island the price of water. They ought to thank me.
+-> end
+
+== ozmar_flatter
+King Ozmar: Isn't it? They say the sound of it keeps the guards awake. Good. That's what guards are for.
+-> end
+
+== ozmar_after
+King Ozmar: My fountain's down to a dribble. My cellars are down to forty barrels! Somebody's been at the sluice, and when I find out who has a wheel with two waves on it, I shall be extremely loud.
+-> end
+
+== nima
+Nima: The tracks lead up toward the northern canyons. A cart, heavy, with something of the king's on it. The wind may bury them before dusk.
+Nima: There's two waves cut in this arch, and they point west, to the quarry. My grandmother said that was the way the water went.
+-> end
+
+== nara
+Nara: Stay on the lee side of the arch. There's a sandstorm gathering up near the ridges. I can guide a sailor over dry land, but I can't make them listen.
+-> end
+
+== tarsa
+Tarsa: Hands where I can see them. Lovely. You're not the king's, then, they never come this far without a parade.
+-> end
+
+== tarsa_wheel
+Tarsa: This? Off the royal cart. Brass, heavy, two little waves on it. We've been using it to roll cheese. What's it to you?
+* It opens the channels at the oasis. -> tarsa_give
+* Nothing. Carry on. -> end
+
+== tarsa_give
+Tarsa: Does it, now. And then the harbour drinks, and the giants drink, and his majesty doesn't.
+Tarsa: I've been robbing that man for six years and I never once thought of that. Take it. Go on. I want to hear him from here. [set wheel]
+-> end
+
+== tarsa_after
+Tarsa: We heard him from here. All of us. Khezan cried laughing. You ever want a job, sailor, you know where the red tents are.
+-> end
+
+== azrak
+Azrak: The desert belongs to the ash, not the sea. You will find no welcome here. You'll find tea, because Tarsa insists, but no welcome.
+-> end
+
+== khezan
+Khezan: The ash is our banner. Do not cross the canyon without permission. All right, you've crossed it. Don't do it again without permission.
+-> end
+
+== orren
+Orren: Nobody passes the old stones without proving their intentions. Yours seem to be mostly walking about. Mind the lilies.
+-> end
+
+== rokar
+Rokar: I watch the old temple. These markings tell of two rivers flowing from one spring. Look for the two waves before you go turning anything.
+-> end
+
+== bulan
+Bulan: Careful. You're small, and I'm carrying a wall.
+-> end
+
+== bulan_waves
+Bulan: The channels? My grandfather cut those. Two of them, out of one spring under the oasis: one for the harbour, one for us. Same size. He was very proud of that.
+Bulan: There's a spindle down there, by the pool. It wants its wheel. Brass, with two waves on it. The king had it carted off, and the cart never arrived.
+* Where did the cart go? -> bulan_cart
+* I'll find it. -> bulan_go
+
+== bulan_cart
+Bulan: North. Into the red canyons. Raiders have a big camp up there, you can't miss it. They don't miss much either.
+-> bulan_go
+
+== bulan_go
+Bulan: Find the wheel with two waves on it. And if you turn that spindle, sailor, turn it all the way. Both channels. That's the whole point of it. [set waves]
+-> end
+
+== bulan_after
+Bulan: Hear that? That's my grandfather, that is.
+-> end
+
+== dargan
+Chief Dargan: Welcome to Ashen Heights. Our ancestors cut their homes from this mountain. The king builds his walls out of it and has never once said thank you.
+Chief Dargan: He's taken the water from us and the harbour both. Then he lets each of us think the other one's drinking it.
+-> end
+
+== dargan_after
+Chief Dargan: The fishers sent up a basket of fish this morning. We've sent them down a bench. It's rather a big bench. It's the thought.
+-> end
+
+== merek
+Merek: I guard the gate, not the king's orders. Pass peacefully and you are welcome. Tharan keeps the forge hot, over by the road.
+-> end
+
+== risa
+Risa: A ship, a horizon and a captain worth following. That is all I ask of the world. Have you got a ship with a high ceiling?
+-> end
+
+== tharan
+Tharan: These stones hold the mountain's heat. Work with patience or you'll ruin the metal. Work without water and you'll ruin the smith.
+-> end
+
+== vorn
+Vorn: You stand in a forge's shadow, little sailor. Do not mistake silence for surrender.
+-> end
+
+== kael
+Kael: I have no taste for sailors who make promises they cannot keep. So don't promise me anything, and we'll get along.
+-> end
+
+== cassel_new
+Lieutenant Cassel: We can keep the peace at the docks. That's all we can do. The king says there's no water order, it's just a dry year, and I've nothing on paper that says otherwise.
+* Is there an order? -> cassel_ask
+* Good luck with that. -> end
+
+== cassel_ask
+Lieutenant Cassel: Nailed up by his own gate, I'm told, seal and all. My people can't set foot on the ridge. You could. Copy it down, word for word, and bring it to me. [set decree]
+-> end
+
+== cassel_wait
+Lieutenant Cassel: It's on a board by the castle gate. Word for word, mind. And do try not to look as if you're writing.
+-> end
+
+== cassel_done
+Lieutenant Cassel: "All springs, wells, cisterns and RAIN." He's claimed the rain. Oh, this is going straight to High Concord. [set decree_done]
+Lieutenant Cassel: It'll be months before they answer. But he'll know it's on its way, and he'll be a good deal more careful. Here, out of the outpost's box.
+-> end
+
+== cassel_after
+Lieutenant Cassel: He's sent us a letter about it. Four pages. He's underlined "rain".
+-> end
+
+== guard35
+The gate guard: Marine outpost. Highest gate on the island that hasn't got a king behind it.
+-> end
+
+== marine35
+A marine: We get our water by ship. Nobody tells the lieutenant where it really comes from, and she's stopped asking why it's so cold.
+-> end
+
+== spindle
+A stone box: Two waves are cut in the front of it. A bronze spindle stands up out of the top.
+-> end
+
+== spindle_fit
+A stone box: The two waves on the wheel match the two waves on the stone. It drops onto the spindle as if it had never been away.
+A stone box: You lean on it. Nothing. You lean harder. Then something groans, a long way down, and both channels start to run. [set channels]
+-> end
+
+== order
+The king's order: BY ORDER OF KING OZMAR. All springs, wells, cisterns and RAIN upon this island are the property of the Crown.
+-> end
+
+== order_copy
+The king's order: BY ORDER OF KING OZMAR. All springs, wells, cisterns and RAIN upon this island are the property of the Crown. Water may be bought at the castle gate. Complaining is extra.
+The king's order: You copy it down, seal and all, while Sahir pretends to look at a cloud. [set order_read]
+-> end
+

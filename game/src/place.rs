@@ -391,7 +391,7 @@ impl Ready {
         let mut tufts = Vec::new();
         let across = isle.size * if isle.kind == Kind::Peaks { 0.86 } else if crate::outer::ours(isle.kind) { 0.90 } else { 0.72 };
         let tries = ((if low { 110_000.0 } else { 300_000.0 }) * (across / 317.0).powi(2)) as i32;
-        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Shellback { 6.0 } else if isle.kind == Kind::Cutlass { 16.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
+        let most = if isle.kind == Kind::Cinder { 9.0 } else if isle.kind == Kind::Driftwood { 24.0 } else if isle.kind == Kind::Sawtooth { 7.0 } else if isle.kind == Kind::Ribs { 0.0 } else if isle.kind == Kind::Doom { 14.0 } else if isle.kind == Kind::Shellback { 6.0 } else if isle.kind == Kind::Cutlass { 16.0 } else if isle.kind == Kind::Brine { 30.0 } else { 90.0 };
         for i in 0..if isle.kind == Kind::Concord { 0 } else { tries.min(if low { 260_000 } else { 800_000 }) } {
             let q = (Vec2::new(hash(i, 1, 50), hash(i, 2, 50)) - 0.5) * across;
             // (cheapest questions first)
@@ -518,7 +518,7 @@ pub struct Kit {
 type Tint = Option<Kind>;
 
 fn tint(k: Kind) -> Tint {
-    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder | Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie | Kind::Wrecks).then_some(k)
+    matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder | Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie | Kind::Wrecks | Kind::Doom).then_some(k)
 }
 
 /// A surface's colour on one of them, and how rough it is.
@@ -652,6 +652,16 @@ fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
         (Kind::Peaks, Surface::Terracotta) => [1.20, 0.72, 0.56, 0.75],
         (Kind::Peaks, Surface::PaleStone) => [1.18, 1.10, 0.96, 0.8],
         (Kind::Peaks, Surface::Glass) => [0.34, 0.86, 0.98, 0.12],
+        // sandstone, whitewash, the king's crimson, the Marines' blue
+        (Kind::Doom, Surface::PaleStone) => [0.66, 0.42, 0.23, 0.95],
+        (Kind::Doom, Surface::Stone) => [0.78, 0.52, 0.32, 0.95],
+        (Kind::Doom, Surface::Plaster) => [1.10, 1.05, 0.96, 0.95],
+        (Kind::Doom, Surface::Snow) => [0.52, 0.045, 0.04, 0.95],
+        (Kind::Doom, Surface::Awning) => [1.15, 0.52, 0.38, 0.95],
+        (Kind::Doom, Surface::Slate) => [0.30, 0.56, 1.35, 0.8],
+        (Kind::Doom, Surface::Shutter) => [0.16, 0.34, 0.52, 0.8],
+        (Kind::Doom, Surface::Rock) => [1.18, 0.74, 0.50, 0.95],
+        (Kind::Doom, Surface::Glass) => [0.14, 0.62, 0.66, 0.06],
         (Kind::Caps, Surface::Slate) => [0.92, 0.52, 1.30, 0.42],
         (Kind::Caps, Surface::Plaster) => [1.04, 0.96, 0.82, 0.8],
         (Kind::Caps, Surface::Frame) => [1.0, 0.88, 0.76, 0.8],

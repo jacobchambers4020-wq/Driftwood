@@ -185,6 +185,7 @@ impl Land {
             Kind::Loft => ([v(0.86, 0.78, 0.6), v(0.94, 0.88, 0.72)], [v(0.34, 0.5, 0.2), v(0.58, 0.64, 0.3)], [v(0.5, 0.42, 0.34), v(0.76, 0.66, 0.52)]),
             Kind::Autumn => ([v(0.8, 0.7, 0.54), v(0.9, 0.82, 0.66)], [v(0.46, 0.4, 0.16), v(0.7, 0.52, 0.22)], [v(0.42, 0.34, 0.28), v(0.62, 0.52, 0.42)]),
             Kind::Magpie => ([v(0.78, 0.72, 0.64), v(0.88, 0.83, 0.75)], [v(0.26, 0.38, 0.24), v(0.46, 0.52, 0.34)], [v(0.28, 0.27, 0.3), v(0.5, 0.48, 0.5)]),
+            Kind::Doom => ([v(0.89, 0.71, 0.46), v(0.97, 0.83, 0.60)], [v(0.87, 0.68, 0.43), v(0.96, 0.81, 0.57)], [v(0.58, 0.43, 0.30), v(0.82, 0.65, 0.47)]),
             Kind::Wrecks => ([v(0.20, 0.17, 0.13), v(0.28, 0.23, 0.17)], [v(0.18, 0.18, 0.12), v(0.26, 0.24, 0.15)], [v(0.16, 0.14, 0.11), v(0.24, 0.20, 0.15)]),
             Kind::Peaks => ([v(0.84, 0.74, 0.56), v(0.93, 0.85, 0.68)], [v(0.26, 0.44, 0.15), v(0.47, 0.58, 0.24)], [v(0.46, 0.41, 0.34), v(0.72, 0.64, 0.53)]),
             Kind::Driftwood => ([v(0.86, 0.75, 0.55), v(0.93, 0.85, 0.68)], [v(0.27, 0.40, 0.15), v(0.50, 0.56, 0.24)], [v(0.40, 0.25, 0.19), v(0.66, 0.46, 0.35)]),
@@ -315,6 +316,9 @@ impl Land {
                 c *= 0.92 + 0.10 * ripple;
                 c = c.lerp(v(0.52, 0.50, 0.28) * (0.8 + 0.3 * grain), smooth(0.62, 0.72, fbm(p / 15.0, 87)) * 0.6 * smooth(2.4, 3.4, h));
             }
+            Kind::Doom => {
+                c = crate::doom::colour(p, h, steep, c, broad, fine, grain).lerp(dirt * 1.16, (1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)) * smooth(28.0, 34.0, p.distance(crate::doom::HARBOR)) * 0.75);
+            }
             Kind::Shellback => {
                 // the plates: tortoiseshell, each its own, rings of growth round it, moss in the grooves
                 let t = crate::more::dome(p);
@@ -338,7 +342,7 @@ impl Land {
         c = c.lerp(dirt * (0.86 + 0.24 * grain), crate::camps::worn(self.isle, p));
         // wet sand at the water's edge, and dark water plants below
         c *= 1.0 - 0.32 * (1.0 - smooth(0.1, 0.55, h));
-        let deep = if kind == Kind::Lantern && p.length() < 160.0 || kind == Kind::Hollow && p.length() < 90.0 { 0.0 } else if kind == Kind::Tangle { 0.5 * smooth(0.0, -1.5, h) } else { smooth(-1.5, -7.0, h) * 0.7 };
+        let deep = if kind == Kind::Lantern && p.length() < 160.0 || kind == Kind::Hollow && p.length() < 90.0 || kind == Kind::Doom && p.distance(crate::doom::POOL.0) < 60.0 { 0.0 } else if kind == Kind::Tangle { 0.5 * smooth(0.0, -1.5, h) } else { smooth(-1.5, -7.0, h) * 0.7 };
         c.lerp(v(0.20, 0.36, 0.30), deep).clamp(Vec3::ZERO, Vec3::ONE)
     }
 }

@@ -26,10 +26,18 @@ pub const ALONGSIDE: f32 = 75.0;
 /// Whether a place is on the map at all.
 #[cfg(test)]
 pub fn inside(p: Vec2) -> bool {
-    (p - EDGE.0).abs().cmple(EDGE.1).all()
+    past(p).is_none()
 }
 
-const EDGE: (Vec2, Vec2) = (Vec2::new(-600.0, -12000.0), Vec2::new(11600.0, 21700.0));
+/// (the East Sea and the South, one over the other; and the West, beside the East)
+const EDGE: [(Vec2, Vec2); 2] = [(Vec2::new(-600.0, -12000.0), Vec2::new(11600.0, 21700.0)), (Vec2::new(-24900.0, -2100.0), Vec2::new(13900.0, 10300.0))];
+
+/// Off the edge of the map: which way is back.
+fn past(p: Vec2) -> Option<Vec2> {
+    let off = |(mid, far): (Vec2, Vec2)| ((p - mid).abs() - far).max(Vec2::ZERO).length();
+    let e = EDGE.into_iter().min_by(|a, b| off(*a).total_cmp(&off(*b)))?;
+    (off(e) > 0.0).then(|| (p.clamp(e.0 - e.1 + 200.0, e.0 + e.1 - 200.0) - p).normalize_or_zero())
+}
 
 /// At the wheel.
 #[derive(Clone, Debug)]
@@ -323,10 +331,7 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
     let mut turn = h.rudder * COMES_ROUND[hull] * (0.34 + 0.66 * (h.speed.abs() / TOP[hull]).min(1.0));
     // a rough sea shoves her about, first one way and then the other
     turn += crate::sea::rough(w) * SHOVE * if navigator { 0.2 } else { 1.0 } * ((t * 0.31).sin() + 0.6 * (t * 0.83 + 1.3).sin()) * (h.speed.abs() / TOP[hull]).min(1.0);
-    let mut out = None;
-    if (h.at - EDGE.0).abs().cmpgt(EDGE.1).any() {
-        out = Some((EDGE.0 - h.at).normalize_or_zero());
-    }
+    let out = past(h.at);
     h.think -= dt;
     if let Some(off) = soon.or(out) {
         if h.clear > 4.0 || h.think < 0.0 {

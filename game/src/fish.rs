@@ -39,7 +39,7 @@ pub const KINDS: [Kind; 6] = [
 ];
 
 /// How common each kind is by each isle, and out in the open sea.
-const WATERS: [[f32; 6]; 35] = [
+const WATERS: [[f32; 6]; 36] = [
     [6.0, 3.0, 2.0, 1.0, 0.0, 0.3],
     [7.0, 1.0, 1.0, 3.0, 0.0, 0.3],
     [2.0, 1.0, 6.0, 1.0, 1.0, 0.4],
@@ -75,11 +75,12 @@ const WATERS: [[f32; 6]; 35] = [
     [4.0, 1.0, 4.0, 5.0, 1.0, 0.5],
     [3.0, 3.0, 3.0, 3.0, 3.0, 0.9],
     [2.0, 3.0, 5.0, 3.0, 5.0, 1.0],
+    [3.0, 5.0, 2.0, 2.0, 4.0, 0.5],
 ];
 const OPEN: [f32; 6] = [1.0, 0.0, 1.0, 5.0, 4.0, 1.0];
 
 /// Who'll buy a catch, one on every isle (the fisher on Driftwood besides).
-const BUYERS: [&str; 34] = ["nan", "tolly", "shale", "quill", "quay", "dory", "dot", "tack", "annie", "nacre", "tolling", "pinch", "marrow", "scupper", "tide", "hana", "morel", "kellan", "tether", "twig", "nugget", "rill", "bale", "static", "trill", "shard", "simmer", "sencha", "plinth", "drizzle", "ballast", "windfall", "bauble", "splinter"];
+const BUYERS: [&str; 35] = ["nan", "tolly", "shale", "quill", "quay", "dory", "dot", "tack", "annie", "nacre", "tolling", "pinch", "marrow", "scupper", "tide", "hana", "morel", "kellan", "tether", "twig", "nugget", "rill", "bale", "static", "trill", "shard", "simmer", "sencha", "plinth", "drizzle", "ballast", "windfall", "bauble", "splinter", "goltan"];
 
 /// What's been caught.
 #[derive(Clone, Debug, Default, PartialEq)]

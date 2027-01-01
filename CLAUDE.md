@@ -153,6 +153,15 @@ The archived source packages and art (some still pending GitHub upload) are prio
   `Place::turned` (turned leaves) or `Place::crown`. Bones outside Ribhaven and Cutlass Cay are built in `Surface::Snow` through `camps::bony`,
   which hands them to `Place::bones` with the old-bone picture (needs `p.bony = true` first).
 - An isle whose ground, buildings or trees change needs its laptop ground baked again (`BAKE_ISLE`).
+- **The West Sea and Doom Island** (Jacob, Dec 31, 2026: "start working on the West Blue"): isle 35, the West Sea's starter island, west of the
+  Wild Water, which has a stretch running north to south too (`weather.rs`'s `west`, `belt`, `wild`; `sail.rs`'s `EDGE` is two boxes).
+  `doom.rs` is its shape, colours, castle, quarry village, oasis, market, raiders' camp, arch and aqueducts, laid out as in Jacob's own
+  drawing and browser version (check changes to the layout with him). Its people are his (`play.rs`'s `desert` has their clothes);
+  the half-giants are `Kin::HalfGiant`. The aqueducts are dry until the story's `channels`. Anything laid over the land with `max` must be
+  above 0.01 there, or the seabed comes up to sea level.
+- `Who::Local` is a `u16`: there are more than 256 townspeople.
+- `blender/low.py` takes away a shirt's hidden lining before thinning it (`unlined`), or it comes through the cloth. The people's models
+  face inward: the game draws both sides.
 - **The sea is flat** (`place.rs`: `round: 0.0`): the engine bends it from the middle of the map, which laid it 7 m too low in the South Sea.
 - **Old Shellback swims** (Jacob, Dec 29, 2026: "make that move around so you can find it in different spots"): `roam.rs`. It goes to and fro along
   `WAY` at 9 m/s, everything on it with it, and lies still while it's the isle you're nearest, or you or your ship are within 900 m. An isle's

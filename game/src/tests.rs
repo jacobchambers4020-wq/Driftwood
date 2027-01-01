@@ -298,17 +298,17 @@ fn each_isle_has_the_folk_it_should() {
             kin.extend([Who::Dockmaster, Who::Vale, Who::Merchant, Who::Sailor, Who::Fisher, Who::Marine].map(Who::kin));
         }
         let (dry, wet) = (kin.contains(&Kin::Human), kin.iter().any(|k| *k != Kin::Human));
-        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk | Folk::Skyborn => (false, true), Folk::Both | Folk::Winged => (true, true) }, "isle {n}: {kin:?}");
+        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk | Folk::Skyborn => (false, true), Folk::Both | Folk::Winged | Folk::Giants => (true, true) }, "isle {n}: {kin:?}");
         kinds.extend(kin);
     }
-    assert_eq!(kinds.len(), 13, "people, six kinds of fish folk, and six of bird folk");
+    assert_eq!(kinds.len(), 14, "people, half-giants, six kinds of fish folk, and six of bird folk");
 }
 
 #[test]
 fn everybody_has_something_to_say() {
     for n in 0..crate::story::LOCALS.len() {
         let mut s = crate::story::Story::new();
-        s.start(Who::Local(n as u8));
+        s.start(Who::Local(n as u16));
         assert!(s.talking() && !s.line.1.is_empty(), "{}", crate::story::LOCALS[n].name);
     }
 }
@@ -332,7 +332,7 @@ fn visit(g: &mut Game, who: Who) {
 }
 
 fn local(part: &str) -> Who {
-    Who::Local(crate::story::LOCALS.iter().position(|l| l.part == part).unwrap() as u8)
+    Who::Local(crate::story::LOCALS.iter().position(|l| l.part == part).unwrap() as u16)
 }
 
 fn has(g: &Game, flag: &str) -> bool {
@@ -1502,13 +1502,13 @@ fn sky_peak_can_be_begun_on_and_its_quests_played_to_the_end() {
     g.world.resource_mut::<Play>().unwrap().choosing = Some(0);
     tap(&mut g, K::Digit3);
     assert!(play(&g).starting.is_some());
-    tap(&mut g, K::Digit3);
-    assert!(play(&g).starting.is_some(), "Doom Island isn't built: it can't be begun on");
+    tap(&mut g, K::Digit4);
+    assert!(play(&g).starting.is_some(), "Frostbite Island isn't built: it can't be begun on");
     tap(&mut g, K::Digit2);
     wait(&mut g, 0.6);
     assert!(play(&g).isle == SKY && play(&g).starting.is_none() && (at(&g).z - 0.9 - DECK).abs() < 0.2, "on Crown Peak's pier: {:?}", at(&g));
     let mid = crate::isles::ISLES[SKY].at();
-    let local = |part: &str| Who::Local(crate::story::LOCALS.iter().position(|l| l.part == part).unwrap() as u8);
+    let local = |part: &str| Who::Local(crate::story::LOCALS.iter().position(|l| l.part == part).unwrap() as u16);
     let spot = |g: &Game, part: &str| where_is(play(g), local(part)).truncate();
     assert_eq!(play(&g).story.goal().2, Some(local("zephyr")));
     walk(&mut g, &[mid + Vec2::new(0.0, -152.0)], 1.5);
@@ -1581,6 +1581,41 @@ fn sky_peak_can_be_begun_on_and_its_quests_played_to_the_end() {
     assert!(crate::save::read(&mut h.world, &text));
     wait(&mut h, 0.6);
     assert!(play(&h).isle == SKY && play(&h).story.has("sky_start") && play(&h).story.coins == 198);
+}
+
+#[test]
+fn doom_island_can_be_begun_on_and_its_quests_played_to_the_end() {
+    use crate::doom::{DOOM, HARBOR, RIDGE};
+    let (mut g, _) = new();
+    g.world.resource_mut::<Play>().unwrap().choosing = Some(0);
+    tap(&mut g, K::Digit1);
+    tap(&mut g, K::Digit3);
+    wait(&mut g, 0.6);
+    assert!(play(&g).isle == DOOM && play(&g).starting.is_none() && has(&g, "doom_start") && (at(&g).z - 0.9 - DECK).abs() < 0.2, "on the harbour's pier: {:?}", at(&g));
+    let mid = crate::isles::ISLES[DOOM].at();
+    let q = |x: f32, y: f32| mid + Vec2::new(x, y);
+    // up the pier, through the market, and every step of the king's road on foot, to his throne
+    walk(&mut g, &[q(372.0, -190.0), q(352.0, -190.0), HARBOR + mid], 1.6);
+    let road: Vec<Vec2> = crate::isles::ISLES[DOOM].roads[0].iter().skip(3).map(|p| p.truncate() + mid).collect();
+    walk(&mut g, &road, 2.2);
+    walk(&mut g, &[q(-190.0, 190.0), q(-190.0, 222.0), q(-190.0, 250.3)], 0.9);
+    assert!((at(&g).z - 0.9 - RIDGE - crate::doom::FLOOR).abs() < 1.5, "before the throne: {:?}", at(&g));
+    talk(&mut g, local("ozmar"));
+    // his two quests
+    for (part, flag) in [("samira", "spring"), ("bulan", "waves"), ("tarsa", "wheel")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    let thing = |model: &str| Who::Thing(crate::story::THINGS.iter().position(|t| t.model == model).unwrap() as u8);
+    visit(&mut g, thing("spindle"));
+    assert!(has(&g, "channels"), "the wheel's on");
+    for (part, flag) in [("samira", "spring_done"), ("cassel", "decree")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    visit(&mut g, thing("order"));
+    visit(&mut g, local("cassel"));
+    assert!(done(&g, "spring") && done(&g, "decree") && play(&g).story.coins == 140, "{}", play(&g).story.coins);
 }
 
 #[test]

@@ -16,16 +16,24 @@ fn down(p: Vec2) -> f32 {
     p.y + 60.0 * (p.x / 310.0).sin()
 }
 
+/// How far to the west, the same way; and how much a place is west of the East Sea, not south of it.
+fn west(p: Vec2) -> (f32, f32) {
+    (p.x + 60.0 * (p.y / 310.0).sin(), smooth(-12300.0, -12500.0, p.x))
+}
+
 /// How far into the Calm Belt a place is, either side of it (0 out of it, 1 well in): no wind blows there.
 pub fn belt(p: Vec2) -> f32 {
-    let y = down(p);
-    (smooth(-8600.0, -8880.0, y) * smooth(-10040.0, -9760.0, y)).max(smooth(-12760.0, -13040.0, y) * smooth(-14480.0, -14200.0, y))
+    let (y, (x, w)) = (down(p), west(p));
+    let south = (smooth(-8600.0, -8880.0, y) * smooth(-10040.0, -9760.0, y)).max(smooth(-12760.0, -13040.0, y) * smooth(-14480.0, -14200.0, y));
+    // (between the East Sea and the West it runs north and south)
+    let side = (smooth(-12400.0, -12680.0, x) * smooth(-13840.0, -13560.0, x)).max(smooth(-16560.0, -16840.0, x) * smooth(-18280.0, -18000.0, x));
+    south * (1.0 - w) + side * w
 }
 
 /// How far into the Wild Water, between the two.
 pub fn wild(p: Vec2) -> f32 {
-    let y = down(p);
-    smooth(-9760.0, -10040.0, y) * smooth(-13040.0, -12760.0, y)
+    let (y, (x, w)) = (down(p), west(p));
+    smooth(-9760.0, -10040.0, y) * smooth(-13040.0, -12760.0, y) * (1.0 - w) + smooth(-13560.0, -13840.0, x) * smooth(-16840.0, -16560.0, x) * w
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

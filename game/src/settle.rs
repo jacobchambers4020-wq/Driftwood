@@ -36,6 +36,7 @@ pub fn settle(land: &Land) -> Place {
         Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie => crate::outer::build(&mut p, land),
         Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::build(&mut p, land),
         Kind::Wrecks => crate::camps::flotsam(&mut p, land),
+        Kind::Doom => crate::doom::build(&mut p, land),
         Kind::Driftwood => {}
     }
     if land.isle.kind != Kind::Driftwood { crate::camps::build(&mut p, land) }

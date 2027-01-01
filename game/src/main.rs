@@ -28,6 +28,7 @@ mod ship;
 mod sky;
 mod towns;
 mod south;
+mod doom;
 mod outer;
 mod camps;
 mod wilds;
@@ -136,7 +137,8 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
 
 fn dress(g: &mut Game, r: &mut hearth_render::Renderer, lands: &[Land], places: Vec<Place>) -> Result<(), String> {
     place::draw(places, &mut g.world, r, lands)?;
-    play::dress(&mut g.world, r)
+    play::dress(&mut g.world, r)?;
+    doom::dress(&mut g.world, r, &lands[doom::DOOM])
 }
 
 /// Pictures of the game: the start as it's played, then the captain stood about the island.
@@ -290,6 +292,25 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("seacave", 18, [-238.0, 214.0], 0.0, 200.0, 4.0, 10.0, ""),
         ("belttop", 18, [0.0, -60.0], 0.0, 180.0, 24.0, 12.0, ""),
         ("starts", 0, [0.0, -101.0], 0.0, 158.0, 3.0, 4.0, "S"),
+        ("doomsea", 35, [470.0, -420.0], 0.0, 42.0, 4.0, 70.0, ""),
+        ("doompier", 35, [400.0, -190.0], 90.0, 84.0, 6.0, 5.0, ""),
+        ("doommarket", 35, [322.0, -190.0], 90.0, 84.0, 9.0, 10.0, ""),
+        ("doomwalls", 35, [-196.0, 128.0], 0.0, 4.0, -6.0, 16.0, ""),
+        ("doomcourt", 35, [-190.0, 184.0], 0.0, 6.0, 2.0, 14.0, ""),
+        ("doomhall", 35, [-190.0, 232.0], 0.0, 0.0, 6.0, 8.0, ""),
+        ("doomheights", 35, [-318.0, -98.0], 0.0, 6.0, 2.0, 16.0, ""),
+        ("doomoasis", 35, [-44.0, -246.0], 0.0, -10.0, 10.0, 18.0, ""),
+        ("doomarch", 35, [66.0, 2.0], 45.0, 50.0, 2.0, 16.0, ""),
+        ("doomraiders", 35, [160.0, 206.0], 0.0, 2.0, 5.0, 16.0, ""),
+        ("doomoutpost", 35, [340.0, 8.0], 0.0, -4.0, 2.0, 18.0, ""),
+        ("doomking", 35, [-190.0, 247.6], 0.0, 4.0, 4.0, 3.2, ""),
+        ("doomguards", 35, [-190.0, 177.6], 0.0, 4.0, 4.0, 4.0, ""),
+        ("doomgiants", 35, [-322.0, -78.5], 20.0, 24.0, -4.0, 5.0, ""),
+        ("doomchief", 35, [-331.0, -43.5], 0.0, 8.0, -6.0, 4.0, ""),
+        ("doomfisher", 35, [355.6, -187.0], 90.0, 84.0, 6.0, 3.4, ""),
+        ("doomtarsa", 35, [163.0, 250.6], 0.0, 4.0, 2.0, 3.6, ""),
+        ("doomsluice", 35, [-29.0, -230.5], 0.0, 8.0, 8.0, 4.0, ""),
+        ("doomduct", 35, [150.0, -150.0], 0.0, 20.0, 4.0, 14.0, ""),
         ("kitesea", 19, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
         ("kitetown", 19, [0.0, -178.0], 0.0, 0.0, 8.0, 14.0, ""),
         ("nestsea", 20, [120.0, -330.0], 0.0, 18.0, 3.0, 60.0, ""),
@@ -486,7 +507,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
-            t.translation = Vec3::new(at[0], at[1], if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "airtemple" { drift::HIGH } else if name.starts_with("air") && name != "air5" { ground.clamp(-1.0, 30.0) + 1.0 } else if name == "crownhall" || name == "king" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
+            t.translation = Vec3::new(at[0], at[1], if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "airtemple" { drift::HIGH } else if name.starts_with("air") && name != "air5" { ground.clamp(-1.0, 30.0) + 1.0 } else if name == "crownhall" || name == "king" || name == "doomhall" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
         }
         if let Some(p) = g.world.resource_mut::<play::Play>() {
             p.yaw = yaw.to_radians();

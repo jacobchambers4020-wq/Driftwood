@@ -144,6 +144,8 @@ pub fn bare(k: K, q: Vec2) -> bool {
         K::Glass => fbm(q / 26.0, 2724) < 0.56,
         K::Magpie => q.distance(BAZAAR) < 46.0,
         K::Wrecks => true,
+        // (only by the water)
+        K::Doom => q.distance(crate::doom::POOL.0) > 74.0,
         _ => false,
     }
 }

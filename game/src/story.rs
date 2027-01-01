@@ -15,7 +15,7 @@ pub enum Who {
     Fisher,
     Marine,
     /// Somebody on one of the other isles (their number in `LOCALS`).
-    Local(u8),
+    Local(u16),
     /// Something lying about to be found (its number in `THINGS`).
     Thing(u8),
     /// The shipwright's bench by each pier.
@@ -80,6 +80,8 @@ pub enum Kin {
     Falcon,
     Raven,
     Macaw,
+    /// The half-giants of Ashen Heights.
+    HalfGiant,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,6 +93,8 @@ pub enum Folk {
     Winged,
     /// Only the Skyborn.
     Skyborn,
+    /// People and half-giants.
+    Giants,
 }
 
 /// Who lives on each isle.
@@ -104,6 +108,8 @@ pub fn folk(isle: usize) -> Folk {
         22 | 32 | 34 => Folk::Both,
         // Steamstair
         27 => Folk::FishFolk,
+        // Doom Island
+        35 => Folk::Giants,
         // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven, Cutlass Cay, Capstead
         0 | 4 | 6 | 12 | 13 | 14 | 17 => Folk::Both,
         // Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow, Old Shellback
@@ -142,7 +148,7 @@ pub struct Thing {
 
 const BOTTLES: u32 = 18;
 
-pub static THINGS: [Thing; 27] = [
+pub static THINGS: [Thing; 29] = [
     Thing { prompt: "Pick up the bottle", part: "letter1", isle: 0, at: [70.0, -108.0], z: None, yaw: 0.0, after: "", flag: "bottle1", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter2", isle: 1, at: [-60.0, -68.0], z: None, yaw: 0.7, after: "", flag: "bottle2", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter3", isle: 2, at: [-58.0, -304.0], z: None, yaw: 1.4, after: "", flag: "bottle3", model: "bottle" },
@@ -170,6 +176,8 @@ pub static THINGS: [Thing; 27] = [
     Thing { prompt: "Search the cave", part: "cave2", isle: 18, at: [-374.2, 39.7], z: Some(1.5), yaw: 0.0, after: "", flag: "cave2", model: "cave" },
     Thing { prompt: "Search the cave", part: "cave3", isle: 18, at: [129.5, 282.7], z: Some(1.5), yaw: 0.0, after: "", flag: "cave3", model: "cave" },
     Thing { prompt: "Search the cave", part: "cave4", isle: 18, at: [263.3, -121.2], z: Some(1.5), yaw: 0.0, after: "", flag: "cave4", model: "cave" },
+    Thing { prompt: "Fit the wheel on the spindle", part: "spindle_fit", isle: 35, at: [-30.0, -226.4], z: None, yaw: 0.0, after: "wheel", flag: "channels", model: "spindle" },
+    Thing { prompt: "Read the king's order", part: "order_copy", isle: 35, at: [-180.5, 155.4], z: None, yaw: 0.0, after: "decree", flag: "order_read", model: "order" },
 ];
 
 impl Thing {
@@ -188,7 +196,7 @@ impl Thing {
     }
 }
 
-pub static LOCALS: [Local; 209] = [
+pub static LOCALS: [Local; 234] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -402,6 +410,32 @@ pub static LOCALS: [Local; 209] = [
     Local { name: "Russet", part: "russet", isle: 32, at: [110.0, 1217.0], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Trinket", part: "trinket", isle: 33, at: [-273.5, 492.0], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Raven },
     Local { name: "Creeper Moss", part: "creeper", isle: 9, at: [355.4, 437.9], z: None, yaw: -2.40, like: Who::Fisher, kin: Kin::Eel },
+    // Doom Island (the people are Jacob's own, from the browser version and his drawing of them)
+    Local { name: "Samira", part: "samira", isle: 35, at: [352.0, -186.0], z: None, yaw: -1.57, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Captain Goltan", part: "goltan", isle: 35, at: [341.0, -196.5], z: None, yaw: -1.20, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Zara", part: "zara", isle: 35, at: [292.0, -200.5], z: None, yaw: -0.40, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Barek", part: "barek", isle: 35, at: [313.5, -181.5], z: None, yaw: 2.90, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Sahir", part: "sahir", isle: 35, at: [-184.2, 162.0], z: None, yaw: 3.00, like: Who::Marine, kin: Kin::Human },
+    Local { name: "the royal guard", part: "doomguard1", isle: 35, at: [-186.0, 183.0], z: None, yaw: 3.14, like: Who::Marine, kin: Kin::Human },
+    Local { name: "the royal guard", part: "doomguard2", isle: 35, at: [-194.0, 183.0], z: None, yaw: 3.14, like: Who::Marine, kin: Kin::Human },
+    Local { name: "King Ozmar", part: "ozmar", isle: 35, at: [-190.0, 251.3], z: Some(crate::doom::RIDGE + crate::doom::FLOOR + crate::doom::DAIS), yaw: 3.14, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Nima", part: "nima", isle: 35, at: [31.0, 27.0], z: None, yaw: 2.40, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Nara", part: "nara", isle: 35, at: [15.0, 30.0], z: None, yaw: -2.40, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Tarsa", part: "tarsa", isle: 35, at: [163.5, 254.5], z: None, yaw: 2.90, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Azrak", part: "azrak", isle: 35, at: [167.5, 263.0], z: None, yaw: 2.90, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Khezan", part: "khezan", isle: 35, at: [155.5, 222.0], z: None, yaw: 3.00, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Orren", part: "orren", isle: 35, at: [-22.0, -232.0], z: None, yaw: 2.80, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Rokar", part: "rokar", isle: 35, at: [-41.0, -231.0], z: None, yaw: -2.70, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Bulan the mason", part: "bulan", isle: 35, at: [-318.0, -72.0], z: None, yaw: 2.60, like: Who::Sailor, kin: Kin::HalfGiant },
+    Local { name: "Chief Dargan", part: "dargan", isle: 35, at: [-331.0, -38.0], z: None, yaw: 3.00, like: Who::Dockmaster, kin: Kin::HalfGiant },
+    Local { name: "Merek", part: "merek", isle: 35, at: [-303.0, -38.0], z: None, yaw: 3.00, like: Who::Sailor, kin: Kin::HalfGiant },
+    Local { name: "Risa", part: "risa", isle: 35, at: [-354.0, -74.0], z: None, yaw: -2.20, like: Who::Fisher, kin: Kin::HalfGiant },
+    Local { name: "Tharan", part: "tharan", isle: 35, at: [-366.8, -96.0], z: None, yaw: 0.00, like: Who::Sailor, kin: Kin::HalfGiant },
+    Local { name: "Vorn", part: "vorn", isle: 35, at: [-284.0, -66.0], z: None, yaw: -1.80, like: Who::Sailor, kin: Kin::HalfGiant },
+    Local { name: "Kael", part: "kael", isle: 35, at: [-347.0, -48.0], z: None, yaw: -2.60, like: Who::Sailor, kin: Kin::HalfGiant },
+    Local { name: "Lieutenant Cassel", part: "cassel", isle: 35, at: [343.0, 67.5], z: None, yaw: 3.10, like: Who::Vale, kin: Kin::Human },
+    Local { name: "the gate guard", part: "guard35", isle: 35, at: [349.0, 51.5], z: None, yaw: 3.00, like: Who::Marine, kin: Kin::Human },
+    Local { name: "a marine", part: "marine35", isle: 35, at: [350.5, 70.0], z: None, yaw: 2.60, like: Who::Marine, kin: Kin::Human },
 ];
 
 impl Who {
@@ -483,6 +517,9 @@ impl Story {
             Quest::new("feast", "A Feast That Won't Stay Down").objective("Ask Queenie Comb on Waxwell for a jar of the dark honey", "honey", 1).objective("Ask Old Bung on Rustholt for a keg of cider", "cider", 1).objective("Ask Mother Steep on Canebrake for her best tea", "tea", 1).objective("Ask Kilner Bo on Glasshaven for a bowl big enough", "bowl", 1).objective("Take it all up to Cook Updrift on Loftmoor", "feast_done", 1).reward("coins", 200),
             Quest::new("eye", "The Bird's Other Eye").in_order().objective("Ask after a big glass eye at Magpie Cross", "eye_got", 1).objective("Take it back to Elder Mossback on Stillwing", "eye_done", 1).reward("coins", 120),
             Quest::new("drift", "The Temple That Drifts").in_order().objective("Find the temple in the clouds, and be on the sea when it goes up", "aloft", 1).objective("Speak to Abbess Cirra", "feather", 1).reward("coins", 100),
+            // the West Sea's
+            Quest::new("spring", "Two Villages, One Spring").in_order().objective("Ask the half-giants of Ashen Heights about the dry channels", "waves", 1).objective("Get the brass wheel back from the raiders in the canyon", "wheel", 1).objective("Fit the wheel at the oasis", "channels", 1).objective("Tell Samira the water's running", "spring_done", 1).reward("coins", 90),
+            Quest::new("decree", "The King's Water Order").in_order().objective("Copy the king's order from the board by his gate", "order_read", 1).objective("Take the copy to Lieutenant Cassel", "decree_done", 1).reward("coins", 50),
             // (a shipwright's from the start)
             Quest::new("bench", "The Shipwright's Own").objective("Gather timber", "got_timber", NEEDS[0][0]).objective("Gather canvas", "got_canvas", NEEDS[0][1]).objective("Gather iron", "got_iron", NEEDS[0][2]).objective("Build a ship at the bench by the pier", "built", 1).reward("coins", 20),
         ];
@@ -590,6 +627,20 @@ impl Story {
             "sable" if has("caves_done") => "sable_after",
             "sable" if (1..=4).all(|n| self.has(&format!("cave{n}"))) => "sable_done",
             "sable" => "sable_wait",
+            "samira" if not("spring") => "samira_new",
+            "samira" if has("spring_done") => "samira_after",
+            "samira" if has("channels") => "samira_done",
+            "samira" => "samira_wait",
+            "bulan" if has("channels") => "bulan_after",
+            "bulan" if has("spring") && not("waves") => "bulan_waves",
+            "tarsa" if has("channels") => "tarsa_after",
+            "tarsa" if has("waves") && not("wheel") => "tarsa_wheel",
+            "cassel" if not("decree") => "cassel_new",
+            "cassel" if has("decree_done") => "cassel_after",
+            "cassel" if has("order_read") => "cassel_done",
+            "cassel" => "cassel_wait",
+            "ozmar" if has("channels") => "ozmar_after",
+            "dargan" if has("channels") => "dargan_after",
             "tack" if has("axle") && not("saw") => "tack_saw",
             "reyes" if has("saw") && not("boots") && not("hushed") => "reyes_lisle",
             _ => part,
@@ -739,7 +790,7 @@ impl Story {
 
     /// Who to go to (or what to find) for the next thing in a quest.
     fn target(&self, event: &str) -> Option<Who> {
-        let local = |part: &str| LOCALS.iter().position(|l| l.part == part).map(|n| Who::Local(n as u8));
+        let local = |part: &str| LOCALS.iter().position(|l| l.part == part).map(|n| Who::Local(n as u16));
         let thing = |model: &str| THINGS.iter().position(|t| t.model == model && t.wanted(self)).map(|n| Who::Thing(n as u8));
         match event {
             "receipt" => Some(Who::Vale),
@@ -780,6 +831,12 @@ impl Story {
             "gear_got" => local("bran"),
             "gear_done" => local("mira"),
             "caves_done" => local("sable"),
+            "waves" => local("bulan"),
+            "wheel" => local("tarsa"),
+            "channels" => thing("spindle"),
+            "spring_done" => local("samira"),
+            "order_read" => thing("order"),
+            "decree_done" => local("cassel"),
             // (the letters are for finding)
             _ => None,
         }
@@ -796,9 +853,16 @@ impl Story {
         }
         if self.has("sky_start") {
             // (begun in the South Sea)
-            if !self.has("south") { return ("Sky Peak Island".into(), "Talk to Zephyr on the dock".into(), LOCALS.iter().position(|l| l.part == "zephyr").map(|n| Who::Local(n as u8))) }
-            if self.has("audience") && !self.has("gear") { return ("Sky Peak Island".into(), "Ask King Aeron if there's anything you can do".into(), LOCALS.iter().position(|l| l.part == "aeron").map(|n| Who::Local(n as u8))) }
+            if !self.has("south") { return ("Sky Peak Island".into(), "Talk to Zephyr on the dock".into(), LOCALS.iter().position(|l| l.part == "zephyr").map(|n| Who::Local(n as u16))) }
+            if self.has("audience") && !self.has("gear") { return ("Sky Peak Island".into(), "Ask King Aeron if there's anything you can do".into(), LOCALS.iter().position(|l| l.part == "aeron").map(|n| Who::Local(n as u16))) }
             return ("Sky Peak Island".into(), if self.has("caves") { "Explore the eight peaks" } else { "See who needs a hand on Lantern Bluff" }.into(), None);
+        }
+        if self.has("doom_start") {
+            // (begun in the West Sea)
+            let local = |part: &str| LOCALS.iter().position(|l| l.part == part).map(|n| Who::Local(n as u16));
+            if !self.has("spring") { return ("Doom Island".into(), "Talk to Samira at the head of the pier".into(), local("samira")) }
+            if !self.has("decree") { return ("Doom Island".into(), "See what the Marines make of the king".into(), local("cassel")) }
+            return ("Doom Island".into(), "Explore the desert kingdom".into(), None);
         }
         if self.has("done") {
             return ("Driftwood Isle".into(), if self.has("ship") { "Explore the East Sea" } else { "Ask at Port Halcyon about a ship of your own" }.into(), None);

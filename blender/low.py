@@ -6,10 +6,38 @@ import bpy, os, sys
 WHO = sys.argv[1] if len(sys.argv) > 1 else "people"
 HERE = os.path.dirname(os.path.abspath(__file__))
 bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, WHO + ".blend"))
-TRIS = {"coat": 7500, "head": 2600, "hair_long": 5600, "hair_tied": 4200, "legs": 2600, "hands": 1100, "shirt": 2000, "beard": 900, "tricorn": 900, "cap": 700, "bandana": 700, "sword": 500, "plume": 420, "epaulettes": 420,
+TRIS = {"coat": 7500, "head": 2600, "hair_long": 5600, "hair_tied": 4200, "legs": 2600, "hands": 1100, "shirt": 3000, "beard": 900, "tricorn": 900, "cap": 700, "bandana": 700, "sword": 500, "plume": 420, "epaulettes": 420,
         "reef": 3000, "shark": 3000, "angler": 3400, "octopus": 4200, "eel": 2800, "puffer": 3400, "webbed": 1500, "bare_legs": 2600, "eagle": 3600, "hawk": 3600, "owl": 3800, "falcon": 3600, "raven": 3600, "macaw": 3600, "hornowl": 3900, "scarf": 700, "goggles": 420, "quiver": 700, "spear": 300, "satchel": 700, "wings": 3000, "talons": 3000, "gloves": 1100, "crown": 500, "backfin": 260}
-SIZE = {"coat": 512, "head": 512, "legs": 512}
+SIZE = {"coat": 512, "shirt": 512, "head": 512, "legs": 512}
+
+
+def unlined(o):
+    """Takes away what nobody can see of a shirt (its lining, and the chest under it): thinned, they'd come through the cloth."""
+    import bmesh, math
+    from mathutils import Vector
+    from mathutils.bvhtree import BVHTree
+    b = bmesh.new(); b.from_mesh(o.data)
+    tree = BVHTree.FromBMesh(b)
+    # (evenly round a ball)
+    ways = [Vector((math.cos(k * 2.39996) * math.sqrt(1 - z * z), math.sin(k * 2.39996) * math.sqrt(1 - z * z), z)) for k in range(96) for z in [1 - (k + 0.5) / 48]]
+    gone = []
+    for f in b.faces:
+        # (the pieces' faces look inward: the game draws both sides of them)
+        n = -f.normal
+        c = f.calc_center_median() + n * 0.0006
+        out = [w for w in ways if w.dot(n) > 0.15]
+        seen = sum(tree.ray_cast(c, w)[0] is None for w in out) / max(1, len(out))
+        skin = "skin" in o.data.materials[f.material_index].name
+        if seen < (0.10 if skin else 0.22) or skin and (c.z < 1.33 or c.y < 0):
+            gone.append(f)
+    print("unlined:", len(gone), "of", len(b.faces))
+    bmesh.ops.delete(b, geom=gone, context="FACES")
+    b.to_mesh(o.data); b.free()
+
+
 for o in [o for o in bpy.data.objects if o.type == "MESH"]:
+    if o.name == "shirt":
+        unlined(o)
     bpy.context.view_layer.objects.active = o
     n = sum(len(p.vertices) - 2 for p in o.data.polygons)
     # (joins the split corners first, or thinning tears the cloth open along them)
