@@ -169,6 +169,9 @@ The archived source packages and art (some still pending GitHub upload) are prio
   island just a big old stadium"): fifty rows round a floor of sand, open to the south. Three pairs fight all day (`now` says where each is and
   what they're about at any moment; `body.rs`'s `Fight` is how that's posed; `play.rs`'s `fighter` is how they look). The crowd are props (`crowd0` to 2).
   They're to be watched: nobody can hurt the captain yet, nor the captain them. Quest `band`.
+- **Half-giants** (Jacob, Jan 1, 2027: "three islands fully giant islands ... maybe four of them, a mix between them. Plus the beginner island"): all
+  half-giants on High Mesa, Potsherd and Kingsrow; people and half-giants on Doom Island, Camelback, Old Paw, Dategrove and the Roar. People
+  only in the Needles; people and fish folk at Bluedome. Houses are built to their size (`west.rs`: `roomy`, `grown`).
 - **Models that stand about, from Blender** (`blender/desert.py` -> `desert.glb`, `desert_low.glb`; `props.rs`): statues, columns, a carved door,
   a dome, rock, camels, cactus, market goods. `Place::prop(name, foot, turn, size, colour)` puts one anywhere, on any isle: stone takes the
   colour given, the rest keeps its own. One again: `python3 blender/desert.py lion --join`. They go on the card only when an isle that has

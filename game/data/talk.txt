@@ -1796,12 +1796,12 @@ Whistle: We race at sundown, three times round. My girl's won every time since s
 -> end
 
 == petra
-Petra: The bottom town, that's us. We cut the doors. The top town, that's them. They carry the roof. It works out. Any fish?
+Petra: The bottom town cuts the doors. The top town carries the roof. Everybody bangs their head on both. Any fish?
 -> end
 
 == oona
 Grand Oona: You walked up. Good. The ones who get here out of breath have time to think before they speak.
-Grand Oona: The eight who hold the roof were our first council. They were asked to hold it for a moment.
+Grand Oona: The eight who hold the roof were our first council. They were asked to hold it for a moment. You won't find anybody under ten feet on this rock but you.
 -> end
 
 == oona_pouch
@@ -1920,7 +1920,7 @@ Menna: Ten kings up that road and not one of them's ever bought a fish. Will you
 -> end
 
 == kingwarden_new
-The Warden of Kings: Ten kings, and every one was buried with his seal. Four of them have gone missing. The seals, I mean. The kings are where we left them.
+The Warden of Kings: Ten kings of the half-giants, from when we had kings, and every one was buried with his seal. Four of them have gone missing. The seals, I mean. The kings are where we left them.
 The Warden of Kings: They say a king without his seal can't be told from anybody else. They were very worried about that.
 * Where would they be? -> kingwarden_ask
 * I've my own worries. -> end
@@ -2007,4 +2007,54 @@ Granddad Fifty: Row fifty, every day since they cut it. You can see the whole se
 == fifty_band
 Granddad Fifty: The wristband? Landed in my soup. I gave it a wash and I've been keeping my ear warm with it. Only the one ear.
 Granddad Fifty: Go on, take it to her. Tell her row fifty thinks she drops her left. She does, you know. [set band_found]
+-> end
+
+// ---- More half-giants ----
+
+== tor
+Tor: Careful on the ramp. It's a long way down for you. It's a shorter way down for me, but I make a bigger hole.
+-> end
+
+== ada
+Big Ada: I carry the water up. Two barrels, twice a day. People ask why we don't build a lift. I AM the lift.
+-> end
+
+== slate
+Slate: You can see every island in this sea from up here. I've never been to one of them. They all look a bit small.
+-> end
+
+== dumpling
+Dumpling: We had a human stay once. Lovely man. We lost him in the cutlery drawer for most of a morning.
+-> end
+
+== crock
+Uncle Crock: That's a teacup. No, behind you. The thing you thought was a well.
+-> end
+
+== jug
+Little Jug: They call me Little. I'm nine and a half feet. It hurts, if I'm honest.
+-> end
+
+== bram
+Bram: Ten kings, and they'd all have fitted in my house. We were smaller then. It's all the goat.
+-> end
+
+== bigflint
+Old Sister Flint: I dust them. Every king, every morning, with a broom. They've never once said thank you, and I've started to take it personally.
+-> end
+
+== pebble
+Pebble: My mum says one day there'll be a statue of me. I'd rather have a boat.
+-> end
+
+== hodge
+Hodge: Camels won't carry me. So I carry the camels. It's only fair, and it's quicker.
+-> end
+
+== tiny
+Tiny: They hired me to lift his paw. I've been lifting for a fortnight. I think he's lifting back.
+-> end
+
+== marra
+Marra: I do the high dates, they do the low ones. Nobody here owns a ladder.
 -> end

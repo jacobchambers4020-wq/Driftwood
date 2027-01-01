@@ -298,7 +298,7 @@ fn each_isle_has_the_folk_it_should() {
             kin.extend([Who::Dockmaster, Who::Vale, Who::Merchant, Who::Sailor, Who::Fisher, Who::Marine].map(Who::kin));
         }
         let (dry, wet) = (kin.contains(&Kin::Human), kin.iter().any(|k| *k != Kin::Human));
-        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk | Folk::Skyborn => (false, true), Folk::Both | Folk::Winged | Folk::Giants => (true, true) }, "isle {n}: {kin:?}");
+        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk | Folk::Skyborn | Folk::AllGiants => (false, true), Folk::Both | Folk::Winged | Folk::Giants => (true, true) }, "isle {n}: {kin:?}");
         kinds.extend(kin);
     }
     assert_eq!(kinds.len(), 14, "people, half-giants, six kinds of fish folk, and six of bird folk");

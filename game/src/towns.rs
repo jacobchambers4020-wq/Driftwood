@@ -314,11 +314,11 @@ pub fn house(b: &mut Builder, at: Mat4, w: f32, d: f32, k: u32, s: Style) {
 
 /// Puts what's been built about the middle where it goes.
 pub fn put(b: &mut Builder, r: Builder, at: Mat4) {
-    let (_, q, c) = at.to_scale_rotation_translation();
+    let (k, q, c) = at.to_scale_rotation_translation();
     for (s, m) in &r.finish().parts {
         let to = b.mesh(*s);
         let base = to.vertices.len() as u32;
-        to.vertices.extend(m.vertices.iter().map(|v| hearth_render::Vertex { pos: (c + q * Vec3::from(v.pos)).into(), normal: (q * Vec3::from(v.normal)).into(), uv: v.uv }));
+        to.vertices.extend(m.vertices.iter().map(|v| hearth_render::Vertex { pos: (c + q * (k * Vec3::from(v.pos))).into(), normal: (q * Vec3::from(v.normal)).into(), uv: [v.uv[0] * k.x, v.uv[1] * k.x] }));
         to.indices.extend(m.indices.iter().map(|i| base + i));
     }
 }

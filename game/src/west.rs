@@ -281,6 +281,20 @@ fn pot_house(p: &mut Place, b: &mut Builder, small: &mut Builder, at: Mat4, r: f
     let _ = k;
 }
 
+/// How much bigger one of a village's houses is made: all of them where only half-giants live, every third where they live with people.
+fn roomy(k: K, n: i32) -> f32 {
+    match k { K::Mesa | K::Kings => 1.42, K::Humps | K::Paw | K::Grove if n % 3 == 1 => 1.42, _ => 1.0 }
+}
+
+/// Something built at the middle of things, then put where it goes, so many times the size.
+fn grown(b: &mut Builder, small: &mut Builder, at: Mat4, size: f32, make: impl Fn(&mut Builder, &mut Builder)) {
+    let (mut c, mut d) = (Builder::new(), Builder::new());
+    make(&mut c, &mut d);
+    let m = at * Mat4::from_scale(Vec3::splat(size));
+    crate::towns::put(b, c, m);
+    crate::towns::put(small, d, m);
+}
+
 /// The village by the pier, its houses as they build them there.
 fn town(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, colours: &[Surface], k: u32, goods: [usize; 2]) {
     let kind = land.isle.kind;
@@ -289,8 +303,8 @@ fn town(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, colour
         let (_, q, c) = at.to_scale_rotation_translation();
         let yaw = q.to_euler(glam::EulerRot::ZYX).0;
         match kind {
-            K::Humps => { let front = q * Vec3::NEG_Y; crate::doom::tent(b, small, c, w * 0.58, w * 0.72, front.y.atan2(front.x), n) }
-            K::Grove => mud_tower(b, small, at, w, d, 2 + (n * 7) % 3, n),
+            K::Humps => { let front = q * Vec3::NEG_Y; let f = (roomy(kind, n) + 0.3) / 1.3; crate::doom::tent(b, small, c, w * 0.58 * f, w * 0.72 * f * f, front.y.atan2(front.x), n) }
+            K::Grove => { let f = roomy(kind, n); grown(b, small, at, f, |b, s| mud_tower(b, s, Mat4::IDENTITY, w / f * 1.1, d / f * 1.1, if f > 1.0 { 2 } else { 2 + (n * 7) % 3 }, n)) }
             K::Needles => hive(b, small, at, w * 0.52, n),
             K::Pots => pot_house(p, b, small, at, w * 0.60, n),
             K::Azure => {
@@ -298,15 +312,21 @@ fn town(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, colour
                 if i % 2 == 0 { p.prop("dome", c + Vec3::Z * 3.6, yaw, w * 0.34, TILE) }
             }
             K::Mesa | K::Kings => {
-                // stone to the roof, a carved door
-                b.boxr(Surface::PaleStone, c + Vec3::Z * 2.3, Vec3::new(w, d, 5.0), q);
-                b.boxr(Surface::Stone, c + Vec3::Z * 4.7, Vec3::new(w + 0.7, d + 0.7, 0.5), q);
-                b.boxr(Surface::PaleStone, c + q * Vec3::new(0.0, 0.5, 6.2), Vec3::new(w * 0.62, d * 0.6, 2.8), q);
-                b.boxr(Surface::Stone, c + q * Vec3::new(0.0, 0.5, 7.5), Vec3::new(w * 0.70, d * 0.68, 0.4), q);
-                p.prop("portal", c + q * Vec3::new(0.0, -d / 2.0, 0.0), yaw, 1.6, stone(kind));
-                for s in [-1.0f32, 1.0] { for z in [2.6f32] { b.boxr(Surface::Frame, c + q * Vec3::new(s * w * 0.36, -d / 2.0 - 0.02, z), Vec3::new(0.95, 0.14, 1.5), q); b.boxr(Surface::LitGlass, c + q * Vec3::new(s * w * 0.36, -d / 2.0 - 0.07, z), Vec3::new(0.62, 0.12, 1.14), q) } b.boxr(Surface::LitGlass, c + q * Vec3::new(s * w * 0.16, 0.5 - d * 0.3 - 0.04, 6.3), Vec3::new(0.6, 0.12, 1.0), q) }
-                small.boxr(Surface::Snow, c + q * Vec3::new(w * 0.36, -d / 2.0 - 0.12, 4.0), Vec3::new(1.1, 0.06, 1.1), q);
+                // stone to the roof, a carved door, all of it a half-giant's size
+                let f = roomy(kind, n);
+                let (ww, dd) = (w / f * 1.16, d / f * 1.16);
+                grown(b, small, at, f, |b, small| {
+                    let v = Vec3::new;
+                    b.boxr(Surface::PaleStone, v(0.0, 0.0, 2.2), v(ww, dd, 5.2), Quat::IDENTITY);
+                    b.boxr(Surface::Stone, v(0.0, 0.0, 4.7), v(ww + 0.6, dd + 0.6, 0.5), Quat::IDENTITY);
+                    b.boxr(Surface::PaleStone, v(0.0, 0.5, 6.0), v(ww * 0.62, dd * 0.6, 2.4), Quat::IDENTITY);
+                    b.boxr(Surface::Stone, v(0.0, 0.5, 7.2), v(ww * 0.70, dd * 0.68, 0.4), Quat::IDENTITY);
+                    for s in [-1.0f32, 1.0] { b.boxr(Surface::Frame, v(s * ww * 0.38, -dd / 2.0 - 0.02, 2.7), v(0.72, 0.14, 1.4), Quat::IDENTITY); b.boxr(Surface::LitGlass, v(s * ww * 0.38, -dd / 2.0 - 0.07, 2.7), v(0.46, 0.12, 1.06), Quat::IDENTITY); b.boxr(Surface::LitGlass, v(s * ww * 0.16, 0.5 - dd * 0.3 - 0.04, 6.1), v(0.5, 0.12, 0.9), Quat::IDENTITY) }
+                    small.boxr(Surface::Snow, v(ww * 0.38, -dd / 2.0 - 0.12, 4.0), v(0.9, 0.06, 0.9), Quat::IDENTITY);
+                });
+                p.prop("portal", c + q * Vec3::new(0.0, -d * 0.58, 0.0), yaw, 2.15, stone(kind));
             }
+            K::Paw => { let f = roomy(kind, n); grown(b, small, at, f, |b, s| crate::doom::white_house(b, s, Mat4::IDENTITY, w / f * 1.1, d / f * 1.1, n * 5 + 2)) }
             _ => crate::doom::white_house(b, small, at, w, d, n * 5 + 2),
         }
         // something by every door
@@ -416,11 +436,11 @@ pub fn hamlet(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, 
         let at = set(on(q.x, q.y), facing(q, Vec2::ZERO));
         let (w, d, j) = (6.2 + 1.8 * hash(i as i32, n as i32, 5143), 6.0, (n * 40 + i) as i32);
         match kind {
-            K::Grove | K::Mesa => mud_tower(b, small, at, w, d, 2 + j % 2, j),
+            K::Grove | K::Mesa => { let f = roomy(kind, i as i32); grown(b, small, at, f, |b, s| mud_tower(b, s, Mat4::IDENTITY, w / f * 1.15, d / f * 1.15, if f > 1.0 { 1 + j % 2 } else { 2 + j % 2 }, j)) }
             K::Needles | K::Paw => hive(b, small, at, w * 0.5, j),
             K::Pots => pot_house(p, b, small, at, 4.0, j),
             K::Humps => { let f = -q; crate::doom::tent(b, small, on(q.x, q.y), w * 0.56, w * 0.66, f.y.atan2(f.x), j) }
-            _ => crate::doom::white_house(b, small, at, w, d, j),
+            _ => { let f = roomy(kind, i as i32); grown(b, small, at, f, |b, s| crate::doom::white_house(b, s, Mat4::IDENTITY, w / f * 1.15, d / f * 1.15, j)) }
         }
         if far { continue }
         let e = on(q.x * 0.72 + q.y * 0.20, q.y * 0.72 - q.x * 0.20);
@@ -529,7 +549,7 @@ pub fn build(p: &mut Place, land: &Land) {
             lathe(b.mesh(Surface::Stone), Mat4::from_translation(c + Vec3::Z * 7.7), &[(8.6, 0.0), (14.4, 0.0), (14.4, 1.4), (13.6, 1.5), (13.6, 2.1), (8.8, 2.1), (8.6, 0.0)], 40, true);
             crate::camps::fire(&mut b, &mut small, c, true, 7);
             for i in 0..7 { let a = i as f32 / 7.0 * TAU + 0.5; seat(&mut b, c + Vec3::new(a.cos() * 6.0, a.sin() * 6.0, 0.0), a + FRAC_PI_2) }
-            for (i, (x, y)) in [(-30.0f32, 4.0f32), (-22.0, 26.0), (30.0, 8.0), (20.0, 30.0), (-26.0, -18.0), (27.0, -16.0)].into_iter().enumerate() { let q = Vec2::new(x, y); if land.road(TABLE + q).0 > 7.0 { mud_tower(&mut b, &mut small, set(land.on(TABLE + q), facing(q, Vec2::ZERO)), 7.4, 6.8, 2 + i as i32 % 2, i as i32 + 20) } }
+            for (i, (x, y)) in [(-30.0f32, 4.0f32), (-22.0, 26.0), (30.0, 8.0), (20.0, 30.0), (-26.0, -18.0), (27.0, -16.0)].into_iter().enumerate() { let q = Vec2::new(x, y); if land.road(TABLE + q).0 > 7.0 { grown(&mut b, &mut small, set(land.on(TABLE + q), facing(q, Vec2::ZERO)), 1.42, |b, s| mud_tower(b, s, Mat4::IDENTITY, 6.0, 5.4, 1 + i as i32 % 2, i as i32 + 20)) } }
             for (x, y) in [(-9.0f32, -24.0f32), (9.0, -24.0)] { p.prop("lion", land.on(TABLE + Vec2::new(x, y)), 0.0, 3.0, st) }
         }
         K::Needles => {
