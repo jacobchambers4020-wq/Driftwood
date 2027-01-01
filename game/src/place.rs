@@ -1256,6 +1256,9 @@ fn scattered(land: &Land, kind: usize) -> Vec<Mat4> {
         let q = (Vec2::new(hash(i, 1, s), hash(i, 2, s)) - 0.5) * isle.size * 0.9;
         let h = land.at(q);
         let shore = kind >= 4;
+        // (little that's green grows in the desert, and nothing on salt or black glass)
+        let dry = match isle.kind { Kind::Salt | Kind::Night => 1.0, Kind::Grove => 0.0, k if crate::west::ours(k) || k == Kind::Doom => 0.88, _ => 0.0 };
+        if !shore && hash(i, 5, s) < dry { continue }
         // (nothing grows in the cobbles or the corn)
         if crate::outer::bare(isle.kind, q) && !shore || isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 || isle.kind == Kind::Brine && crate::far::pan(q).is_some() || isle.kind == Kind::Ribs && kind < 4 || isle.kind == Kind::Peaks && !shore && crate::sky::trodden(q) {
             continue;

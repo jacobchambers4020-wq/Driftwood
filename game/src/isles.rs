@@ -493,7 +493,7 @@ pub static ISLES: [Isle; 53] = [
         places: &[("The Gate", v2(0.0, -140.0)), ("The Ring", v2(0.0, 44.0))],
     },
     Isle {
-        name: "Halfburied", kind: Kind::Sunk, home: v2(-18600.0, -2000.0), size: 700.0, points: 273,
+        name: "Halfburied", kind: Kind::Sunk, home: v2(-19600.0, -2400.0), size: 700.0, points: 273,
         plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 100.0), 34.0, 5.0)],
         roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(4.0, -96.0, 5.0), v3(-4.0, -44.0, 5.4), v3(4.0, 6.0, 5.2), v3(0.0, 62.0, 5.0)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
@@ -507,7 +507,7 @@ pub static ISLES: [Isle; 53] = [
         places: &[("Whitepan", v2(0.0, -144.0)), ("The Salt Queen", v2(0.0, 84.0))],
     },
     Isle {
-        name: "Gildvein", kind: Kind::Gild, home: v2(-18000.0, 6000.0), size: 720.0, points: 281,
+        name: "Gildvein", kind: Kind::Gild, home: v2(-20000.0, 6400.0), size: 720.0, points: 281,
         plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 66.0), 40.0, 9.0)],
         roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(0.0, -96.0, 5.6), v3(-3.0, -50.0, 7.6), v3(0.0, -6.0, 8.8), v3(0.0, 40.0, 9.0)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
@@ -535,7 +535,7 @@ pub static ISLES: [Isle; 53] = [
         places: &[("Echo Gap", v2(0.0, -144.0)), ("The Gap", v2(0.0, -20.0)), ("The Echo", v2(0.0, 112.0))],
     },
     Isle {
-        name: "Noonstone", kind: Kind::Noon, home: v2(-17900.0, -10600.0), size: 730.0, points: 285,
+        name: "Noonstone", kind: Kind::Noon, home: v2(-19700.0, -11200.0), size: 730.0, points: 285,
         plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 84.0), 58.0, 11.0), (v2(92.0, 150.0), 22.0, 21.0)],
         roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(0.0, -96.0, 5.2), v3(0.0, -50.0, 7.4), v3(0.0, -4.0, 10.0), v3(0.0, 36.0, 11.0)], &[v3(0.0, 36.0, 11.0), v3(30.0, 46.0, 11.0), v3(60.0, 70.0, 11.2), v3(84.0, 104.0, 15.0), v3(90.0, 132.0, 20.6)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
@@ -971,7 +971,7 @@ impl Isle {
 }
 
 /// The seas there's a chart of: their names, the middle of the chart, and how far across it is.
-pub const SEAS: [(&str, Vec2, f32); 3] = [("The East Sea", v2(1000.0, -2400.0), 24800.0), ("The South Sea", v2(-900.0, -23400.0), 22600.0), ("The West Sea", v2(-28600.0, -2200.0), 20600.0)];
+pub const SEAS: [(&str, Vec2, f32); 3] = [("The East Sea", v2(1000.0, -2400.0), 24800.0), ("The South Sea", v2(-900.0, -23400.0), 22600.0), ("The West Sea", v2(-28000.0, -2000.0), 22800.0)];
 
 /// Which sea a place is in: the Wild Water's middle is the line between them (it runs south of the East Sea, and up the west of it).
 pub fn sea_of(p: Vec2) -> usize {
