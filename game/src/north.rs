@@ -586,7 +586,6 @@ pub fn sights(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, 
             let (n, m) = if low { (9usize, 25usize) } else { (16, 49) };
             crate::far::sheet(b.mesh(Surface::Slate), n, m, true, |i, j| { let (e, a) = (i as f32 / (n - 1) as f32 * 1.5, 3.0 * FRAC_PI_2 + 0.26 + j as f32 / (m - 1) as f32 * (TAU - 0.52)); v(a.cos() * 12.0 * e.cos(), a.sin() * 12.0 * e.cos(), 8.5 + 11.5 * e.sin()) });
             for s in [-1.0f32, 1.0] { let l: Vec<Vec3> = (0..=12).map(|i| { let (e, a) = (i as f32 / 12.0 * 1.5, 3.0 * FRAC_PI_2 + s * 0.26); v(a.cos() * 12.1 * e.cos(), a.sin() * 12.1 * e.cos(), 8.5 + 11.6 * e.sin()) }).collect(); tube(b.mesh(gold), &l, |_| 0.24, 7) }
-            for i in 0..4 { let a = 0.6 + i as f32 * 0.9; blanket(b, v(a.cos() * 3.0, a.sin() * 3.0, 19.4), Vec3::new(a.cos() * 5.5, a.sin() * 5.5, -3.8), Vec3::new(-a.sin() * 5.0, a.cos() * 5.0, 0.0), 0.4, i) }
             p.prop("telescope", v(0.0, 2.0, 7.4), 0.0, 5.2, ONE);
             b.boxr(Surface::Shutter, v(0.0, -12.8, 2.0), Vec3::new(2.6, 0.6, 4.0), Quat::IDENTITY);
             for i in 0..4 { b.boxr(Surface::Stone, v(0.0, -14.4 - 0.6 * i as f32, 0.45 - 0.25 * i as f32), Vec3::new(5.0, 0.7, 0.5), Quat::IDENTITY) }

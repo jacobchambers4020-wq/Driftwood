@@ -111,8 +111,9 @@ def leg(hind):
     gilt = [tube([(0, 0.0, z) for z in (z0 - 0.022, z0 - 0.018, z0 + 0.018, z0 + 0.022)], [0.20 + e, 0.222 + e, 0.222 + e, 0.20 + e], 30) for z0, e in ((-0.52, 0.018), (-0.90, 0.0))]
     bells = []
     for i in range(14):
-        a = i / 14 * TAU; c = (0.232 * math.cos(a), 0.232 * math.sin(a)); bells.append(tube([(c[0], c[1], z) for z in (-0.635, -0.645, -0.675, -0.695, -0.695)], [0.004, 0.013, 0.021, 0.026, 0.001], 9))
-    cloth = clay("wrap", lambda p: np.maximum(np.abs(f(p) - 0.006) - 0.009, np.maximum(-0.605 - p[2], p[2] + 0.535)), (-0.30, -0.30, -0.62), (0.30, 0.30, -0.52), 0.012, 1600, "rug", lambda q: np.where((np.abs(np.sin(np.arctan2(q[1], q[0]) * 11)) < 0.30)[:, None], A((4.2, 18.0, 5.5)), A((1, 1, 1))), 0)
+        a = i / 14 * TAU; c = (0.232 * math.cos(a), 0.232 * math.sin(a)); bells.append(tube([(c[0], c[1], z) for z in (-0.635, -0.645, -0.675, -0.694, -0.697)], [0.004, 0.013, 0.021, 0.026, 0.001], 9))
+    # (a plain wrap between them: a skin laid off his own came out in rags)
+    cloth = solid("wrap", *tube([(0, 0.0, z) for z in (-0.612, -0.606, -0.57, -0.534, -0.528)], [0.205, 0.226, 0.229, 0.226, 0.205], 40), 0, "rug", lambda q: np.where((np.abs(np.sin(np.arctan2(q[1], q[0]) * 10)) < 0.30)[:, None], A((4.2, 18.0, 5.5)), A((1, 1, 1))))
     o += [solid("anklet", *pile(gilt), 0, "gold"), solid("bells", *pile(bells), 0, "gold"), cloth]
     return merge("hind" if hind else "fore", o + [solid("nails", *pile(nails), 0, "nail")])
 
