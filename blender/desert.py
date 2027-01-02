@@ -635,6 +635,8 @@ if __name__ == "__main__":
     import time
     import sands  # (the second eight isles' things)
     ALL += [m[:4] for m in sands.MORE]; NAMES += [m[4] for m in sands.MORE]
+    import frost  # (the North Sea's)
+    ALL += [m[:4] for m in frost.MORE]; NAMES += [m[4] for m in frost.MORE]
     parts = os.path.join(os.environ.get("TMPDIR", "/tmp"), "desert_parts"); os.makedirs(parts, exist_ok=True)
     for (make, size, low, far), name in zip(ALL, NAMES):
         if ONLY and name not in ONLY: continue
@@ -645,7 +647,11 @@ if __name__ == "__main__":
         n = count(o)
         bake(o, size)
         o.name = o.data.name = name + "_near"
-        a, b = thinned(o, name + "_low", low), thinned(o, name + "_far", far)
+        a = thinned(o, name + "_low", low)
+        if name in frost.AFAR:
+            # (too tangled to be thinned that far: a plainer one's made)
+            b = frost.AFAR[name](); bake(b, 128); b.name = b.data.name = name + "_far"
+        else: b = thinned(o, name + "_far", far)
         print(name, n, count(a), count(b), f"{time.time() - t:.0f} s", flush=True)
         bpy.ops.file.pack_all()
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(parts, name + ".blend"), compress=True)

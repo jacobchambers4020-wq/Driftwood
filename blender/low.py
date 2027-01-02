@@ -1,13 +1,15 @@
 """The same people for a small laptop: far fewer triangles and small pictures, from people.blend (made by people.py).
     python3 low.py          writes ../game/data/people_low.glb
     python3 low.py birds    the Skyborn, from birds.blend: ../game/data/birds_low.glb
+    python3 low.py bears    the Frostkin, from bears.blend: ../game/data/bears_low.glb
     python3 low.py fish     the fish folk, from fish.blend: ../game/data/fish_low.glb"""
 import bpy, os, sys
 WHO = sys.argv[1] if len(sys.argv) > 1 else "people"
 HERE = os.path.dirname(os.path.abspath(__file__))
 bpy.ops.wm.open_mainfile(filepath=os.path.join(HERE, WHO + ".blend"))
 TRIS = {"coat": 7500, "head": 2600, "hair_long": 5600, "hair_tied": 4200, "legs": 2600, "hands": 1100, "shirt": 3000, "beard": 900, "tricorn": 900, "cap": 700, "bandana": 700, "sword": 500, "plume": 420, "epaulettes": 420,
-        "reef": 3000, "shark": 3000, "angler": 3400, "octopus": 4200, "eel": 2800, "puffer": 3400, "webbed": 1500, "bare_legs": 2600, "eagle": 3600, "hawk": 3600, "owl": 3800, "falcon": 3600, "raven": 3600, "macaw": 3600, "hornowl": 3900, "scarf": 700, "goggles": 420, "quiver": 700, "spear": 300, "satchel": 700, "wings": 3000, "talons": 3000, "gloves": 1100, "crown": 500, "backfin": 260}
+        "reef": 3000, "shark": 3000, "angler": 3400, "octopus": 4200, "eel": 2800, "puffer": 3400, "webbed": 1500, "bare_legs": 2600, "eagle": 3600, "hawk": 3600, "owl": 3800, "falcon": 3600, "raven": 3600, "macaw": 3600, "hornowl": 3900, "scarf": 700, "goggles": 420, "quiver": 700, "spear": 300, "satchel": 700, "wings": 3000, "talons": 3000, "gloves": 1100, "crown": 500, "backfin": 260,
+        "brownbear": 4200, "whitebear": 4200, "redbear": 4200, "blackbear": 4200, "braids": 900, "mane": 1600, "specs": 300, "paws": 1400, "bearfeet": 3000, "mantle": 1800, "apron": 900, "hammer": 360, "coil": 500, "lamp": 400}
 SIZE = {"coat": 512, "shirt": 512, "head": 512, "legs": 512}
 
 
