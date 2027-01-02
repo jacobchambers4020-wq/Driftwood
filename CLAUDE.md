@@ -160,8 +160,7 @@ The archived source packages and art (some still pending GitHub upload) are prio
   the half-giants are `Kin::HalfGiant`. The aqueducts are dry until the story's `channels`. Anything laid over the land with `max` must be
   above 0.01 there, or the seabed comes up to sea level.
 - **The isles round Doom Island** (`west.rs`; Jacob, Dec 31, 2026: "islands around it. Make them similar but not the exact same ... spread out"):
-  Camelback (36, caravan town, two great dunes), High Mesa (37, people and half-giants, a town cut in a cliff, another on top), the Needles
-  (38, wind-cut pillars, bandits), Old Paw (39, a stone beast being dug out, robbers), Dategrove (40, palms and water channels), Bluedome
+  Camelback (36, caravan town, two great dunes), High Mesa (37, people and half-giants, a town cut in a cliff, another on top), Old Paw (39, a stone beast being dug out, robbers), Dategrove (40, palms and water channels), Bluedome
   (41, people and fish folk, domes, a Marine keep), Potsherd (42, half-giants who live in pots) and Kingsrow (43, statues and a stepped tomb).
   `west::ours` says which: it picks their colours (`grounds`, `colour`, `tinted`), their country's hills (`relief`), hamlets and ruins. Two
   quests: `seals` and `pinch`. Shots: `sea`, `town`, `mid`, `yard` and `over` with the isle's number.
@@ -171,12 +170,21 @@ The archived source packages and art (some still pending GitHub upload) are prio
   They're to be watched: nobody can hurt the captain yet, nor the captain them. Quest `band`.
 - **Half-giants** (Jacob, Jan 1, 2027: "three islands fully giant islands ... maybe four of them, a mix between them. Plus the beginner island"): all
   half-giants on High Mesa, Potsherd and Kingsrow; people and half-giants on Doom Island, Camelback, Old Paw, Dategrove and the Roar. People
-  only in the Needles; people and fish folk at Bluedome. Houses are built to their size (`west.rs`: `roomy`, `grown`).
-- **The second eight** (`sands.rs`, isles 45-52; Jacob, Jan 1, 2027: "make the same amount of islands that you have in the other two": 18 in each
+  and fish folk at Bluedome. Houses are built to their size (`west.rs`: `roomy`, `grown`).
+- **The second eight** (`sands.rs`, isles 45-51, and 38; Jacob, Jan 1, 2027: "make the same amount of islands that you have in the other two": 18 in each
   sea now): Halfburied (a city up to its roofs in sand), Whitepan (salt, ships on wheels, a pirates' den), Gildvein (gold mine, stockade),
   Spikebloom (cactus houses), Nightsand (black sand, a glass mirror, bandits), Echo Gap (houses hung in a gorge; people and Skyborn), Noonstone
-  (a sundial you can climb, star fort), Manyhue (dye vats; people and fish folk). `west.rs` hands over to `sands.rs` for all of them
-  (`sands::mine`). Their own models are in `blender/sands.py`, built and joined by `desert.py`. Quests: `sun`, `cup`, `echo`. Shots: `look45`-`look52`.
+  (a sundial you can climb, star fort), Manyhue (38: dye vats; people and fish folk). `west.rs` hands over to `sands.rs` for all of them
+  (`sands::mine`). Their own models are in `blender/sands.py`, built and joined by `desert.py`. Quests: `sun`, `cup`, `echo`. Shots: `look38`, `look45`-`look51`.
+- **Old Boro** (`colossus.rs`, `blender/elephant.py`; Jacob, Jan 1, 2027: "take away one of the islands and make a island that is a giant elephant
+  with like people and houses on it", "That moves around, obviously"): an elephant 230 m high with the town of Howdah on his back. He took the
+  place of the Needles, an isle of rock pillars. He isn't in `ISLES`: he walks round `WAY` in the West Sea at 8 m/s, never stopping unless the
+  bell on his head's rung. Heave to (or swim) within `SEES` of him for a few seconds and he comes over, and his trunk lifts you to the look-out on his
+  head; asked there, he puts you down by your ship, or at the nearest pier. Since only still things can be solid, what's solid of him stands at
+  `STAGE`, 3 km up, and the captain's taken there while the engine walks them (`come_in`, `system`, which has to stay the last thing each
+  frame). So while somebody's on him their `Transform` between frames is at the stage: ask `colossus::captain`. His people are `Local`s of isle 35
+  with a height (`rides`). Anything new out in the West Sea has to keep 300 m clear of his `WAY`. Quest: `walks`; he has a seal for `seals`.
+  Shots: `boro_sea`, `boro_trunk`, `boro_square` and so on.
 - **Models that stand about, from Blender** (`blender/desert.py` -> `desert.glb`, `desert_low.glb`; `props.rs`): statues, columns, a carved door,
   a dome, rock, camels, cactus, market goods. `Place::prop(name, foot, turn, size, colour)` puts one anywhere, on any isle: stone takes the
   colour given, the rest keeps its own. One again: `python3 blender/desert.py lion --join`. They go on the card only when an isle that has

@@ -1,7 +1,6 @@
 //! The isles round Doom Island (Jacob, Dec 31, 2026: "start working on islands around it. Make them similar but not the exact same. Make them
-//! all a little bit different, spread out", "put them through the blender too"): eight desert isles in a wide ring. Camelback, a caravan
-//! town under two great dunes; High Mesa, a town cut in the side of a table of red rock and another on top; the Needles, a forest of wind-cut
-//! pillars; Old Paw, a stone beast half out of the sand and the people digging for the rest; Dategrove, all palms and water channels and
+//! all a little bit different, spread out", "put them through the blender too"): seven desert isles in a wide ring. Camelback, a caravan
+//! town under two great dunes; High Mesa, a town cut in the side of a table of red rock and another on top; Old Paw, a stone beast half out of the sand and the people digging for the rest; Dategrove, all palms and water channels and
 //! tall mud houses; Bluedome, a white port under blue domes; Potsherd, where half-giants live in their own pots; and Kingsrow, a
 //! road of kings to a stepped tomb. What stands about on them is from Blender (`props.rs`).
 
@@ -24,13 +23,13 @@ const TOMB: Vec2 = Vec2::new(0.0, 128.0);
 const YARD: Vec2 = Vec2::new(0.0, 52.0);
 
 pub fn ours(k: K) -> bool {
-    matches!(k, K::Humps | K::Mesa | K::Needles | K::Paw | K::Grove | K::Azure | K::Pots | K::Kings | K::Arena) || crate::sands::mine(k)
+    matches!(k, K::Humps | K::Mesa | K::Paw | K::Grove | K::Azure | K::Pots | K::Kings | K::Arena) || crate::sands::mine(k)
 }
 
 /// How far out each one's coast is.
 fn wide(k: K) -> f32 {
     if crate::sands::mine(k) { return crate::sands::wide(k) }
-    match k { K::Humps => 262.0, K::Mesa => 284.0, K::Needles => 256.0, K::Paw => 268.0, K::Grove => 250.0, K::Azure => 272.0, K::Pots => 250.0, _ => 290.0 }
+    match k { K::Humps => 262.0, K::Mesa => 284.0, K::Paw => 268.0, K::Grove => 250.0, K::Azure => 272.0, K::Pots => 250.0, _ => 290.0 }
 }
 
 pub fn shore(k: K, p: Vec2) -> f32 {
@@ -72,10 +71,6 @@ pub fn height(k: K, p: Vec2, d: f32, way: f32) -> f32 {
             let far = 40.0 - p.distance(v(-176.0, 60.0)) + (fbm(p / 24.0, 5021) - 0.5) * 30.0;
             inside(10.0, 60.0) * (beds(e, &[(0.0, 24.0), (9.0, 20.0), (18.0, 17.0)]) + beds(far, &[(0.0, 18.0), (8.0, 15.0)]) + soft * (5.0 * dunes(p, 48.0, 5022) + 3.0 * fbm(p / 40.0, 5023)))
         }
-        K::Needles => {
-            let e = (noise(p / 62.0, 5030) - 0.60) * 190.0 * smooth(24.0, 60.0, way) * smooth(60.0, 110.0, p.distance(TOWN));
-            inside(12.0, 70.0) * (fbm(p / 44.0, 5031) * 8.0 + 9.0 * hill(p, v(0.0, 90.0), 110.0) + beds(e, &[(0.0, 9.0), (8.0, 7.0)]))
-        }
         K::Paw => inside(16.0, 90.0) * (soft * 15.0 * dunes(p, 62.0, 5040) * smooth(44.0, 90.0, p.distance(LION.0)) + 6.0 * hill(p, v(0.0, 190.0), 110.0) + 9.0 * smooth(20.0, 74.0, p.distance(LION.0)) * hill(p, LION.0, 120.0)),
         K::Grove => {
             let h = inside(10.0, 70.0) * (fbm(p / 46.0, 5050) * 5.0 + 9.0 * hill(p, v(-130.0, 130.0), 80.0) + 8.0 * hill(p, v(136.0, 110.0), 80.0));
@@ -105,11 +100,11 @@ pub fn height(k: K, p: Vec2, d: f32, way: f32) -> f32 {
 /// The land behind: dunes lying in rows, and where it's rocky the hills are tables, cut in steps.
 pub fn relief(k: K, p: Vec2, d: f32, rolling: f32, peaks: f32) -> f32 {
     let other = crate::sands::mine(k).then(|| crate::sands::lie(k));
-    let sandy = if let Some((deep, _)) = other { deep } else { match k { K::Grove | K::Azure => 4.0, K::Mesa | K::Needles | K::Pots => 6.0, _ => 13.0 } };
+    let sandy = if let Some((deep, _)) = other { deep } else { match k { K::Grove | K::Azure => 4.0, K::Mesa | K::Pots => 6.0, _ => 13.0 } };
     let low = rolling * 0.6 * smooth(6.0, 90.0, d) + sandy * dunes(p, 72.0, 5090 + k as u32) * smooth(20.0, 90.0, d) * smooth(26.0, 8.0, peaks);
     let step = 17.0;
     let s = (peaks + 5.0 * (fbm(p / 30.0, 5095) - 0.5)).max(0.0) / step;
-    low + if other.map_or(matches!(k, K::Mesa | K::Needles | K::Pots), |o| o.1) { step * (s.floor() + smooth(0.68, 0.94, s.fract())) } else { peaks * 0.9 }
+    low + if other.map_or(matches!(k, K::Mesa | K::Pots), |o| o.1) { step * (s.floor() + smooth(0.68, 0.94, s.fract())) } else { peaks * 0.9 }
 }
 
 /// How far a place is from Dategrove's water channels.
@@ -126,7 +121,6 @@ pub fn grounds(k: K) -> ([Vec3; 2], [Vec3; 2], [Vec3; 2]) {
     match k {
         K::Humps => ([v(0.93, 0.73, 0.43), v(0.99, 0.85, 0.57)], [v(0.91, 0.70, 0.40), v(0.98, 0.82, 0.54)], [v(0.72, 0.52, 0.32), v(0.88, 0.70, 0.46)]),
         K::Mesa => ([v(0.86, 0.60, 0.40), v(0.94, 0.74, 0.54)], [v(0.80, 0.50, 0.30), v(0.90, 0.64, 0.42)], [v(0.54, 0.24, 0.14), v(0.82, 0.46, 0.28)]),
-        K::Needles => ([v(0.90, 0.68, 0.54), v(0.97, 0.80, 0.68)], [v(0.84, 0.58, 0.44), v(0.93, 0.72, 0.58)], [v(0.66, 0.38, 0.30), v(0.90, 0.66, 0.52)]),
         K::Paw => ([v(0.88, 0.74, 0.52), v(0.97, 0.87, 0.67)], [v(0.86, 0.71, 0.48), v(0.95, 0.83, 0.62)], [v(0.60, 0.48, 0.34), v(0.82, 0.70, 0.52)]),
         K::Grove => ([v(0.86, 0.72, 0.48), v(0.95, 0.84, 0.62)], [v(0.34, 0.44, 0.16), v(0.56, 0.58, 0.26)], [v(0.58, 0.44, 0.30), v(0.78, 0.62, 0.44)]),
         K::Azure => ([v(0.92, 0.83, 0.64), v(0.99, 0.93, 0.79)], [v(0.72, 0.66, 0.42), v(0.86, 0.78, 0.54)], [v(0.74, 0.66, 0.54), v(0.92, 0.86, 0.74)]),
@@ -141,7 +135,7 @@ pub fn colour(k: K, p: Vec2, h: f32, steep: f32, c: Vec3, broad: f32, fine: f32,
     let rocky = smooth(0.55, 0.95, steep + (fine - 0.5) * 0.3);
     let ripple = ((p.x * 0.35 + p.y) * 2.3 + fbm(p / 5.0, 5100) * 9.0).sin() * 0.5 + 0.5;
     let mut c = c * (1.0 - (0.07 - 0.09 * ripple) * (1.0 - rocky) * if k == K::Grove || k == K::Salt { 0.0 } else { 1.0 });
-    if matches!(k, K::Mesa | K::Needles) {
+    if matches!(k, K::Mesa) {
         let bands = noise(Vec2::new(h * 0.42 + broad * 1.3, 0.5), 5101) * 0.65 + 0.35 * fine;
         let (a, b) = if k == K::Mesa { (v(0.50, 0.20, 0.11), v(0.86, 0.46, 0.27)) } else { (v(0.66, 0.36, 0.28), v(0.95, 0.76, 0.60)) };
         c = c.lerp(a.lerp(b, bands), rocky.max(smooth(20.0, 30.0, h) * 0.6));
@@ -177,14 +171,13 @@ pub fn tinted(k: K, s: Surface) -> Option<[f32; 4]> {
         (_, Surface::Stone) => [st[0] * 1.1, st[1] * 1.08, st[2] * 1.1, 0.95],
         (K::Mesa, Surface::Plaster) => [0.86, 0.52, 0.34, 0.95],
         (K::Grove, Surface::Plaster) => [0.80, 0.54, 0.34, 0.95],
-        (K::Humps | K::Needles, Surface::Plaster) => [0.94, 0.72, 0.52, 0.95],
+        (K::Humps, Surface::Plaster) => [0.94, 0.72, 0.52, 0.95],
         (K::Pots, Surface::Plaster) => [0.72, 0.30, 0.15, 0.8],
         (K::Azure, Surface::Plaster) => [1.14, 1.12, 1.06, 0.9],
         (_, Surface::Plaster) => [1.02, 0.86, 0.64, 0.95],
         // cloth
         (K::Humps, Surface::Snow) => [0.72, 0.28, 0.03, 0.95],
         (K::Mesa, Surface::Snow) => [0.05, 0.28, 0.30, 0.95],
-        (K::Needles, Surface::Snow) => [0.30, 0.06, 0.26, 0.95],
         (K::Paw, Surface::Snow) => [0.62, 0.50, 0.30, 0.95],
         (K::Grove, Surface::Snow) => [0.10, 0.30, 0.10, 0.95],
         (K::Arena, Surface::Snow) => [0.56, 0.035, 0.03, 0.95],
@@ -208,11 +201,11 @@ pub fn tinted(k: K, s: Surface) -> Option<[f32; 4]> {
 /// What its cut stone's dyed, and its wild rock.
 pub fn stone(k: K) -> [f32; 3] {
     if crate::sands::mine(k) { return crate::sands::cut(k) }
-    match k { K::Mesa => [0.70, 0.36, 0.20], K::Needles => [0.80, 0.52, 0.38], K::Paw => [0.78, 0.62, 0.42], K::Azure => [0.92, 0.88, 0.78], K::Pots => [0.66, 0.36, 0.22], K::Grove => [0.74, 0.56, 0.38], K::Kings => [0.82, 0.62, 0.36], _ => [0.74, 0.50, 0.29] }
+    match k { K::Mesa => [0.70, 0.36, 0.20], K::Paw => [0.78, 0.62, 0.42], K::Azure => [0.92, 0.88, 0.78], K::Pots => [0.66, 0.36, 0.22], K::Grove => [0.74, 0.56, 0.38], K::Kings => [0.82, 0.62, 0.36], _ => [0.74, 0.50, 0.29] }
 }
 pub fn rock(k: K) -> [f32; 3] {
     if crate::sands::mine(k) { return crate::sands::wild_rock(k) }
-    match k { K::Mesa | K::Doom => [0.74, 0.32, 0.17], K::Needles => [0.84, 0.50, 0.36], K::Pots => [0.62, 0.30, 0.18], K::Azure => [0.84, 0.76, 0.62], K::Paw => [0.72, 0.56, 0.38], _ => [0.76, 0.54, 0.34] }
+    match k { K::Mesa | K::Doom => [0.74, 0.32, 0.17], K::Pots => [0.62, 0.30, 0.18], K::Azure => [0.84, 0.76, 0.62], K::Paw => [0.72, 0.56, 0.38], _ => [0.76, 0.54, 0.34] }
 }
 
 // ---- Houses ----
@@ -314,7 +307,6 @@ fn town(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, colour
             k if crate::sands::mine(k) => crate::sands::home(p, b, small, k, at, w, d, n),
             K::Humps => { let front = q * Vec3::NEG_Y; let f = (roomy(kind, n) + 0.3) / 1.3; crate::doom::tent(b, small, c, w * 0.58 * f, w * 0.72 * f * f, front.y.atan2(front.x), n) }
             K::Grove => { let f = roomy(kind, n); grown(b, small, at, f, |b, s| mud_tower(b, s, Mat4::IDENTITY, w / f * 1.1, d / f * 1.1, if f > 1.0 { 2 } else { 2 + (n * 7) % 3 }, n)) }
-            K::Needles => hive(b, small, at, w * 0.52, n),
             K::Pots => pot_house(p, b, small, at, w * 0.60, n),
             K::Azure => {
                 crate::doom::white_house(b, small, at, w, d, n * 3 + 1);
@@ -365,7 +357,7 @@ pub fn wilderness(p: &mut Place, land: &Land, back: bool, keep: &[(Vec2, f32)]) 
     let most = ((if low { 120.0 } else { 260.0 }) * share) as usize;
     // (how many of each: crag, hoodoo, boulder, cactus, aloe, dead tree)
     let more = if crate::sands::mine(k) { crate::sands::odds(k) } else { [0.0; 9] };
-    let odds: [f32; 6] = match k { K::Mesa => [2.2, 0.8, 2.0, 2.2, 1.2, 0.8], K::Needles => [0.8, 2.6, 1.6, 1.2, 1.0, 1.2], K::Grove => [0.3, 0.0, 1.0, 0.6, 2.0, 0.2], K::Azure => [0.5, 0.0, 1.4, 1.2, 2.6, 0.2], K::Humps => [0.2, 0.0, 0.5, 1.2, 0.8, 1.6], K::Pots => [0.8, 0.3, 1.4, 1.6, 1.4, 1.2], K::Doom => [1.0, 0.8, 1.6, 1.6, 1.0, 1.2], _ => [0.5, 0.3, 1.2, 1.2, 0.8, 1.4] };
+    let odds: [f32; 6] = match k { K::Mesa => [2.2, 0.8, 2.0, 2.2, 1.2, 0.8], K::Grove => [0.3, 0.0, 1.0, 0.6, 2.0, 0.2], K::Azure => [0.5, 0.0, 1.4, 1.2, 2.6, 0.2], K::Humps => [0.2, 0.0, 0.5, 1.2, 0.8, 1.6], K::Pots => [0.8, 0.3, 1.4, 1.6, 1.4, 1.2], K::Doom => [1.0, 0.8, 1.6, 1.6, 1.0, 1.2], _ => [0.5, 0.3, 1.2, 1.2, 0.8, 1.4] };
     let odds: Vec<f32> = if more[0] > 0.0 { more.to_vec() } else { odds.to_vec() };
     let sum: f32 = odds.iter().sum();
     let mut put: Vec<(Vec2, f32)> = Vec::new();
@@ -449,7 +441,7 @@ pub fn hamlet(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, 
         match kind {
             k if crate::sands::mine(k) => crate::sands::home(p, b, small, k, at, w, d, j),
             K::Grove | K::Mesa => { let f = roomy(kind, i as i32); grown(b, small, at, f, |b, s| mud_tower(b, s, Mat4::IDENTITY, w / f * 1.15, d / f * 1.15, if f > 1.0 { 1 + j % 2 } else { 2 + j % 2 }, j)) }
-            K::Needles | K::Paw => hive(b, small, at, w * 0.5, j),
+            K::Paw => hive(b, small, at, w * 0.5, j),
             K::Pots => pot_house(p, b, small, at, 4.0, j),
             K::Humps => { let f = -q; crate::doom::tent(b, small, on(q.x, q.y), w * 0.56, w * 0.66, f.y.atan2(f.x), j) }
             _ => { let f = roomy(kind, i as i32); grown(b, small, at, f, |b, s| crate::doom::white_house(b, s, Mat4::IDENTITY, w / f * 1.15, d / f * 1.15, j)) }
@@ -564,36 +556,6 @@ pub fn build(p: &mut Place, land: &Land) {
             for i in 0..7 { let a = i as f32 / 7.0 * TAU + 0.5; seat(&mut b, c + Vec3::new(a.cos() * 6.0, a.sin() * 6.0, 0.0), a + FRAC_PI_2) }
             for (i, (x, y)) in [(-30.0f32, 4.0f32), (-22.0, 26.0), (30.0, 8.0), (20.0, 30.0), (-26.0, -18.0), (27.0, -16.0)].into_iter().enumerate() { let q = Vec2::new(x, y); if land.road(TABLE + q).0 > 7.0 { grown(&mut b, &mut small, set(land.on(TABLE + q), facing(q, Vec2::ZERO)), 1.42, |b, s| mud_tower(b, s, Mat4::IDENTITY, 6.0, 5.4, 1 + i as i32 % 2, i as i32 + 20)) } }
             for (x, y) in [(-9.0f32, -24.0f32), (9.0, -24.0)] { p.prop("lion", land.on(TABLE + Vec2::new(x, y)), 0.0, 3.0, st) }
-        }
-        K::Needles => {
-            // the pillars, thick either side of the way; arches over it; a market under the biggest
-            let mut n = 0;
-            for i in 0..5000 {
-                if n >= if crate::low() { 62 } else { 110 } { break }
-                let h = |s: i32| hash(i, s, 5300);
-                let q = Vec2::new((h(1) - 0.5) * 430.0, -60.0 + 330.0 * h(2));
-                let s = 5.0 + 11.0 * h(3).powi(2);
-                let r = s * 0.46;
-                if land.inland(q) < 20.0 + r || land.road(q).0 < 5.0 + r || land.plot(q) < r + 2.0 || crate::more::wanted(land, q, r + 3.0) || crate::south::laid(land.isle, q) < r + 1.0 || keep.iter().any(|(c, e)| c.distance(q) < r + e + 1.5) { continue }
-                keep.push((q, r));
-                n += 1;
-                let foot = (0..8).map(|e| land.at(q + Vec2::from_angle(e as f32 * 0.785) * r)).fold(land.at(q), f32::min);
-                let w = 0.88 + 0.05 * (h(4) * 5.0).floor();
-                let c = rock(k).map(|c| c * w);
-                p.prop_as("hoodoo", Mat4::from_scale_rotation_translation(Vec3::new(s, s, s * (0.85 + 0.5 * h(5))), Quat::from_rotation_z(h(6) * TAU), q.extend(foot - 0.3)), c);
-            }
-            for (i, s) in [(3usize, 11.0f32), (5, 13.0)] { let r = land.isle.roads[0]; let (a, c) = (r[i].truncate(), r[i - 1].truncate()); let d = a - c; p.prop_as("rockarch", Mat4::from_scale_rotation_translation(Vec3::new(s, s, s * 1.7), Quat::from_rotation_z(d.y.atan2(d.x) - FRAC_PI_2), land.on(a) - Vec3::Z * 0.8), rock(k)) }
-            // the Old Man: one pillar with a lamp room built on his hat, steps pegged round him
-            let c = on(0.0, 96.0) + Vec3::Y * 8.0;
-            p.prop_as("hoodoo", Mat4::from_scale_rotation_translation(Vec3::new(20.0, 20.0, 19.0), Quat::IDENTITY, c - Vec3::Z * 0.6), rock(k));
-            keep.push((c.truncate(), 12.0));
-            let t = c + Vec3::Z * 36.6;
-            b.cyl(Surface::Timber, t, 4.2, 0.4, 16, true);
-            for i in 0..8 { let a = i as f32 / 8.0 * TAU; b.boxr(Surface::Timber, t + Vec3::new(a.cos() * 3.4, a.sin() * 3.4, 1.7), Vec3::new(0.22, 0.22, 3.2), Quat::IDENTITY); b.boxr(Surface::Timber, t + Vec3::new(a.cos() * 4.0, a.sin() * 4.0, 0.8), Vec3::new(0.14, 0.14, 1.2), Quat::IDENTITY) }
-            b.cone(Surface::Thatch, t + Vec3::Z * 3.2, 4.8, 3.0, 16);
-            glow(&mut small, t + Vec3::Z * 1.8, Vec3::splat(0.8));
-            for i in 0..64 { let (a, z) = (i as f32 * 0.42, 1.0 + i as f32 * 0.50); let r = 20.0 * if z < 6.0 { 0.40 - 0.02 * z } else { 0.27 - 0.0032 * (z - 6.0) } + 0.6; b.boxr(Surface::Timber, c + Vec3::new(a.cos() * r, a.sin() * r, z), Vec3::new(1.5, 0.34, 0.12), Quat::from_rotation_z(a)) }
-            for i in 0..5 { let a = -2.5 + i as f32 * 0.46; let q = Vec2::new(0.0, 104.0) + Vec2::from_angle(a) * 19.0; if land.road(q).0 > 4.0 { stall(&mut b, set(land.on(q), facing(q, Vec2::new(0.0, 104.0))), i % 5, [red, Surface::Awning, Surface::Shutter][i % 3]); p.prop(["spices", "jars", "rugs"][i % 3], land.on(q + Vec2::from_angle(a + 1.6) * 3.2), a, 1.4, [1.0; 3]) } }
         }
         K::Paw => {
             // the beast: twenty times as long as a man, sand to its elbows, people all over it

@@ -1814,23 +1814,50 @@ Chock: I'm watching that stone. It moved, in the spring. If it moves again I'll 
 -> end
 
 == sorrel
-Sorrel: Keep to the path and keep your voice down. The needles don't fall often, but they do listen.
+Sorrel: Fish, rope, hats with strings. The string's the important part. Somebody loses a hat off the side most weeks, and it's a long way to go back for it.
+Sorrel: I'll buy whatever you've caught. We don't get down to the water much.
 -> end
 
 == wick
-Wick: I light the lamp on the Old Man's hat. A hundred and twelve steps up, pegged into him like a spine. Forty years. He's never once said good evening.
+Wick: I ring the bell. Once, he stops. Twice, he goes on. That's the whole job, and I've only been thrown off the once.
+Wick: My gran rang it before me. She says he was smaller then. She was smaller too, so who knows.
 -> end
 
 == wick_seal
-Wick: A seal? Brass thing, a king's face on it? It was wedged in the Old Man's hat when I took the job. I've been using it to keep the lamp from rattling. Take it, I'll find a stone. [set seal_needles]
+Wick: A seal? Brass thing, a king's face on it? He picked it up off a beach. He picks up all sorts. I've been using it to keep the bell from rattling. Take it, I'll find a stone. [set seal_needles]
+-> end
+
+== mahout_new
+Old Tusk: There you are. He said there was somebody. Well, he didn't say, he stopped, and he doesn't stop for driftwood.
+Old Tusk: This is Old Boro, and that's Howdah down there on his back, and I'm the one he listens to. About one day in three.
+* Where's he going? -> mahout_where
+* Whose idea was a town? -> mahout_town
+
+== mahout_where
+Old Tusk: Round. He goes right round the West Sea, and when he's done he goes round again. My mother thought he was looking for somebody. I think he just likes a walk.
+Old Tusk: Here. He found these on the bottom. He's no use for coins, and you came all this way up. [set boro_done]
+-> end
+
+== mahout_town
+Old Tusk: His. Some fishermen were wrecked, and he picked them out of the water one at a time and put them where it was dry. They asked to be put down. He didn't see why.
+Old Tusk: Here. He found these on the bottom. He's no use for coins, and you came all this way up. [set boro_done]
+-> end
+
+== mahout
+Old Tusk: If you want to get off, stand where he put you and ask him nicely. He'll set you down by your ship. He's been minding it.
+-> end
+
+== tumble
+Tumble: I've never been on ground that stays still. I tried it once, at Camelback. I was sick.
 -> end
 
 == grit
-Grit: Nice boots. I'm only saying. Nobody's going to do anything about it.
+Grit: Used to be a robber, over on the sand. Then one night I camped on a hill, and in the morning the hill stood up.
+Grit: I run the stairs now. Nobody gets past without saying good morning.
 -> end
 
 == lou
-Dusty Lou: We rob caravans. Trouble is, there's no caravans this side. We've mostly been robbing each other.
+Dusty Lou: Best well in the West Sea. He fills it himself. Puts his trunk over his shoulder every third morning, and you want to be indoors.
 -> end
 
 == brush
@@ -1926,11 +1953,11 @@ The Warden of Kings: They say a king without his seal can't be told from anybody
 * I've my own worries. -> end
 
 == kingwarden_ask
-The Warden of Kings: Scattered all over this sea by now. They dig at Old Paw. They press clay at Potsherd. Dategrove was given one, if you believe Dategrove. And there's a story about the Needles. Bring me all four, and I'll see the kings are grateful. [set seals]
+The Warden of Kings: Scattered all over this sea by now. They dig at Old Paw. They press clay at Potsherd. Dategrove was given one, if you believe Dategrove. And one went for a walk, they say, on the isle that walks. Bring me all four, and I'll see the kings are grateful. [set seals]
 -> end
 
 == kingwarden
-The Warden of Kings: Old Paw, Potsherd, Dategrove and the Needles. Take your time. They have.
+The Warden of Kings: Old Paw, Potsherd, Dategrove, and the isle that walks. Take your time. They have.
 -> end
 
 == kingwarden_done

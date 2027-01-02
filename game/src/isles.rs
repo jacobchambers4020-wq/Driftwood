@@ -81,8 +81,6 @@ pub enum Kind {
     Humps,
     /// A table of red rock with a town cut in it.
     Mesa,
-    /// Pillars of wind-cut rock.
-    Needles,
     /// A stone beast half out of the sand.
     Paw,
     /// Date palms and water channels.
@@ -154,7 +152,7 @@ pub const CONCORD: Vec2 = v2(10400.0, 200.0);
 
 const SOUTH: Vec2 = v2(0.0, -1.0);
 
-pub static ISLES: [Isle; 53] = [
+pub static ISLES: [Isle; 52] = [
     Isle {
         name: "Driftwood Isle", kind: Kind::Driftwood, home: v2(0.0, 0.0), size: 440.0, points: 294,
         plots: &[(v2(0.0, -92.0), 33.0, 2.8), (v2(-84.0, -8.0), 38.0, 8.0), (v2(0.0, 62.0), 8.0, 17.0)],
@@ -444,11 +442,11 @@ pub static ISLES: [Isle; 53] = [
         places: &[("High Mesa", v2(0.0, -144.0)), ("The Cliff Town", v2(0.0, 8.0)), ("The Table", v2(0.0, 104.0))],
     },
     Isle {
-        name: "The Needles", kind: Kind::Needles, home: v2(-26000.0, 5000.0), size: 680.0, points: 265,
-        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 104.0), 26.0, 13.0)],
-        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(6.0, -98.0, 5.6), v3(-8.0, -52.0, 8.0), v3(10.0, -6.0, 10.0), v3(-6.0, 40.0, 11.6), v3(0.0, 80.0, 13.0)]],
+        name: "Manyhue", kind: Kind::Dyes, home: v2(-23800.0, -11400.0), size: 690.0, points: 269,
+        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 76.0), 42.0, 9.0), (v2(0.0, 138.0), 18.0, 11.0)],
+        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(4.0, -96.0, 5.4), v3(-4.0, -50.0, 7.6), v3(3.0, -6.0, 8.8), v3(0.0, 50.0, 9.0)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
-        places: &[("The Needles", v2(0.0, -144.0)), ("The Old Man", v2(0.0, 104.0))],
+        places: &[("Manyhue", v2(0.0, -144.0)), ("The Vats", v2(0.0, 76.0)), ("The Dye-house", v2(0.0, 138.0))],
     },
     Isle {
         name: "Old Paw", kind: Kind::Paw, home: v2(-36600.0, 400.0), size: 720.0, points: 281,
@@ -541,13 +539,6 @@ pub static ISLES: [Isle; 53] = [
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
         places: &[("Noonstone", v2(0.0, -144.0)), ("The Great Dial", v2(0.0, 84.0)), ("The Watch-house", v2(92.0, 150.0))],
     },
-    Isle {
-        name: "Manyhue", kind: Kind::Dyes, home: v2(-23800.0, -11400.0), size: 690.0, points: 269,
-        plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 76.0), 42.0, 9.0), (v2(0.0, 138.0), 18.0, 11.0)],
-        roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(4.0, -96.0, 5.4), v3(-4.0, -50.0, 7.6), v3(3.0, -6.0, 8.8), v3(0.0, 50.0, 9.0)]],
-        pier: (v2(0.0, -202.0), SOUTH, 40.0),
-        places: &[("Manyhue", v2(0.0, -144.0)), ("The Vats", v2(0.0, 76.0)), ("The Dye-house", v2(0.0, 138.0))],
-    },
 ];
 
 fn hill(p: Vec2, c: Vec2, w: f32) -> f32 {
@@ -595,7 +586,6 @@ impl Isle {
             Kind::Magpie => (-130.0, 660.0, 20.0),
             Kind::Humps => (-130.0, 660.0, 40.0),
             Kind::Mesa => (-130.0, 700.0, -50.0),
-            Kind::Needles => (-120.0, 640.0, 30.0),
             Kind::Paw => (-130.0, 680.0, -30.0),
             Kind::Grove => (-120.0, 620.0, 50.0),
             Kind::Azure => (-130.0, 680.0, -40.0),
@@ -889,7 +879,7 @@ impl Isle {
             Kind::Salt => (26.0, 0.25),
             Kind::Sunk | Kind::Night => (46.0, 0.4),
             Kind::Split | Kind::Gild => (118.0, 0.55),
-            Kind::Mesa | Kind::Needles => (118.0, 0.55),
+            Kind::Mesa => (118.0, 0.55),
             Kind::Downs | Kind::Honey => (62.0, 0.45),
             Kind::Driftwood | Kind::Gullrest | Kind::Thistle | Kind::Autumn | Kind::Caps => (92.0, 0.5),
             Kind::Petal | Kind::Cane | Kind::Magpie | Kind::Loft | Kind::Statue | Kind::Nests => (128.0, 0.5),

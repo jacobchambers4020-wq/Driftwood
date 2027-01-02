@@ -497,7 +497,7 @@ fn floor(b: &mut Builder, c: Vec3, w: f32, h: f32, posts: bool) {
 }
 
 /// A tree in white and rose blossom, leaning over the edge.
-fn tree(b: &mut Builder, bloom: &mut MeshData, c: Vec3, h: f32, k: i32) {
+pub fn tree(b: &mut Builder, bloom: &mut MeshData, c: Vec3, h: f32, k: i32) {
     let lean = Vec3::new((k as f32 * 2.1).cos(), (k as f32 * 2.1).sin(), 0.0);
     let line: Vec<Vec3> = (0..=6).map(|i| { let t = i as f32 / 6.0; c + Vec3::Z * h * 0.62 * t + lean * h * 0.22 * t * t + Vec3::new((t * 5.0).sin(), (t * 4.0).cos() - 1.0, 0.0) * 0.25 }).collect();
     tube(b.mesh(Surface::Timber), &line, |t| h * (0.055 - 0.028 * t), 8);

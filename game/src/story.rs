@@ -31,6 +31,8 @@ pub enum Who {
     /// Sky Peak's conveyors (which peak's, and whether it's from the bottom), and the boat that goes round its docks.
     Belt(u8, bool),
     Shuttle,
+    /// Up on Old Boro: where his trunk comes (0), and his bell (1).
+    Boro(u8),
     /// The railway up the Great Wall: its foot, and its top.
     ClimbUp,
     ClimbDown,
@@ -118,7 +120,7 @@ pub fn folk(isle: usize) -> Folk {
         // Bluedome
         41 => Folk::Both,
         // Whitepan, Manyhue; Echo Gap (the rest of the second eight are all people)
-        46 | 52 => Folk::Both,
+        38 | 46 => Folk::Both,
         50 => Folk::Winged,
         // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven, Cutlass Cay, Capstead
         0 | 4 | 6 | 12 | 13 | 14 | 17 => Folk::Both,
@@ -206,7 +208,14 @@ impl Thing {
     }
 }
 
-pub static LOCALS: [Local; 306] = [
+/// (whoever lives on Old Boro: where they are on him)
+const BORO: usize = crate::colossus::ISLE;
+const fn aback(x: f32, y: f32) -> Option<f32> {
+    Some(crate::colossus::back(x, y))
+}
+const HEAD: Option<f32> = Some(crate::colossus::DECK.2);
+
+pub static LOCALS: [Local; 308] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -453,10 +462,12 @@ pub static LOCALS: [Local; 306] = [
     Local { name: "Petra", part: "petra", isle: 37, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::HalfGiant },
     Local { name: "Grand Oona", part: "oona", isle: 37, at: [3.4, 106.0], z: None, yaw: 2.80, like: Who::Dockmaster, kin: Kin::HalfGiant },
     Local { name: "Chock", part: "chock", isle: 37, at: [16.0, -84.0], z: None, yaw: 2.20, like: Who::Sailor, kin: Kin::HalfGiant },
-    Local { name: "Sorrel", part: "sorrel", isle: 38, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Fisher, kin: Kin::Human },
-    Local { name: "Wick", part: "wick", isle: 38, at: [-3.6, 90.0], z: None, yaw: -2.80, like: Who::Sailor, kin: Kin::Human },
-    Local { name: "Grit", part: "grit", isle: 38, at: [59.8, -71.7], z: None, yaw: 1.64, like: Who::Sailor, kin: Kin::Human },
-    Local { name: "Dusty Lou", part: "lou", isle: 38, at: [44.6, -68.4], z: None, yaw: 1.60, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Sorrel", part: "sorrel", isle: BORO, at: [-6.6, -17.8], z: aback(-6.6, -17.8), yaw: -2.30, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Wick", part: "wick", isle: BORO, at: [-5.4, 147.0], z: HEAD, yaw: -0.60, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Grit", part: "grit", isle: BORO, at: [-2.9, 46.0], z: aback(-2.9, 46.0), yaw: -0.40, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Dusty Lou", part: "lou", isle: BORO, at: [5.9, -32.4], z: aback(5.9, -32.4), yaw: 1.20, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Old Tusk", part: "mahout", isle: BORO, at: [4.4, 156.4], z: HEAD, yaw: 1.10, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Tumble", part: "tumble", isle: BORO, at: [2.6, 14.0], z: aback(2.6, 14.0), yaw: 0.70, like: Who::Sailor, kin: Kin::HalfGiant },
     Local { name: "Brush", part: "brush", isle: 39, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
     Local { name: "Professor Ines", part: "ines", isle: 39, at: [5.2, 46.0], z: None, yaw: 2.90, like: Who::Vale, kin: Kin::Human },
     Local { name: "Spade", part: "spade", isle: 39, at: [61.8, -63.7], z: None, yaw: 1.60, like: Who::Sailor, kin: Kin::HalfGiant },
@@ -519,9 +530,9 @@ pub static LOCALS: [Local; 306] = [
     Local { name: "the Timekeeper", part: "timekeeper", isle: 51, at: [-5.0, 40.0], z: None, yaw: -2.80, like: Who::Vale, kin: Kin::Human },
     Local { name: "Star-Eyed Lin", part: "lin", isle: 51, at: [82.0, 128.0], z: None, yaw: 2.40, like: Who::Fisher, kin: Kin::Human },
     Local { name: "a marine", part: "guard51", isle: 51, at: [-77.6, -56.4], z: None, yaw: 1.50, like: Who::Marine, kin: Kin::Human },
-    Local { name: "Woad", part: "woad", isle: 52, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Octopus },
-    Local { name: "Madam Crimson", part: "crimson", isle: 52, at: [4.8, 44.0], z: None, yaw: 2.80, like: Who::Vale, kin: Kin::Human },
-    Local { name: "Splash", part: "splash", isle: 52, at: [-6.2, -26.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Woad", part: "woad", isle: 38, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Octopus },
+    Local { name: "Madam Crimson", part: "crimson", isle: 38, at: [4.8, 44.0], z: None, yaw: 2.80, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Splash", part: "splash", isle: 38, at: [-6.2, -26.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Human },
 ];
 
 impl Who {
@@ -545,6 +556,8 @@ impl Who {
             Who::Ferry => "Ring for the ferry",
             Who::Belt(k, up) => return if up { format!("Ride the conveyor up to {}", crate::sky::belt_of(k as usize).1.name) } else if (k as usize) < crate::sky::PEAKS.len() { "Ride the conveyor down to the dock".into() } else { "Ride the conveyor down".into() },
             Who::Shuttle => "Ring for the dock shuttle",
+            Who::Boro(0) => "Ask Old Boro to put you down",
+            Who::Boro(_) => "Ring the bell (he stops, or walks on)",
             Who::ClimbUp => "Ride the Climb to the top",
             Who::ClimbDown => "Ride the Climb down to the quay",
             Who::Dockmaster => "Talk to the dockmaster",
@@ -606,7 +619,8 @@ impl Story {
             // the West Sea's
             Quest::new("spring", "Two Villages, One Spring").in_order().objective("Ask the half-giants of Ashen Heights about the dry channels", "waves", 1).objective("Get the brass wheel back from the raiders in the canyon", "wheel", 1).objective("Fit the wheel at the oasis", "channels", 1).objective("Tell Samira the water's running", "spring_done", 1).reward("coins", 90),
             Quest::new("band", "The Champion's Nerves").in_order().objective("Talk to Runa Ironhand, by the ring at the Roar", "band_lost", 1).objective("Ask Granddad Fifty, in the top row of the stadium", "band_found", 1).objective("Take Runa her wristband", "band_done", 1).reward("coins", 80),
-            Quest::new("seals", "The Four Seals").objective("Ask after a king's seal at Old Paw", "seal_paw", 1).objective("Ask after one at Potsherd", "seal_pots", 1).objective("Ask after one at Dategrove", "seal_grove", 1).objective("Ask after one in the Needles", "seal_needles", 1).objective("Bring all four to the Warden of Kings at Kingsrow", "seals_done", 1).reward("coins", 140),
+            Quest::new("seals", "The Four Seals").objective("Ask after a king's seal at Old Paw", "seal_paw", 1).objective("Ask after one at Potsherd", "seal_pots", 1).objective("Ask after one at Dategrove", "seal_grove", 1).objective("Ask after one on the isle that walks", "seal_needles", 1).objective("Bring all four to the Warden of Kings at Kingsrow", "seals_done", 1).reward("coins", 140),
+            Quest::new("walks", "The Isle That Walks").in_order().objective("Heave to near Old Boro, and let him pick you up", "boro_up", 1).objective("Speak to Old Tusk, on his head", "boro_done", 1).reward("coins", 100),
             Quest::new("pinch", "A Pinch of Red Gold").in_order().objective("Get a pouch of red-gold spice from Grand Oona, on top of High Mesa", "pouch", 1).objective("Take it to Saffron at Bluedome", "pinch_done", 1).reward("coins", 70),
             Quest::new("sun", "The Slow Sun").objective("Ask the Glasskeeper on Nightsand for a lens", "sun_lens", 1).objective("Ask Forewoman Brack on Gildvein for gold leaf", "sun_gold", 1).objective("Ask Madam Crimson on Manyhue for a cord that won't stretch", "sun_cord", 1).objective("Take it all to the Timekeeper on Noonstone", "sun_done", 1).reward("coins", 150),
             Quest::new("cup", "The Salt Cup").objective("Ask Mother Needle on Spikebloom for axle grease", "cup_grease", 1).objective("Ask Warden Sefa on Halfburied for a wheel that won't sink", "cup_wheel", 1).objective("Take them to Captain Saltlash on Whitepan", "cup_done", 1).reward("coins", 110),
@@ -661,7 +675,7 @@ impl Story {
             Who::Local(n) => self.local(LOCALS[n as usize].part),
             Who::Thing(n) => if THINGS[n as usize].wanted(self) { THINGS[n as usize].part } else { THINGS[n as usize].model },
             Who::Bench => "bench_no",
-            Who::Ferry | Who::Belt(..) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel | Who::Charts => "end",
+            Who::Ferry | Who::Belt(..) | Who::Boro(_) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel | Who::Charts => "end",
         }
     }
 
@@ -732,6 +746,7 @@ impl Story {
             "kiln" if has("seals") && not("seal_pots") => "kiln_seal",
             "yusra" if has("seals") && not("seal_grove") => "yusra_seal",
             "wick" if has("seals") && not("seal_needles") => "wick_seal",
+            "mahout" if not("boro_done") => "mahout_new",
             "saffronlady" if not("pinch") => "saffron_new",
             "saffronlady" if has("pinch_done") => "saffron_after",
             "saffronlady" if has("pouch") => "saffron_done",
@@ -963,6 +978,7 @@ impl Story {
             "seal_grove" => local("yusra"),
             "seal_needles" => local("wick"),
             "seals_done" => local("kingwarden"),
+            "boro_done" => local("mahout"),
             "pouch" => local("oona"),
             "pinch_done" => local("saffronlady"),
             "sun_lens" => local("glasskeeper"),

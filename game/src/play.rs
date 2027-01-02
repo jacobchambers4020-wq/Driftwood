@@ -273,7 +273,7 @@ fn clothes_of(who: Who) -> Look {
             }
             Look { hair: [[196, 190, 184], [122, 70, 38], [70, 48, 36], [34, 26, 26], [172, 150, 120], [92, 44, 30]][k % 6], coat: [[70, 88, 104], [96, 74, 52], [74, 50, 44], [40, 96, 100], [92, 98, 58], [66, 98, 62]][k % 6], shirt: [[206, 190, 160], [150, 160, 170], [190, 176, 150], [226, 150, 84], [214, 204, 186], [200, 206, 180]][k % 6], ..l }
         }
-        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Charts | Who::Ferry | Who::Belt(..) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown => plain,
+        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Charts | Who::Ferry | Who::Belt(..) | Who::Boro(_) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown => plain,
     }
 }
 
@@ -321,10 +321,13 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     for (n, l) in LOCALS.iter().enumerate() {
         let (p, isle) = (Vec2::from(l.at), &ISLES[l.isle]);
         let at = p.extend(l.z.unwrap_or_else(|| lands[l.isle].at(p))) + if crate::drift::aloft(l) { crate::drift::first() } else { isle.at() }.extend(0.0);
-        let solid = solid_person(w, l.name, at, false);
-        let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(l.yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) * stature(l.kin).0 });
+        // (on Old Boro: and what's solid of them is where what's solid of him is)
+        let rides = crate::colossus::rides(l);
+        let (at, yaw) = if rides { crate::colossus::first_of(l) } else { (at, l.yaw) };
+        let solid = solid_person(w, l.name, if rides { crate::colossus::stage_of(l) } else { at }, false);
+        let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) * stature(l.kin).0 });
         body::joints(w, root, n as f32 * 1.7);
-        people.push(Person { who: Who::Local(n as u16), root, solid, at, yaw: l.yaw, home: l.yaw });
+        people.push(Person { who: Who::Local(n as u16), root, solid, at, yaw, home: yaw });
     }
     let things = THINGS.iter().map(|t| {
         let (p, isle) = (Vec2::from(t.at), &ISLES[t.isle]);
@@ -361,6 +364,7 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
     for (name, b) in [("pick_up", PadButton::Up), ("pick_down", PadButton::Down), ("pick_left", PadButton::Left), ("pick_right", PadButton::Right)] {
         input.bind(name, Control::Pad(b));
     }
+    g.update.add("on Boro", crate::colossus::come_in);
     g.update.add("conveyors", crate::sky::system);
     g.update.add("the king's water", crate::doom::system);
     crate::arena::begin(&mut g.world);
@@ -448,6 +452,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     crate::south::dress(w, r)?;
     crate::outer::dress(w, r)?;
     crate::drift::dress(w, r)?;
+    crate::colossus::dress(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -772,6 +777,7 @@ fn frame(p: &mut Play, w: &mut World) {
     let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(belts).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)))
         .chain(p.benches.iter().map(|b| (Who::Bench, *b)))
         .chain(p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(n, q)| (Who::Pile(n as u8), q.0)))
+        .chain(w.resource::<crate::colossus::Boro>().map(|b| b.spots()).unwrap_or_default())
         .chain(w.resource::<Ship>().and_then(|s| s.wheel()).map(|q| (Who::Wheel, q)))
         .chain(w.resource::<Ship>().and_then(|s| s.charts()).map(|q| (Who::Charts, q)));
     p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0).filter(|_| !sailing);
@@ -793,6 +799,7 @@ fn frame(p: &mut Play, w: &mut World) {
             Who::Ferry => (p.ferry, p.page, p.laying, p.shuttle) = (true, p.isle / PAGE, false, false),
             Who::Shuttle => (p.ferry, p.page, p.laying, p.shuttle) = (true, 0, false, true),
             Who::Belt(k, up) => p.riding = Some((k as usize, up, 0.0)),
+            Who::Boro(k) => if let Some(b) = w.resource_mut::<crate::colossus::Boro>() { b.asked = Some(k) },
             Who::Pile(n) => p.story.gather(n as usize),
             Who::Wheel => sail::take(p, w),
             Who::Charts if p.story.class == Some(Class::Navigator) => (p.ferry, p.page, p.laying, p.shuttle) = (true, p.isle / PAGE, true, false),

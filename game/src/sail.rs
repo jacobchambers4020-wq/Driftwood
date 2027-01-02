@@ -92,6 +92,7 @@ fn top(w: &World, p: Vec2) -> f32 {
             z = z.max(h.at(q));
         }
     }
+    if crate::colossus::leg(w, p) { return 5.0 }
     let solid = !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER);
     // (but not the captain, who's stood at the wheel)
     let captain = w.resource::<Ship>().and_then(|s| s.captain);

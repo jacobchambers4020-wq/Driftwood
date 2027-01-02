@@ -131,7 +131,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
         let r = ui.max_rect();
         let g = ui.painter().clone();
         let u = (r.height() / 720.0).clamp(0.7, 2.0);
-        let at = w.get::<Transform>(p.captain).map_or(glam::Vec3::ZERO, |t| t.translation);
+        let at = crate::colossus::captain(w, p.captain);
         let look = w.get::<Orbit>(p.camera).map_or(0.0, |o| o.yaw.to_radians());
         let (quest, next, goal) = p.story.goal();
         let ship = w.resource::<Ship>();
@@ -296,6 +296,14 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     words(&g, on(glam::Vec2::new(-7800.0, -32600.0)), Align2::CENTER_CENTER, "S O U T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
                     words(&g, on(glam::Vec2::new(600.0, -14100.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
                 } else if sea == 2 {
+                    if let Some(q) = w.resource::<crate::colossus::Boro>().and_then(|d| d.seen) {
+                        let c = on(q);
+                        let grey = Color32::from_rgb(178, 166, 158);
+                        for (dx, dy, s) in [(0.0f32, 0.0f32, 6.5f32), (-7.0, -2.5, 4.6), (-3.6, -2.0, 4.0)] { g.circle_filled(c + vec2(dx, dy) * u, s * u, grey); }
+                        for dx in [-3.6f32, 3.6] { g.line_segment([c + vec2(dx, 3.0) * u, c + vec2(dx, 10.0) * u], Stroke::new(3.0 * u, grey)); }
+                        g.line_segment([c + vec2(-10.5, -2.0) * u, c + vec2(-12.5, 7.0) * u], Stroke::new(2.0 * u, grey));
+                        words(&g, c + vec2(0.0, 18.0 * u), Align2::CENTER_CENTER, "Old Boro, last seen", 13.0 * u, CREAM);
+                    }
                     words(&g, on(glam::Vec2::new(-34000.0, 7200.0)), Align2::CENTER_CENTER, "W E S T   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
                 } else {
                 words(&g, on(glam::Vec2::new(10460.0, 5400.0)), Align2::CENTER_CENTER, "The Great Wall", 14.0 * u, CREAM);

@@ -37,6 +37,7 @@ mod outer;
 mod camps;
 mod wilds;
 mod drift;
+mod colossus;
 #[cfg(test)]
 mod tests;
 mod story;
@@ -100,6 +101,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     }
     roam::ready(&mut g.world);
     drift::ready(&mut g.world);
+    colossus::ready(&mut g.world);
     g.update.add("roam", roam::system);
     g.update.add("sights", place::sights);
     g.update.add("weather", weather::system);
@@ -135,6 +137,8 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     // (the engine can move the world back under the camera when it's far out; the instances, docks and maps here are in whole-sea
     // places, exact to a quarter of a millimetre at the Wall. Needed, and to be handled, when the map grows past about 15 km)
     g.world.insert_resource(hearth_game::FloatingOrigin { on: false, ..Default::default() });
+    // (last: he takes the captain with him)
+    g.update.add("Boro", colossus::system);
     g.add_ui("driftwood", hud::layer(&lands));
     (g, lands, places)
 }
@@ -443,7 +447,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("look49", 49, [0.0, 46.0], 0.0, 12.0, 8.0, 14.0, ""),
         ("look50", 50, [0.0, 66.0], 0.0, 12.0, 8.0, 14.0, ""),
         ("look51", 51, [0.0, 38.0], 0.0, 12.0, 8.0, 14.0, ""),
-        ("look52", 52, [0.0, 30.0], 0.0, 12.0, 8.0, 14.0, ""),
+        ("look38", 38, [0.0, 30.0], 0.0, 12.0, 8.0, 14.0, ""),
         ("westmap", 44, [0.0, -140.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         // choosing a trade (C), the workbench (G) and designing at it (V), at the wheel (H, and the way out from the pier), and
@@ -515,6 +519,17 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         for (k, at, turn, pitch, far) in [("ring", if n == 44 { glam::Vec2::new(0.0, 10.0) } else { glam::Vec2::new(0.0, -120.0) }, 0.0, 3.0, 6.0), ("stand", if n == 44 { glam::Vec2::new(103.6, 16.2) } else { glam::Vec2::new(0.0, -120.0) }, 75.0, 14.0, 5.0), ("duel", if n == 44 { glam::Vec2::new(-24.0, 58.6) } else { glam::Vec2::new(0.0, -120.0) }, 28.0, 4.0, 3.4), ("win", if n == 44 { glam::Vec2::new(23.0, 61.0) } else { glam::Vec2::new(0.0, -120.0) }, -25.0, 2.0, 3.4), ("yard", if n == 36 { glam::Vec2::new(0.0, 22.0) } else if n == 37 { glam::Vec2::new(0.0, 74.0) } else if n == 43 { glam::Vec2::new(0.0, -60.0) } else { glam::Vec2::new(3.0, -150.0) }, 20.0, 6.0, 5.0), ("sea", glam::Vec2::new(60.0, -330.0), 14.0f32, 1.0f32, 4.0f32), ("town", glam::Vec2::new(3.0, -182.0), 2.0, 7.0, 4.5), ("mid", end, 0.0, 2.0, 5.0), ("over", glam::Vec2::new(0.0, -110.0), 8.0, 24.0, 90.0)] { views.push((Box::leak(format!("{k}{n}").into_boxed_str()), (m + at).into(), turn, turn, pitch, far, "")) }
     }
     views.push(("airtemple", drift::first().into(), 0.0, 22.0, 30.0, 190.0, ""));
+    // Old Boro: where the captain is on him (or by him), and the way they're looking from his
+    let on_boro: [(&str, [f32; 3], f32, f32, f32, Option<f32>); 11] = [
+        ("boro_sea", [330.0, 430.0, -0.3], 130.0, 3.0, 10.0, None), ("boro_side", [420.0, -40.0, -0.3], 92.0, 3.0, 11.0, None), ("boro_air", [0.0, 20.0, 163.0], 142.0, 20.0, 520.0, None), ("boro_over", [0.0, -20.0, 163.0], 160.0, 42.0, 210.0, None),
+        ("boro_street", [0.6, 50.0, 162.0], 176.0, 9.0, 7.0, None), ("boro_square", [4.0, -2.0, 162.4], 170.0, 12.0, 11.0, None), ("boro_homes", [-4.0, -66.0, 162.0], -24.0, 12.0, 12.0, None), ("boro_head", [1.0, 146.0, 198.7], 8.0, 14.0, 9.0, None), ("boro_back", [0.0, 158.0, 198.7], 176.0, 20.0, 10.0, None),
+        ("boro_trunk", [14.0, 284.0, 0.4], 150.0, 2.0, 210.0, Some(0.30)), ("boro_stair", [0.0, 66.0, 168.0], -8.0, 10.0, 9.0, None),
+    ];
+    for v in &on_boro {
+        let m = colossus::first();
+        let q = m.transform_point3(Vec3::from(v.1));
+        views.push((v.0, [q.x, q.y], 0.0, v.2 + m.to_scale_rotation_translation().1.to_euler(glam::EulerRot::ZYX).0.to_degrees(), v.3, v.4, "E"));
+    }
     for (name, at, yaw, look, pitch, far, keys) in views {
         if !wants(name) {
             continue;
@@ -616,6 +631,11 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         if keys == "Q" {
             for _ in 0..4 { g.tick(1.0 / 60.0) }
             fish::bring_shark(&mut g.world, glam::Vec2::new(at[0] + 5.0, at[1] - 1.0), 0.5);
+        }
+        if let Some(v) = on_boro.iter().find(|v| v.0 == name) {
+            colossus::pose(&mut g.world, v.1.into(), v.5);
+            for _ in 0..if v.5.is_some() { 3 } else { 20 } { g.tick(1.0 / 60.0) }
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.news = None }
         }
         if let Some(k) = keys.strip_prefix('D').and_then(|k| k.parse::<f32>().ok()) {
             // by the Sky Temple (from its own middle): on it, or in the sea below, with its spout so far into its round
@@ -998,6 +1018,7 @@ fn main() -> Result<(), String> {
     let _ = weather::SEED.set(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |t| (t.as_secs() % 90_000) as i32));
     roam::anywhere(&mut g.world);
     drift::anywhere(&mut g.world);
+    colossus::anywhere(&mut g.world);
     save::begin(&mut g.world);
     g.update.add("save", save::system);
     let settings = Settings { capture_mouse: true, fullscreen: true, render_scale: laptop::start_scale(), upscale: Upscale::Off, ..Settings::default() };

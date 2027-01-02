@@ -13,12 +13,11 @@ const DT: f32 = 1.0 / 60.0;
 
 fn at(g: &Game) -> Vec3 {
     let p = g.world.resource::<Play>().unwrap();
-    g.world.get::<Transform>(p.captain).unwrap().translation
+    crate::colossus::captain(&g.world, p.captain)
 }
 
 fn put(g: &mut Game, to: Vec3) {
-    let c = g.world.resource::<Play>().unwrap().captain;
-    g.world.get_mut::<Transform>(c).unwrap().translation = to;
+    crate::colossus::moved_to(&mut g.world, to);
 }
 
 fn look(g: &mut Game, d: Vec2) {
@@ -323,6 +322,8 @@ fn visit(g: &mut Game, who: Who) {
     let close = |g: &Game| g.world.resource::<Play>().unwrap().near == Some(who);
     for k in 0..12 {
         let d = Vec2::from_angle(k as f32 * 2.4) * (1.0 + k as f32 * 0.08);
+        // (they may be on the move)
+        let to = where_is(play(g), who);
         put(g, to + d.extend(1.05));
         wait(g, 0.3);
         if close(g) && (at(g).z - 0.9 - to.z).abs() < 0.6 { break }
@@ -2100,3 +2101,126 @@ fn stairs_never_catch_anybody() {
     }
 }
 
+#[test]
+fn old_boro_walks_the_west_sea_with_a_town_on_his_back() {
+    use crate::colossus::{along, back, long, rides, town, Boro, Doing, BELL, DECK, LANDING, SEES, STAGE};
+    let solid = !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER);
+    // open water all the way round, and his town's not too much for anybody's card
+    for k in 0..800 {
+        let p = along(long() * k as f32 / 800.0);
+        for i in &ISLES { assert!(p.distance(i.middle()) > i.span() * 0.5 + 300.0, "{p} by {}", i.name) }
+    }
+    let (p, _, _) = town();
+    assert!(p.triangles() < 900_000, "{}", p.triangles());
+    let (mut g, _) = new();
+    let b = |g: &Game| { let b = g.world.resource::<Boro>().unwrap(); (b.at, b.yaw, b.doing) };
+    let here = |g: &Game| g.world.resource::<Boro>().unwrap().on(at(g));
+    let out = |g: &Game, q: Vec3| g.world.resource::<Boro>().unwrap().out(q);
+    // he walks while nobody's by, and everybody on him goes too, and is stood where they were
+    let riders: Vec<usize> = (0..crate::story::LOCALS.len()).filter(|n| rides(&crate::story::LOCALS[*n])).collect();
+    assert_eq!(riders.len(), 6);
+    let (was, _, _) = b(&g);
+    wait(&mut g, 240.0);
+    assert!(b(&g).0.distance(was) > 1000.0, "{was} to {}", b(&g).0);
+    for &n in &riders {
+        let l = &crate::story::LOCALS[n];
+        let q = g.world.resource::<Boro>().unwrap().on(where_is(play(&g), Who::Local(n as u16)));
+        assert!(q.distance(Vec2::from(l.at).extend(l.z.unwrap())) < 0.3, "{}: {q}", l.name);
+    }
+    // all the way round, and never on land
+    g.world.resource_mut::<Boro>().unwrap().seen = None;
+    // somebody swimming in front of him: he comes, he lifts them, and they're on his head
+    let q = out(&g, Vec3::new(160.0, SEES * 0.7, -0.3));
+    put(&mut g, q);
+    let (mut t, mut top) = (0.0, 0.0f32);
+    while !g.world.resource::<Boro>().unwrap().up && t < 120.0 { g.tick(DT); t += DT; top = top.max(at(&g).z) }
+    wait(&mut g, 1.0);
+    assert!(here(&g).truncate().distance(LANDING) < 2.0 && (here(&g).z - 0.9 - DECK.2).abs() < 0.4, "{:?} after {t} s", here(&g));
+    assert!(top > 215.0 && has(&g, "boro_up") && play(&g).near == Some(Who::Boro(0)), "{top}");
+    // everybody stands on something
+    for &n in &riders {
+        let l = &crate::story::LOCALS[n];
+        let q = STAGE + Vec2::from(l.at).extend(l.z.unwrap());
+        let hit = g.physics.ray_hit(q + Vec3::new(0.47, 0.013, 1.0), -Vec3::Z, 3.0, &[], solid).unwrap_or_else(|| panic!("nothing under {}", l.name));
+        assert!((hit.distance - 1.0).abs() < 0.3, "{}: {}", l.name, hit.distance);
+    }
+    // on foot, while he walks: across to Old Tusk, down the stair, and the length of the town
+    let stroll = |g: &mut Game, points: &[[f32; 2]], near: f32| {
+        for p in points {
+            let mut left = 60 * 60;
+            while here(g).truncate().distance(Vec2::from(*p)) > near {
+                let to = out(g, Vec2::from(*p).extend(0.0));
+                let d = to.truncate() - at(g).truncate();
+                look(g, d);
+                key(g, K::KeyW, true);
+                g.tick(DT);
+                left -= 1;
+                assert!(left > 0, "stuck at {:?} on the way to {p:?}", here(g));
+            }
+        }
+        key(g, K::KeyW, false);
+        wait(g, 0.4);
+    };
+    stroll(&mut g, &[[3.0, 157.4]], 0.5);
+    talk(&mut g, local("mahout"));
+    assert!(has(&g, "boro_done") && done(&g, "walks") && play(&g).story.coins == 100);
+    let from = b(&g).0;
+    stroll(&mut g, &[[0.0, 150.0], [0.0, 138.0], [0.0, 100.0], [0.0, 60.0], [0.0, 48.0], [-1.0, 20.0], [0.0, -8.0], [-5.0, -26.0], [0.0, -38.0], [0.0, -92.0]], 1.0);
+    assert!((here(&g).z - 0.9 - back(0.0, -92.0)).abs() < 0.6, "{:?}", here(&g));
+    assert!(b(&g).0.distance(from) > 200.0, "he went on walking: {}", b(&g).0.distance(from));
+    // stood still, you stay put on him
+    let (q, w0) = (here(&g), at(&g));
+    wait(&mut g, 10.0);
+    assert!(here(&g).distance(q) < 0.6 && at(&g).distance(w0) > 50.0, "{:?} from {q}", here(&g));
+    // a house stops you, and nobody's shut in or out by the rail at the stair
+    stroll(&mut g, &[[0.0, -50.0]], 1.0);
+    let to = out(&g, Vec3::new(-30.0, -50.0, 0.0)) - at(&g);
+    look(&mut g, to.truncate());
+    key(&mut g, K::KeyW, true);
+    wait(&mut g, 5.0);
+    key(&mut g, K::KeyW, false);
+    assert!(here(&g).x > -10.5, "{:?}", here(&g));
+    // kept up there, and there again
+    let text = crate::save::write(&g.world);
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    wait(&mut h, 1.5);
+    assert!(here(&h).truncate().distance(LANDING) < 2.0 && (here(&h).z - 0.9 - DECK.2).abs() < 0.4, "{:?}", here(&h));
+    // the bell stops him, and sets him off again
+    let q = out(&g, (BELL + Vec2::new(1.2, 0.6)).extend(DECK.2 + 1.0));
+    put(&mut g, q);
+    wait(&mut g, 0.5);
+    for stops in [true, false] {
+        talk_or(&mut g, Who::Boro(1));
+        wait(&mut g, 4.0);
+        let was = b(&g).0;
+        wait(&mut g, 4.0);
+        assert_eq!(b(&g).0.distance(was) < 0.5, stops);
+    }
+    // down again: with no ship, he sees you to a pier
+    let q = out(&g, LANDING.extend(DECK.2 + 1.0));
+    put(&mut g, q);
+    wait(&mut g, 0.5);
+    talk_or(&mut g, Who::Boro(0));
+    wait(&mut g, 13.0);
+    let p = play(&g);
+    assert!(!g.world.resource::<Boro>().unwrap().up && at(&g).truncate().distance(p.docks[p.isle].0.truncate()) < 3.0 && at(&g).z < 6.0, "{:?}", at(&g));
+    // and off a ship, hove to in front of him, and back aboard her
+    let to = { let b = g.world.resource::<Boro>().unwrap(); b.out(Vec3::new(40.0, 420.0, 0.0)) };
+    let mut g = { drop(g); let mut g = at_sea(Class::Navigator, 1, [to.x, to.y]); let s = g.world.resource::<Boro>().unwrap().out(Vec3::new(40.0, 420.0, 0.0)); let h = g.world.resource_mut::<Ship>().unwrap().helm.as_mut().unwrap(); (h.at, h.set, h.speed) = (s.truncate(), 0, 0.0); g };
+    let mut t = 0.0;
+    while !g.world.resource::<Boro>().unwrap().up && t < 120.0 { g.tick(DT); t += DT }
+    wait(&mut g, 1.0);
+    assert!((here(&g).z - 0.9 - DECK.2).abs() < 0.4 && g.world.resource::<Ship>().unwrap().helm.is_none(), "{:?} after {t}", here(&g));
+    wait(&mut g, 60.0);
+    talk_or(&mut g, Who::Boro(0));
+    wait(&mut g, 12.0);
+    assert!(helm(&g).at.distance(b(&g).0) < 420.0, "by him, at the wheel again");
+    assert!(!matches!(b(&g).2, Doing::Lowering(_)));
+    // over the edge: a long way down, and into the sea
+    let q = out(&g, Vec3::new(90.0, -20.0, 162.0));
+    g.world.resource_mut::<Ship>().unwrap().helm = None;
+    put(&mut g, q);
+    wait(&mut g, 14.0);
+    assert!(at(&g).z < 3.0 && at(&g).z > -6.0 && !g.world.resource::<Boro>().unwrap().up, "{:?}", at(&g));
+}

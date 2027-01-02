@@ -153,7 +153,6 @@ fn plan(k: K) -> Plan {
         K::Salt | K::Split => Plan::Front,
         K::Spikes | K::Noon => Plan::Ring(1),
         K::Night => Plan::Ring(2),
-        K::Needles => Plan::Ring(2),
         K::Pots | K::Azure => Plan::Ring(1),
         _ => Plan::Ring(0),
     }
