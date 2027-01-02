@@ -10,6 +10,7 @@ import time
 LOOKS.update({
     "hide": ((0.30, 0.245, 0.215), 0.92, 0.0, "skin"), "tusk": ((0.80, 0.70, 0.52), 0.35, 0.0, None), "eyewhite": ((0.10, 0.055, 0.02), 0.12, 0.0, None), "nail": ((0.55, 0.47, 0.38), 0.6, 0.0, None),
     "girth": ((0.34, 0.035, 0.03), 0.9, 0.0, "linen"), "brush": ((0.05, 0.035, 0.03), 0.95, 0.0, "hair"),
+    "rug": ((0.30, 0.028, 0.040), 0.92, 0.0, "linen"), "rug2": ((0.030, 0.085, 0.22), 0.92, 0.0, "linen"), "ochre": ((0.62, 0.36, 0.10), 0.95, 0.0, None), "lantern": ((1.0, 0.62, 0.22), 0.4, 0.0, None), "jewel": ((0.02, 0.30, 0.30), 0.08, 0.0, None), "ruby": ((0.50, 0.02, 0.04), 0.08, 0.0, None), "moss": ((0.13, 0.22, 0.06), 1.0, 0.0, "hair"),
 })
 HIP = {"fore": A((0.46, 0.84, 0.70)), "hind": A((0.46, -0.90, 0.70))}
 
@@ -40,7 +41,7 @@ def old(mossy=0.0, low=None):
         return c
     return paint
 
-def body():
+def body(shape=False):
     def f(p):
         q = mirror(p)
         d = sup(q, (0, -0.05, 0.84), (0.78, 1.34, 0.475))
@@ -62,6 +63,7 @@ def body():
         d = cut(d, e - 0.048, 0.010)
         for k in (0.066, 0.094): d = d - 0.007 * np.exp(-((e - k) / 0.009) ** 2)
         return d + creases(p, 0.0150, 20) - 0.006 * noise(p, 0.07, 24)
+    if shape: return f
     hide = clay("hide", f, (-0.95, -1.55, 0.20), (0.95, 2.30, 1.80), 0.0230, 46000, "hide", lambda q: old(0)(q) * (1 - 0.35 * np.exp(-((np.abs(q[0]) - 0.33) ** 2 + (q[1] - 1.905) ** 2 + (q[2] - 1.235) ** 2) / 0.07 ** 2))[:, None], 2)
     v = verts(hide.data)
     o = [hide]
@@ -106,6 +108,12 @@ def leg(hind):
         return d + creases(p, 0.014, 30 + hind) + 0.010 * np.abs(np.sin(p[2] * 62 + noise(p, 0.2, 31) * 2)) ** 0.5 * ring - 0.005 * noise(p, 0.06, 32)
     o = [clay("leg", f, (-0.34, -0.34, -1.30), (0.34, 0.34, 0.32), 0.0185, 15000, "hide", old(0, -0.98), 2)]
     nails = [cap((0.235 * math.sin(a), 0.02 + 0.235 * math.cos(a), -1.20), 0.050, (math.sin(a), math.cos(a), 0.2), 1.3, 10, 4) for a in (-1.0, -0.5, 0, 0.5, 1.0)]
+    gilt = [tube([(0, 0.0, z) for z in (z0 - 0.022, z0 - 0.018, z0 + 0.018, z0 + 0.022)], [0.20 + e, 0.222 + e, 0.222 + e, 0.20 + e], 30) for z0, e in ((-0.52, 0.018), (-0.90, 0.0))]
+    bells = []
+    for i in range(14):
+        a = i / 14 * TAU; c = (0.232 * math.cos(a), 0.232 * math.sin(a)); bells.append(tube([(c[0], c[1], z) for z in (-0.635, -0.645, -0.675, -0.695, -0.695)], [0.004, 0.013, 0.021, 0.026, 0.001], 9))
+    cloth = clay("wrap", lambda p: np.maximum(np.abs(f(p) - 0.006) - 0.009, np.maximum(-0.605 - p[2], p[2] + 0.535)), (-0.30, -0.30, -0.62), (0.30, 0.30, -0.52), 0.012, 1600, "rug", lambda q: np.where((np.abs(np.sin(np.arctan2(q[1], q[0]) * 11)) < 0.30)[:, None], A((4.2, 18.0, 5.5)), A((1, 1, 1))), 0)
+    o += [solid("anklet", *pile(gilt), 0, "gold"), solid("bells", *pile(bells), 0, "gold"), cloth]
     return merge("hind" if hind else "fore", o + [solid("nails", *pile(nails), 0, "nail")])
 
 def ear():
@@ -142,6 +150,90 @@ def tail():
         u = 0.80 + 0.20 * r.random(); a = r.random() * TAU; p = A([np.interp(u, t, line[:, i]) for i in range(3)]); d = A((math.cos(a) * 0.28, math.sin(a) * 0.28, -1.0)); h.append(tube([p, p + d * 0.12, p + d * 0.24 + (0, 0, -0.04)], [0.011, 0.010, 0.002], 4))
     return merge("tail", [solid("t", *tube(line, 0.062 * (1 - t) + 0.016, 12), 0, "hide", old(0)), solid("h", *pile(h), 0, "brush")])
 
+def finery():
+    """What he's dressed in: a great rug under the town, edged and fringed with gold; a cloth on his brow with a jewel in it; garlands on his chest;
+    and moss and creepers where nobody can reach to brush him."""
+    f = body(True); g = lambda p: f(mirror(p)) if False else f(p)
+    o = []
+    hem = lambda y: 0.60 + 0.055 * np.abs(np.sin((y + 0.02) * 9.5))
+    wide = lambda y, e: np.maximum(np.abs(y - 0.03) - 0.42 + e, -9)
+    def sheet_(near, thick, *cuts):
+        def h(p):
+            d = f(p); d = np.abs(d - near) - thick
+            for c in cuts: d = np.maximum(d, c(p))
+            return d
+        return h
+    lo, hi = (-0.92, -0.45, 0.52), (0.92, 0.52, 1.02)
+    side = lambda p: 0.30 - np.abs(p[0])
+    # the rug, and its borders let in
+    o.append(clay("rug", sheet_(0.014, 0.009, lambda p: wide(p[1], 0.0), lambda p: hem(p[1]) - p[2], side), lo, hi, 0.0125, 9000, "rug", lambda q: np.ones((q.shape[1], 3)) * (0.9 + 0.25 * noise(q, 0.03, 61))[:, None], 0))
+    def border(p): y, z = p[1], p[2]; return np.minimum(np.abs(wide(y, 0.045)) - 0.010, np.minimum(np.abs(wide(y, 0.075)) - 0.004, np.minimum(np.abs(z - hem(y) - 0.040) - 0.010, np.abs(z - hem(y) - 0.068) - 0.004)))
+    o.append(clay("border", sheet_(0.021, 0.008, border, lambda p: wide(p[1], 0.0), lambda p: hem(p[1]) - p[2], side), lo, hi, 0.0100, 9000, "gold", None, 0))
+    def medal(p):
+        y, z = p[1] - 0.03, p[2] - 0.80; d = 9.0
+        for cy, k in ((0.0, 1.0), (-0.22, 0.62), (0.22, 0.62)):
+            u, v = np.abs(y - cy), np.abs(z) ; a = np.arctan2(v, u); rr = np.hypot(u, v); star = rr - 0.100 * k * (0.72 + 0.28 * np.abs(np.cos(a * 4)))
+            d = np.minimum(d, np.minimum(np.abs(star) - 0.007, np.minimum(np.abs(rr - 0.048 * k) - 0.006, (u + v) - 0.026 * k)))
+        return d
+    o.append(clay("medal", sheet_(0.021, 0.008, medal, side), lo, hi, 0.0088, 9000, "gold", None, 0))
+    field = lambda p: np.hypot(p[1] - 0.03, p[2] - 0.80) - 0.072
+    o.append(clay("field", sheet_(0.018, 0.008, field, side), (-0.92, -0.10, 0.70), (0.92, 0.16, 0.92), 0.0100, 1800, "rug2", None, 0))
+    # a tassel at every point of its hem
+    at = lambda y, z, x0=1.0: next((x for x in np.linspace(x0, 0.2, 180) if f(tuple(A([v]) for v in (x, y, z)))[0] < 0.016), 0.6)
+    tas = []
+    for s in (-1, 1):
+        for y in np.linspace(-0.37, 0.43, 17):
+            z = float(hem(y)); x = s * (at(y, z + 0.02) + 0.012); tas.append(tube([(x, y, z + 0.012), (x, y, z - 0.004), (x, y, z - 0.018), (x, y, z - 0.030), (x * 1.01, y, z - 0.085), (x * 1.01, y, z - 0.088)], [0.004, 0.011, 0.012, 0.007, 0.014, 0.001], 8))
+    # the brow: a cloth to a point between his eyes, edged in gold, a jewel in the middle of it, chains to his ears
+    brow = lambda p: (p[2] - 1.0) * 0 + np.maximum(np.abs(p[0]) - 0.20 * np.clip((p[2] - 1.16) / 0.40, 0, 1) ** 0.6, np.maximum(1.17 - p[2], 1.66 - p[1]))
+    bl, bh = (-0.26, 1.64, 1.14), (0.26, 2.14, 1.72)
+    o.append(clay("brow", sheet_(0.012, 0.008, brow), bl, bh, 0.0090, 4200, "rug", None, 0)); o.append(clay("browedge", sheet_(0.018, 0.009, lambda p: np.abs(brow(p) + 0.012) - 0.009), bl, bh, 0.0080, 4200, "gold", None, 0))
+    def sun(p): u, v = np.abs(p[0]), p[2] - 1.43; rr = np.hypot(u, v); a = np.arctan2(v, u); return np.maximum(np.minimum(np.abs(rr - 0.060) - 0.008, np.maximum(rr - 0.105, np.abs(np.sin(a * 6)) * rr - 0.010)), 0.045 - rr)
+    o.append(clay("sun", sheet_(0.020, 0.010, sun, lambda p: 1.66 - p[1]), bl, bh, 0.0080, 3600, "gold", None, 0))
+    front = lambda x, z: next((y for y in np.linspace(2.3, 1.4, 220) if f(tuple(A([v]) for v in (x, y, z)))[0] < 0.0), 1.9)
+    y = front(0, 1.43); gem = [cap((0, y + 0.012, 1.43), 0.046, (0, 1, 0.35), 1.5, 14, 6)]; rub = [cap((s * 0.085, front(s * 0.085, 1.53) + 0.008, 1.53), 0.020, (0, 1, 0.5), 1.5, 10, 4) for s in (-1, 1)] + [cap((0, front(0, 1.25) + 0.008, 1.25), 0.022, (0, 1, 0.2), 1.5, 10, 4)]
+    tas.append(tube([(0, front(0, 1.17) + 0.02, z) for z in (1.18, 1.165, 1.15, 1.14, 1.06, 1.058)], [0.004, 0.014, 0.015, 0.008, 0.018, 0.001], 8))
+    chains = []
+    for s in (-1, 1):
+        for k, (a, b) in enumerate((((0.19, 1.56), (0.335, 1.50)), ((0.17, 1.46), (0.345, 1.38)))):
+            L = []
+            for t in np.linspace(0, 1, 12): x = s * (a[0] + (b[0] - a[0]) * t); z = a[1] + (b[1] - a[1]) * t - 0.05 * 4 * t * (1 - t); L.append((x, front(x, z) + 0.016, z))
+            chains.append(tube(L, [0.0065 if i % 2 else 0.0045 for i in range(12)], 6)); chains += [tube([(*L[i][:2], L[i][2] - d) for d in (0.004, 0.014, 0.030, 0.031)], [0.003, 0.009, 0.013, 0.001], 7) for i in (3, 6, 9)]
+    # a swag of chain under each tusk, band to band, with lanterns on (none across: his trunk has to come up between them)
+    from scipy.interpolate import CubicSpline
+    line = CubicSpline(np.linspace(0, 1, 6), A([(0.225, 1.99, 0.92), (0.250, 2.12, 0.74), (0.300, 2.34, 0.58), (0.345, 2.60, 0.52), (0.345, 2.84, 0.58), (0.300, 3.02, 0.70)])); lamps = []
+    for s in (-1, 1):
+        for u0, u1, sag in ((9 / 29, 15 / 29, 0.055), (15 / 29, 22 / 29, 0.050)):
+            L = [line(u0 + (u1 - u0) * t) * (s, 1, 1) - (0, 0, 0.056 * (1 - (u0 + (u1 - u0) * t)) ** 0.5 + sag * 4 * t * (1 - t)) for t in np.linspace(0, 1, 11)]; chains.append(tube(L, [0.0055] * 11, 6))
+            for i in (2, 5, 8): x, y, z = L[i]; lamps.append(tube([(x, y, z - d) for d in (0.002, 0.012, 0.016, 0.050, 0.054, 0.064)], [0.004, 0.006, 0.019, 0.019, 0.012, 0.002], 8))
+    o.append(solid("chains", *pile(chains), 0, "gold")); o.append(solid("tassels", *pile(tas), 0, "gold")); o.append(solid("gem", *pile(gem), 0, "jewel")); o.append(solid("rubies", *pile(rub), 0, "ruby"))
+    o.append(solid("lamps", *pile(lamps), 0, "lantern"))
+    # creepers and moss down his flanks, from the edge of the town and over his shoulders
+    rr = np.random.default_rng(9); vines, leaves = [], []
+    for i in range(70):
+        s = 1 if i % 2 else -1; y = rr.uniform(-1.22, 1.30)
+        if abs(y - 0.03) < 0.50: continue
+        z = rr.uniform(1.10, 1.20); L = []; end = z - rr.uniform(0.12, 0.44); w = 0.0
+        while z > end:
+            w += rr.normal() * 0.006; yy = y + w; x = at(yy, z, 1.0); L.append((s * (x + 0.006), yy, z)); z -= 0.022
+        if len(L) < 4: continue
+        vines.append(tube(L, [0.006] * len(L), 4))
+        for q in L[1:]:
+            for _ in range(2): a = rr.uniform(0, TAU); k = rr.uniform(0.009, 0.019); e = A(q) + (s * 0.006, rr.normal() * 0.014, rr.normal() * 0.010); leaves.append((A([e + (0, k * math.cos(a), k * math.sin(a)), e + (s * 0.006, -k * math.sin(a), k * math.cos(a)), e + (0, -k * math.cos(a), -k * math.sin(a)), e + (s * 0.006, k * math.sin(a), -k * math.cos(a))]), A([(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)])))
+    o.append(solid("vines", *pile(vines + leaves), 0, "moss", lambda q: (1 + 0.7 * noise(q, 0.02, 62))[:, None] * np.ones(3)))
+    # and painted on his shoulders and haunches, a great wheel each
+    def wheel(cy, cz, R):
+        def h(p): u, v = p[1] - cy, p[2] - cz; rr = np.hypot(u, v); a = np.arctan2(v, u); return np.minimum(np.minimum(np.abs(rr - R) - 0.009, np.abs(rr - R * 0.80) - 0.004), np.minimum(np.abs(rr - R * (0.50 + 0.17 * np.abs(np.cos(a * 4)))) - 0.006, np.maximum(np.abs(np.sin(a * 8)) * rr - 0.007, np.abs(rr - R * 0.90) - R * 0.08)))
+        return h
+    for cy, cz, R in ((0.86, 0.84, 0.17), (-0.90, 0.84, 0.20)): o.append(clay("wheel", sheet_(0.004, 0.0075, wheel(cy, cz, R), side), (-0.92, cy - R - 0.03, cz - R - 0.03), (0.92, cy + R + 0.03, cz + R + 0.03), 0.0085, 6500, "ochre", None, 0))
+    return merge("finery", o)
+
+def hoop():
+    """A gold ring for his trunk, the size of a fold of it, with bells."""
+    b = [tube([(0, 0, z) for z in (-0.20, -0.16, 0.0, 0.16, 0.20)], [0.96, 1.10, 1.14, 1.10, 0.96], 34)]
+    for i in range(12): a = i / 12 * TAU; b.append(tube([(1.13 * math.cos(a), 1.13 * math.sin(a), 0), (1.24 * math.cos(a), 1.24 * math.sin(a), 0), (1.38 * math.cos(a), 1.38 * math.sin(a), 0), (1.39 * math.cos(a), 1.39 * math.sin(a), 0)], [0.05, 0.10, 0.13, 0.01], 8))
+    return merge("hoop", [solid("h", *pile(b), 0, "gold")])
+
 def trunk():
     """One fold of it, 1 long (+z) and 1 in radius: the game strings them along a line, each smaller than the last. Rounded off at both ends, so
     that they sit in each other round a bend."""
@@ -165,7 +257,7 @@ def snout():
 if __name__ == "__main__":
     QUICK = "--quick" in sys.argv
     parts = "/tmp/boro_parts"; os.makedirs(parts, exist_ok=True)
-    todo = [(body, "body", 2048, 9000), (lambda: leg(False), "fore", 1024, 2200), (lambda: leg(True), "hind", 1024, 2200), (ear, "ear", 1024, 1400), (tail, "tail", 256, 500), (trunk, "trunk", 512, 220), (snout, "snout", 256, 420)]
+    todo = [(body, "body", 2048, 9000), (lambda: leg(False), "fore", 1024, 2200), (lambda: leg(True), "hind", 1024, 2200), (ear, "ear", 1024, 1400), (tail, "tail", 256, 500), (trunk, "trunk", 512, 220), (snout, "snout", 256, 420), (finery, "finery", 2048, 15000), (hoop, "hoop", 256, 380)]
     only = [a for a in sys.argv[1:] if not a.startswith("-")]
     for make, name, size, low in todo:
         if only and name not in only: continue

@@ -472,8 +472,73 @@ fn pieces() -> Vec<(&'static str, Vec3, f32, f32, f32)> {
         for (i, (x, y)) in BLOCKS.into_iter().enumerate() { o.push(("block", Vec3::new(s * x, y, 26.0), 1.3 * i as f32 * s + 0.4, 80.0 - 5.0 * (i % 3) as f32, 0.0)) }
         for (x, y, z, k) in [(100.0f32, -196.0f32, 22.0f32, 52.0f32), (103.0, -96.0, 24.0, 40.0)] { o.push(("nacelle", Vec3::new(s * x, y, z), 0.0, k, 0.0)); o.push(("fan", Vec3::new(s * x, y + 0.24 * k, z), 0.0, k, 9.0)) }
         o.push(("dish", Vec3::new(s * 58.0, -206.0, 26.0), s * 0.7, 20.0, 0.05 * s));
+        // (a size under nothing's a mirror of it: the wings lean out either side)
+        o.push(("sail", Vec3::new(s * 78.0, -152.0, 26.0), 0.0, 95.0 * s, 0.0));
+        o.push(("sail", Vec3::new(s * 70.0, -226.0, 26.0), 0.0, 62.0 * s, 0.0));
     }
+    o.push(("works", Vec3::ZERO, 0.0, 100.0, 0.0));
+    for (x, y, k) in DOMES { o.push(("dome", Vec3::new(x, y, level(x, y)), 0.0, k, 0.0)) }
+    o.push(("globe", Vec3::new(0.0, 62.0, 57.0), 0.0, 7.5, 0.22));
+    o.push(("flyer", Vec3::new(-44.0, -168.0, 26.05), 0.5, 21.0, 0.0));
+    o.push(("flyer", Vec3::new(0.0, -196.0, 26.05), -0.3, 17.0, 0.0));
+    // and what's about: trams on their line, and things flying round her (how big, and where in its round each is)
+    for i in 0..4 { o.push(("tram", Vec3::ZERO, 0.0, 12.0, i as f32 * 0.25)) }
+    for i in 0..3 { o.push(("flyer", Vec3::new(0.0, 0.0, 120.0 + 26.0 * i as f32), 1.0, 15.0, i as f32 * 0.37 + 0.1)) }
+    for i in 0..if crate::low() { 12 } else { 26 } { o.push(("drone", Vec3::ZERO, 0.0, 2.3, i as f32)) }
     o
+}
+/// Gardens under glass: where, and how far across (half).
+const DOMES: [(f32, f32, f32); 2] = [(45.0, -168.0, 15.5), (0.0, 216.0, 11.0)];
+/// The tram's line (as `loop` in `meridian.py`): half its width, its ends, how high, how round its corners; and its pillars.
+const RAIL: (f32, f32, f32, f32, f32) = (57.0, -128.0, 98.0, 47.0, 16.0);
+const PILLARS: [(f32, f32); 8] = [(57.0, -110.0), (57.0, -72.0), (57.0, -32.0), (57.0, 9.0), (57.0, 49.0), (57.0, 80.0), (22.0, 98.0), (14.0, -128.0)];
+
+/// How far along the tram's line is where, and which way it's facing there.
+fn rail(s: f32) -> (Vec3, f32) {
+    let (w, a, b, z, r) = RAIL;
+    let (up, over, bend) = (b - a - 2.0 * r, 2.0 * (w - r), FRAC_PI_2 * r);
+    let mut s = s.rem_euclid(2.0 * (up + over) + 4.0 * bend);
+    for (k, long) in [up, over, up, over].into_iter().enumerate() {
+        let turn = Quat::from_rotation_z(k as f32 * FRAC_PI_2);
+        let (half, out) = if k % 2 == 0 { ((b - a) / 2.0, w) } else { (w, (b - a) / 2.0) };
+        let mid = Vec3::new(0.0, (a + b) / 2.0, z);
+        if s < long { return (mid + turn * Vec3::new(out, s - half + r, 0.0), k as f32 * FRAC_PI_2) }
+        s -= long;
+        if s < bend { let t = s / r; return (mid + turn * Vec3::new(out - r + r * t.cos(), half - r + r * t.sin(), 0.0), k as f32 * FRAC_PI_2 + t) }
+        s -= bend;
+    }
+    unreachable!()
+}
+
+/// Something that gets about: where it is at a time, and how it's turned.
+fn about(name: &str, at: Vec3, yaw: f32, k: f32, clock: f32) -> Option<(Vec3, Quat)> {
+    let v = Vec3::new;
+    match name {
+        "tram" => {
+            // (they wait at every stop a while: two to a round)
+            let round = 2.0 * (226.0 - 32.0 + 114.0 - 32.0) + TAU * 16.0;
+            let u = clock / 16.0 + k * 4.0;
+            let s = (u.floor() + smooth(0.30, 1.0, u.fract())) * round / 4.0 + 80.0;
+            let (p, a) = rail(s);
+            Some((p + Vec3::Z * 0.7, Quat::from_rotation_z(a)))
+        }
+        "flyer" if yaw == 1.0 => {
+            let (dir, a) = (if k > 0.4 && k < 0.6 { -1.0f32 } else { 1.0 }, k * TAU);
+            let p = |t: f32| { let a = a + dir * t * 0.11; v(a.cos() * (150.0 + 30.0 * (t * 0.07 + k).sin()), a.sin() * 250.0, at.z + 12.0 * (t * 0.13 + k * 9.0).sin()) };
+            let d = p(clock + 0.2) - p(clock);
+            Some((p(clock), Quat::from_rotation_z(heading(d.truncate())) * Quat::from_rotation_y(-dir * 0.35)))
+        }
+        "drone" => {
+            let i = k as i32;
+            let h = |n: i32| hash(i, n, 7650);
+            // (each has a tower to go round, up and down it; a few keep to the gardens)
+            let c = if i % 4 == 3 { v(0.0, 150.0, 40.0) } else { v(43.2 * if i % 2 == 0 { 1.0 } else { -1.0 }, [-62.0f32, -20.0, 24.0, 68.0][(h(1) * 3.99) as usize], 74.0) };
+            let (r, w) = (if i % 4 == 3 { 12.0 + 12.0 * h(2) } else { 15.0 + 7.0 * h(2) }, (0.16 + 0.22 * h(3)) * if h(4) < 0.5 { 1.0 } else { -1.0 });
+            let a = clock * w + h(5) * TAU;
+            Some((c + v(a.cos() * r, a.sin() * r, (if i % 4 == 3 { 4.0 } else { 20.0 }) * (clock * 0.11 + h(6) * TAU).sin()), Quat::from_rotation_z(a + if w < 0.0 { PI } else { 0.0 }) * Quat::from_rotation_x(-0.12)))
+        }
+        _ => None,
+    }
 }
 const BLOCKS: [(f32, f32); 5] = [(71.0, -128.0), (73.0, -92.0), (73.5, -52.0), (71.5, -12.0), (66.0, 30.0)];
 
@@ -481,11 +546,12 @@ const BLOCKS: [(f32, f32); 5] = [(71.0, -128.0), (73.0, -92.0), (73.5, -52.0), (
 fn shells() -> Vec<MeshData> {
     let mut out = vec![];
     for (name, at, _, s, _) in pieces() {
-        let line: Vec<(f32, f32)> = match name { "spire" => vec![(20.0, 0.0), (14.0, 12.0), (14.0, 40.0)], "tower" => vec![(0.150 * s, 0.0), (0.14 * s, s * 0.6), (0.01, s * 0.6)], "block" => vec![(0.170 * s, 0.0), (0.170 * s, 0.14 * s), (0.01, 0.14 * s)], "dish" => vec![(0.2 * s, 0.0), (0.1 * s, 0.5 * s)], _ => continue };
+        let line: Vec<(f32, f32)> = match name { "spire" => vec![(20.0, 0.0), (14.0, 12.0), (14.0, 40.0)], "tower" => vec![(0.150 * s, 0.0), (0.14 * s, s * 0.6), (0.01, s * 0.6)], "block" => vec![(0.170 * s, 0.0), (0.170 * s, 0.14 * s), (0.01, 0.14 * s)], "dish" => vec![(0.2 * s, 0.0), (0.1 * s, 0.5 * s)], "dome" => vec![(1.05 * s, -0.5), (1.02 * s, 0.1 * s), (0.9 * s, 0.4 * s), (0.5 * s, 0.75 * s)], "sail" => vec![(0.075 * s.abs(), 0.0), (0.05 * s.abs(), 0.2 * s.abs())], "flyer" if at.z < 30.0 => vec![(0.16 * s, 0.0), (0.16 * s, 0.25 * s), (0.01, 0.25 * s)], _ => continue };
         let mut m = MeshData::default();
         lathe(&mut m, Mat4::from_translation(at), &line, 14, true);
         out.push(m);
     }
+    for (x, y) in PILLARS { for s in [-1.0f32, 1.0] { let mut m = MeshData::default(); lathe(&mut m, Mat4::from_translation(Vec3::new(s * x, y, level(x, y) - 0.5)), &[(1.5, 0.0), (1.5, 2.0), (0.7, 3.5), (0.7, 12.0)], 10, true); out.push(m) } }
     out
 }
 
@@ -507,8 +573,9 @@ fn show(m: &Meridian, w: &mut World, eye: Vec2) {
             if !seen { continue }
             let (name, at, yaw, size, turns) = list[k];
             let spin = if name == "fan" { Quat::from_rotation_y(m.clock * (2.0 + turns * (m.speed.abs() / TOP))) } else { Quat::from_rotation_z(yaw + turns * m.clock) };
+            let (at, spin) = about(name, at, yaw, turns, m.clock).unwrap_or((at, spin));
             let lift = if name == "halo" { 1.4 * (m.clock * 0.5 + size).sin() } else { 0.0 };
-            let (scale, rotation, translation) = (all * Mat4::from_translation(at + Vec3::Z * lift) * Mat4::from_quat(spin) * Mat4::from_scale(Vec3::splat(size)) * fix).to_scale_rotation_translation();
+            let (scale, rotation, translation) = (all * Mat4::from_translation(at + Vec3::Z * lift) * Mat4::from_quat(spin) * Mat4::from_scale(Vec3::new(size, size.abs(), size.abs())) * fix).to_scale_rotation_translation();
             if let Some(x) = w.get_mut::<Transform>(e) { *x = Transform { translation, rotation, scale } }
         }
     }
@@ -534,6 +601,21 @@ pub fn dress(w: &mut World, r: &mut Renderer) -> Result<(), String> {
         let tile = |s: f32| { let g = (p / s).floor(); let e = (p / s - g - 0.5).abs().max_element(); (hash(g.x as i32, g.y as i32, 7602), smooth(0.44, 0.49, e)) };
         let (a, e) = tile(4.0);
         let mut c = v(0.70, 0.75, 0.78) * (0.90 + 0.12 * a) * (1.0 - 0.30 * e);
+        // (broad bands of darker plate across her, teal at their edges; a field of six-sided tiles aft, and chevrons where things land and lift)
+        let band = ((p.y + 265.0) / 46.0).fract();
+        c = c.lerp(v(0.46, 0.53, 0.58) * (0.9 + 0.12 * a) * (1.0 - 0.3 * e), smooth(0.02, 0.03, band) * smooth(0.25, 0.24, band) * smooth(7.5, 8.0, p.x.abs()));
+        c = c.lerp(v(0.10, 0.50, 0.55), if (band - 0.27).abs() < 0.006 && p.x.abs() > 8.0 { 1.0 } else { 0.0 });
+        if p.y < -140.0 {
+            let (w, h) = (7.0f32, 7.0 * 1.732);
+            let near = |o: Vec2| { let q = ((p - o) / v2(w, h)).round() * v2(w, h) + o; (p - q, q) };
+            let ((d0, q0), (d1, q1)) = (near(Vec2::ZERO), near(v2(w / 2.0, h / 2.0)));
+            let (d, q) = if d0.length() < d1.length() { (d0, q0) } else { (d1, q1) };
+            let r = d.x.abs().max(d.x.abs() * 0.5 + d.y.abs() * 0.866) / (w / 2.0);
+            let k = hash(q.x as i32, q.y as i32, 7603);
+            c = (if k < 0.10 { v(0.12, 0.44, 0.48) } else if k < 0.3 { v(0.40, 0.46, 0.51) } else { v(0.64, 0.69, 0.73) * (0.9 + 0.15 * k) }) * (1.0 - 0.45 * smooth(0.90, 0.97, r)) * (0.96 + 0.06 * fine);
+        }
+        let edge = half(p.y) - p.x.abs();
+        if (2.2..3.6).contains(&edge) && p.y.abs() < 240.0 { c = if ((p.y + p.x.abs()) / 2.4).rem_euclid(2.0) < 1.0 { v(0.92, 0.64, 0.16) } else { v(0.15, 0.17, 0.20) } }
         let lawn = BLOCKS.iter().map(|b| (p - v2(p.x.signum() * b.0, b.1)).length()).fold(f32::MAX, f32::min);
         let grass = v(0.24, 0.42, 0.14).lerp(v(0.42, 0.58, 0.22), fine) * (0.9 + 0.2 * grain);
         c = c.lerp(grass, smooth(0.5, -0.5, lawn - 19.5) * smooth(53.0, 54.0, p.x.abs()));
@@ -543,6 +625,12 @@ pub fn dress(w: &mut World, r: &mut Renderer) -> Result<(), String> {
         let lane = (p.x.abs() - 2.6).abs().min((p.x.abs() - 57.5).abs() + if (-150.0..52.0).contains(&p.y) { 0.0 } else { 9.0 });
         c = c.lerp(v(0.20, 0.86, 0.92), smooth(0.34, 0.14, lane) * if p.y.abs() < 228.0 { 1.0 } else { 0.0 });
         let q = (p - v2(0.0, 3.0)).length();
+        if (21.0..36.0).contains(&q) {
+            let t = (p.y - 3.0).atan2(p.x);
+            let spoke = ((t / TAU * 16.0 + 0.5).rem_euclid(1.0) - 0.5).abs() * TAU / 16.0 * q;
+            let wide = if (t / TAU * 16.0).round() as i32 % 2 == 0 { 2.2 } else { 1.1 } * (1.0 - (q - 21.0) / 15.0);
+            c = c.lerp(v(0.62, 0.34, 0.18), if spoke < wide { 1.0 } else { 0.0 });
+        }
         for ring in [24.0f32, 30.0] { c = c.lerp(v(0.20, 0.86, 0.92), smooth(0.5, 0.25, (q - ring).abs())) }
         for o in [v2(0.0, -196.0), v2(-44.0, -168.0)] { let d = (p - o).length(); c = c.lerp(v(0.20, 0.23, 0.27), smooth(17.3, 17.0, d)).lerp(v(0.95, 0.66, 0.20), smooth(0.6, 0.3, (d - 15.4).abs()).max(if d < 8.0 && ((p.x - o.x).abs() - 3.4).abs() < 0.7 && (p.y - o.y).abs() < 5.5 || (p.y - o.y).abs() < 0.7 && (p.x - o.x).abs() < 3.4 { 1.0 } else { 0.0 })) }
         [(c.x * 255.0) as u8, (c.y * 255.0) as u8, (c.z * 255.0) as u8, 255]
@@ -666,10 +754,58 @@ pub fn town() -> (Place, MeshData, MeshData) {
         for i in 0..4 { let y = -240.0 + 19.0 * i as f32; let o = v(s * 31.0, y, QUAY); let k = 1.4 + 0.5 * hash(i, 2, 7630); b.boxr([Surface::Shutter, white, Surface::Awning][i as usize % 3], o + Vec3::Z * k / 2.0, v(k, k * 1.4, k), Quat::from_rotation_z(0.1 * i as f32)); small.boxr(lit, o + v(-s * k * 0.51, 0.0, k * 0.5), v(0.06, k * 0.5, 0.12), Quat::from_rotation_z(0.1 * i as f32)) }
         b.boxr(white, v(s * 27.0, -258.0, 11.0), v(11.0, 1.6, 20.0), Quat::from_rotation_z(s * 0.9));
     }
+    // (and its works: pipes along the walls, a teal band, shelves of stores, a crane on rails over the water with a boat on its hook, a great
+    // ring on the far wall with a compass in it, boats of their own tied up)
+    for s in [-1.0f32, 1.0] {
+        for (z, r, m) in [(12.6f32, 0.42f32, Surface::Terracotta), (13.7, 0.26, Surface::Shutter), (6.9, 0.16, dark)] { tube(b.mesh(m), &[v(s * 32.7, -249.0, z), v(s * 32.7, -149.5, z)], |_| r, 9); for i in 0..12 { let y = -246.0 + 8.4 * i as f32; lathe(small.mesh(white), Mat4::from_rotation_translation(Quat::from_rotation_x(FRAC_PI_2), v(s * 32.7, y, z)), &[(r + 0.14, -0.25), (r + 0.14, 0.25)], 10, true) } }
+        b.boxr(Surface::Shutter, v(s * 33.2, -200.0, 5.0), v(0.2, 98.0, 1.1), Quat::IDENTITY);
+        for i in 0..3 {
+            let o = v(s * 31.4, -216.0 + 24.0 * i as f32 + if s > 0.0 { 9.0 } else { 0.0 }, QUAY);
+            for z in [0.1f32, 1.5, 2.9, 4.3] { b.boxr(white, o + Vec3::Z * z, v(2.4, 8.0, 0.16), Quat::IDENTITY) }
+            for y in [-3.9f32, 0.0, 3.9] { b.boxr(white, o + v(0.0, y, 2.2), v(2.4, 0.16, 4.4), Quat::IDENTITY) }
+            for k in 0..15 { let h = hash(k, i * 2 + (s > 0.0) as i32, 7670); if h < 0.15 { continue } let c = 0.6 + 0.5 * h; small.boxr([Surface::Shutter, Surface::Awning, white, gold, dark][(h * 97.0) as usize % 5], o + v(0.0, -3.2 + 1.6 * (k % 5) as f32, 0.18 + 1.4 * (k / 5) as f32 + c / 2.0), v(1.5, 1.2 * c, c), Quat::IDENTITY) }
+        }
+        b.boxr(dark, v(s * 21.0, -200.0, 17.4), v(0.9, 98.0, 0.9), Quat::IDENTITY);
+        // their own boats: long, white, glass over the front, a line of light
+        for y in [-196.0f32, -172.0] { let o = v(s * 18.2, y, 0.3); lump(b.mesh(white), o, v(1.9, 7.2, 1.3), Quat::IDENTITY, 14, |_| 1.0); lump(b.mesh(Surface::Glass), o + v(0.0, 1.4, 0.9), v(1.2, 3.0, 1.0), Quat::IDENTITY, 12, |_| 1.0); small.boxr(lit, o + v(-s * 1.86, 0.0, 0.3), v(0.12, 7.0, 0.14), Quat::IDENTITY); small.boxr(Surface::Shutter, o + v(0.0, -5.2, 1.3), v(0.14, 2.2, 1.6), Quat::from_rotation_x(0.3)) }
+    }
+    b.boxr(Surface::Awning, v(0.0, -188.0, 18.3), v(43.0, 2.2, 1.2), Quat::IDENTITY);
+    b.boxr(white, v(-6.0, -188.0, 17.2), v(4.0, 3.6, 1.6), Quat::IDENTITY);
+    for e in [-1.0f32, 1.0] { tube(small.mesh(dark), &[v(-6.0, -188.0, 16.6), v(-6.0, -188.0 + e * 2.6, 12.6)], |_| 0.07, 5) }
+    lump(b.mesh(Surface::Shutter), v(-6.0, -188.0, 12.0), v(1.1, 4.2, 0.8), Quat::IDENTITY, 12, |_| 1.0);
+    for (r, w, m) in [(6.6f32, 0.5f32, Surface::Terracotta), (5.2, 0.16, lit)] { let l: Vec<Vec3> = (0..=40).map(|i| { let a = i as f32 / 40.0 * TAU; v(a.cos() * r, -149.5, 11.5 + a.sin() * r) }).collect(); tube(small.mesh(m), &l, |_| w, 7) }
+    for i in 0..8 { let a = i as f32 / 8.0 * TAU; let r = if i % 2 == 0 { 4.9 } else { 3.1 }; tube(small.mesh(if i % 2 == 0 { gold } else { white }), &[v(0.0, -149.5, 11.5), v(a.cos() * r * 0.25, -149.6, 11.5 + a.sin() * r * 0.25), v(a.cos() * r, -149.5, 11.5 + a.sin() * r)], |t| 0.55 * (1.0 - t) + 0.02, 6) }
     b.boxa(Surface::PaleStone, v(-34.0, -149.0, -6.0), v(34.0, -146.0, 21.8));
     b.boxa(white, v(-34.4, -252.0, 21.4), v(34.4, -146.0, 22.2));
     for i in 0..7 { let y = -244.0 + 15.0 * i as f32; small.boxr(lit, v(0.0, y, 21.3), v(26.0, 0.8, 0.14), Quat::IDENTITY); b.boxr(dark, v(0.0, y + 7.0, 20.9), v(66.0, 0.7, 0.9), Quat::IDENTITY) }
-    for (i, z) in [7.0f32, 11.0, 15.0].into_iter().enumerate() { small.boxr(lit, v(0.0, -149.3, z), v(30.0 - 8.0 * i as f32, 0.2, 0.5), Quat::IDENTITY) }
+    for s in [-1.0f32, 1.0] { for z in [7.0f32, 11.5, 16.0] { small.boxr(lit, v(s * 15.5, -149.3, z), v(12.0, 0.2, 0.4), Quat::IDENTITY) } }
+    // what her engines drink, let go again over her side
+    for s in [-1.0f32, 1.0] { for (y, wide) in [(112.0f32, 3.2f32), (-172.0, 2.4)] {
+        let x = half(y);
+        b.boxr(white, v(s * (x - 1.0), y, 25.4), v(7.0, wide * 2.0 + 1.4, 1.0), Quat::IDENTITY);
+        for e in [-1.0f32, 1.0] { b.boxr(dark, v(s * (x + 0.4), y + e * (wide + 0.5), 26.3), v(5.0, 0.5, 1.2), Quat::IDENTITY) }
+        let line: Vec<Vec3> = (0..=18).map(|i| { let t = i as f32 / 18.0; if t < 0.15 { v(s * (x - 2.5 + 5.0 * t / 0.15), y, 26.2) } else { let u = (t - 0.15) / 0.85; v(s * (x + 2.5 + 5.0 * u.sqrt()), y, 26.2 - 26.4 * u * u.sqrt()) } }).collect();
+        crate::colossus::spill(&mut p, &line, Vec3::Y, wide, 7660 + (y + 300.0) as u32);
+    } }
+    // stalls of light along the main way, beds of flowers in white tubs, and machines that sweep and carry
+    for s in [-1.0f32, 1.0] {
+        for (i, y) in [-100.0f32, 84.0, 106.0].into_iter().enumerate() {
+            let o = on(s * 20.0, y);
+            lathe(b.mesh(white), Mat4::from_translation(o), &[(2.4, 0.0), (2.5, 1.0), (2.1, 1.05), (2.0, 0.1)], 18, false);
+            for a in 0..5 { let a = a as f32 / 5.0 * TAU; tube(b.mesh(white), &[o + v(a.cos() * 2.3, a.sin() * 2.3, 1.0), o + v(a.cos() * 2.0, a.sin() * 2.0, 2.4), o + v(a.cos() * 0.6, a.sin() * 0.6, 3.7)], |_| 0.08, 6) }
+            lathe(b.mesh([Surface::Awning, Surface::Shutter, Surface::Awning][i]), Mat4::from_translation(o + Vec3::Z * 2.7), &[(3.3, -0.3), (2.8, 0.25), (1.6, 0.8), (0.3, 1.1), (0.01, 1.3)], 20, true);
+            lathe(small.mesh(lit), Mat4::from_translation(o + Vec3::Z * 2.42), &[(3.3, -0.05), (3.38, 0.0), (3.3, 0.05)], 24, true);
+            for k in 0..8 { let a = k as f32 * 0.78; lump(small.mesh([gold, Surface::Awning, Surface::Leaf][k % 3]), o + v(a.cos() * 2.25, a.sin() * 2.25, 1.2), Vec3::splat(0.17), Quat::IDENTITY, 6, |_| 1.0) }
+        }
+        for i in 0..12 { let y = -214.0 + 37.0 * i as f32; if (y - 3.0).abs() < 40.0 || y > 130.0 { continue } let o = on(s * 10.5, y); b.boxr(white, o + Vec3::Z * 0.35, v(1.5, 5.0, 0.8), Quat::IDENTITY); small.boxr(lit, o + v(-s * 0.77, 0.0, 0.2), v(0.05, 4.6, 0.10), Quat::IDENTITY); for k in 0..7 { let h = hash(i, k, 7640 + s as i32 as u32); lump(small.mesh(if h < 0.55 { Surface::Leaf } else if h < 0.8 { Surface::Awning } else { gold }), o + v((h - 0.5) * 0.8, -2.0 + 0.66 * k as f32, 0.95), v(0.42, 0.42, 0.34 + 0.3 * h), Quat::IDENTITY, 6, |_| 1.0) } }
+        for (x, y, a) in [(28.0f32, -84.0f32, 0.4f32), (16.0, 30.0, 2.0), (62.0, 62.0, 1.1), (24.0, -182.0, 2.6), (46.0, -36.0, 0.0)] {
+            let (o, q) = (on(s * x, y), Quat::from_rotation_z(a * s));
+            lathe(b.mesh(white), Mat4::from_translation(o), &[(0.50, 0.05), (0.56, 0.3), (0.44, 0.8), (0.30, 1.0), (0.01, 1.02)], 14, false);
+            lump(b.mesh(white), o + Vec3::Z * 1.22, v(0.34, 0.34, 0.28), q, 8, |_| 1.0);
+            small.boxr(lit, o + Vec3::Z * 1.25 + q * v(0.0, 0.30, 0.0), v(0.36, 0.12, 0.10), q);
+            for e in [-1.0f32, 1.0] { tube(small.mesh(dark), &[o + q * v(e * 0.42, 0.0, 0.8), o + q * v(e * 0.60, 0.25, 0.6), o + q * v(e * 0.50, 0.55, 0.65)], |_| 0.05, 5) }
+        }
+    }
     stand(&mut p, b);
     p.add(small.finish(), Mat4::IDENTITY, false);
     (p, ground(), bloom)

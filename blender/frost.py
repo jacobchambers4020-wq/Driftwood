@@ -213,6 +213,66 @@ def telescope():
     wood += [beam((-0.3, 0.50, 0.02), (-0.3, 0.95, 0.60), 0.03), beam((0.3, 0.50, 0.02), (0.3, 0.95, 0.60), 0.03), beam((-0.32, 0.80, 0.42), (0.32, 0.80, 0.42), 0.05)]
     return merge("telescope", [solid("b", *pile(brass), 0, "brass", grainy(0.2)), solid("i", *pile(iron), 0, "iron"), solid("w", *pile(wood), 0, "post")])
 
+# What's come ashore from the Meridian, or been made up at home from a look at her: copper and timber, snow on it, one blue light. (A little of
+# it, on a few isles: "You can add a little bit tech on some of the islands, but don't overdo them.")
+LOOKS.update({"cu": ((0.50, 0.23, 0.11), 0.38, 0.55, None), "blue": ((0.30, 0.62, 0.68), 0.3, 0.0, None), "tin": ((0.42, 0.45, 0.49), 0.4, 0.3, None)})
+def drift_(w, seed): return clay("d", lambda p: egg(p, (0, 0, -0.10), (w, w * 0.9, 0.34)) + 0.04 * noise(p, 0.3, seed), (-w - 0.1, -w - 0.1, -0.05), (w + 0.1, w + 0.1, 0.4), 0.05, 500, "frosted", lambda q: np.ones((q.shape[1], 3)) * WHITE, 0)
+
+def windmast():
+    """A wind-wheel on a timber mast, 9 m to its top: five tin blades, a copper house, a tail to hold it to the wind (which comes from -y)."""
+    wood, cu, tin, blue = [], [], [], []
+    wood.append(tube([(0, 0, z) for z in (-0.2, 0.2, 3.5, 6.9)], [0.24, 0.22, 0.17, 0.13], 11)); wood += [beam((math.cos(a) * 1.5, math.sin(a) * 1.5, -0.1), (0, 0, 3.0), 0.07) for a in (0.5, 2.6, 4.7)]
+    cu += [tube([(0, y, 7.1) for y in (-0.62, -0.60, -0.45, 0.5, 0.75, 0.8)], [0.05, 0.16, 0.28, 0.26, 0.10, 0.001], 16)] + [ring((0, 0, z), 0.215, 0.03, "z", 20) for z in (0.5, 2.0, 3.6, 5.2)] + [tube([(0, 0, z) for z in (6.7, 6.75, 6.95)], [0.14, 0.2, 0.2], 12)]
+    for k in range(5):
+        a = k / 5 * TAU + 0.3; u = A((math.cos(a), 0, math.sin(a))); s = A((-math.sin(a), 0, math.cos(a))); P = []
+        for t, w, tw in ((0.14, 0.07, 0.9), (0.5, 0.24, 0.6), (1.2, 0.20, 0.35), (1.9, 0.06, 0.2)): P += [A((0, -0.66, 7.1)) + u * t + s * w + A((0, 1, 0)) * w * tw, A((0, -0.66, 7.1)) + u * t - s * w * 0.35 - A((0, 1, 0)) * w * 0.35 * tw]
+        q = []
+        for i in range(3): a_ = i * 2; q += [(a_, a_ + 1, a_ + 3), (a_, a_ + 3, a_ + 2), (a_, a_ + 3, a_ + 1), (a_, a_ + 2, a_ + 3)]
+        P, q = A(P), A(q)
+        for k0 in (0, 2):
+            T = q[(np.arange(len(q)) % 4) // 2 == k0 // 2]; m = np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]).sum(0); tin.append((P + m / np.linalg.norm(m) * 0.02, T))
+    tin.append(tube([(0, -0.9, 7.1), (0, -0.62, 7.1)], [0.01, 0.16], 12)); v = A([(0, 0.7, 7.1), (0, 1.7, 7.65), (0, 2.1, 7.6), (0, 1.9, 7.1), (0, 2.1, 6.6), (0, 1.7, 6.55)]); tin.append((v, A([(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5), (0, 2, 1), (0, 3, 2), (0, 4, 3), (0, 5, 4)])))
+    cu += [tube([(0.19, 0, 6.6), (0.25, 0.02, 3.0), (0.28, 0.0, 1.5)], [0.03] * 3, 6), tube([(0.30, 0, z) for z in (0.9, 0.92, 1.5, 1.52)], [0.02, 0.17, 0.17, 0.02], 10)]; blue.append(ring((0.30, 0, 1.24), 0.172, 0.03, "z", 16))
+    return merge("windmast", [solid("w", *pile(wood), 0, "post", grainy(0.5)), solid("c", *pile(cu), 0, "cu"), solid("t", *pile(tin), 0, "tin"), solid("b", *pile(blue), 0, "blue"), drift_(0.75, 5)])
+
+def stove():
+    """A street stove, 2.6 m: a copper coil round a glass heart, a hood over it with snow on, folk's mittens drying on the rail."""
+    cu, tin, blue, warm = [], [], [], []
+    tin += [tube([(0, 0, z) for z in (-0.1, 0.0, 0.14, 0.2, 0.34, 0.40)], [0.62, 0.62, 0.52, 0.36, 0.34, 0.44], 20), tube([(0, 0, z) for z in (1.72, 1.78, 1.95, 2.25, 2.40, 2.62)], [0.44, 0.80, 0.74, 0.20, 0.10, 0.10], 20)]; warm.append(tube([(0, 0, z) for z in (0.40, 0.5, 1.6, 1.72)], [0.20, 0.25, 0.25, 0.20], 14))
+    t = np.linspace(0, 1, 150); cu.append(tube(np.c_[0.36 * np.cos(t * TAU * 7), 0.36 * np.sin(t * TAU * 7), 0.45 + 1.22 * t], [0.045] * 150, 6)); cu += [tube([(math.cos(a) * 0.42, math.sin(a) * 0.42, 0.34), (math.cos(a) * 0.46, math.sin(a) * 0.46, 1.78)], [0.035, 0.035], 6) for a in (0.4, 1.97, 3.54, 5.11)] + [ring((0, 0, 0.95), 0.66, 0.030, "z", 30)] + [tube([(0.44 * math.cos(a), 0.44 * math.sin(a), 0.95), (0.66 * math.cos(a), 0.66 * math.sin(a), 0.95)], [0.02, 0.02], 5) for a in (0.4, 1.97, 3.54, 5.11)]
+    blue.append(ring((0, 0, 1.80), 0.795, 0.022, "z", 36)); mitts = [tube([(0.66 * math.cos(a), 0.66 * math.sin(a), z) for z in (0.97, 0.92, 0.80, 0.72)], [0.03, 0.06, 0.075, 0.02], 8) for a in (0.9, 1.15, 2.7, 4.3, 4.5)]
+    cap_ = tube([(0, 0, z) for z in (1.90, 1.99, 2.14, 2.30, 2.36)], [0.77, 0.76, 0.48, 0.22, 0.12], 20)
+    return merge("stove", [solid("c", *pile(cu), 0, "cu"), solid("t", *pile(tin), 0, "tin"), solid("w", *pile(warm), 0, "lamp"), solid("b", *pile(blue), 0, "blue"), solid("m", *pile(mitts), 0, "pelt"), solid("s", *cap_, 0, "frosted", lambda q: np.ones((q.shape[1], 3)) * WHITE)])
+
+def eardish():
+    """An ear for the sky: a dish of copper ribs and mesh 4 m across on timber legs, looking up to -y."""
+    R = A([(1, 0, 0), (0, math.cos(0.8), -math.sin(0.8)), (0, math.sin(0.8), math.cos(0.8))]); o = A((0, 0, 2.5)); at = lambda r, a: tuple(R @ A((r * math.cos(a), r * math.sin(a), 0.16 * r * r)) + o); tip = tuple(R @ A((0, 0, 1.5)) + o)
+    cu, wood, tin, blue = [], [], [], []
+    for k in range(16): a = k / 16 * TAU; cu.append(tube([at(r, a) for r in (0.1, 0.7, 1.4, 2.0)], [0.035, 0.03, 0.028, 0.025], 5))
+    for r, w in ((0.5, 0.018), (1.0, 0.018), (1.5, 0.018), (2.0, 0.045)): cu.append(tube([at(r, a) for a in np.linspace(0, TAU, 41)], [w] * 41, 5, ends=False))
+    v, q = [], []
+    for i, r in enumerate((0.05, 0.7, 1.35, 1.97)):
+        for k in range(24): v.append(tuple(A(at(r, k / 24 * TAU)) - R @ A((0, 0, 0.02))))
+    for i in range(3):
+        for k in range(24): a, b, c, d = i * 24 + k, i * 24 + (k + 1) % 24, i * 24 + 24 + (k + 1) % 24, i * 24 + 24 + k; q += [(a, b, c), (a, c, d), (a, c, b), (a, d, c)]
+    # (its two faces a little apart, or each shades the other black)
+    v = A(v); q = A(q); up = q[(np.arange(len(q)) % 4) < 2]; down = q[(np.arange(len(q)) % 4) > 1]; f0 = np.cross(v[up[:, 1]] - v[up[:, 0]], v[up[:, 2]] - v[up[:, 0]]).sum(0) @ (R @ A((0, 0, 1))) > 0
+    tin.append((v + R @ A((0, 0, 0.03 if f0 else -0.03)), up)); tin.append((v - R @ A((0, 0, 0.03 if f0 else -0.03)), down)); cu += [tube([at(1.9, a), tip], [0.025, 0.02], 5) for a in (0.5, 2.64, 4.71)]; blue.append(tube([tuple(A(tip) + R @ A((0, 0, d))) for d in (-0.16, -0.14, 0.06, 0.16)], [0.02, 0.09, 0.09, 0.01], 10))
+    wood += [beam((math.cos(a) * 1.25, math.sin(a) * 1.25, -0.15), (math.cos(a) * 0.12, math.sin(a) * 0.12, 2.35), 0.09) for a in (0.52, 1.57, 2.62, 4.19, 5.24)] + [beam((math.cos(a) * 0.85, math.sin(a) * 0.85, 0.75), (math.cos(b) * 0.85, math.sin(b) * 0.85, 0.75), 0.05) for a, b in ((0.52, 1.57), (1.57, 2.62), (2.62, 4.19), (4.19, 5.24), (5.24, 6.80))]
+    tin.append(tube([(0, 0, z) for z in (2.2, 2.25, 2.45, 2.5)], [0.1, 0.26, 0.26, 0.1], 14))
+    return merge("eardish", [solid("c", *pile(cu), 0, "cu"), solid("w", *pile(wood), 0, "post", grainy(0.5)), solid("t", *pile(tin), 0, "tin"), solid("b", *pile(blue), 0, "blue"), drift_(1.0, 6)])
+
+def dynamo():
+    """A machine somebody's built out of a boiler and a mill: a drum on its side, a big toothed wheel, a smaller, pipes, gauges. 2.4 m."""
+    cu, tin, wood, blue = [], [], [], []
+    cu.append(tube([(x, 0, 1.0) for x in (-1.22, -1.2, -1.05, 1.05, 1.2, 1.22)], [0.1, 0.52, 0.66, 0.66, 0.52, 0.1], 26)); tin += [ring((x, 0, 1.0), 0.68, 0.04, "x", 30) for x in (-0.9, -0.3, 0.3, 0.9)]
+    for x in (-0.8, 0.8): wood += [beam((x, -0.75, 0.2), (x, 0.75, 0.2), 0.14), beam((x, -0.62, 0.15), (x, -0.62, 0.8), 0.10), beam((x, 0.62, 0.15), (x, 0.62, 0.8), 0.10)]
+    def gear(c, r, n): tin.append(ring(c, r, 0.07, "x", 40)); cu.append(tube([(c[0] - 0.12, c[1], c[2]), (c[0] + 0.12, c[1], c[2])], [0.13, 0.13], 12)); [tin.append(tube([(c[0], c[1] + r * 1.13 * math.cos(a), c[2] + r * 1.13 * math.sin(a)), (c[0], c[1] + r * math.cos(a), c[2] + r * math.sin(a))], [0.035, 0.05], 5)) for a in np.linspace(0, TAU, n, endpoint=False)]; [tin.append(tube([(c[0], c[1], c[2]), (c[0], c[1] + r * math.cos(a), c[2] + r * math.sin(a))], [0.05, 0.035], 5)) for a in np.linspace(0, TAU, 6)[:-1]]
+    gear((1.42, 0.0, 1.0), 0.82, 24); gear((1.42, -1.16, 0.62), 0.36, 11); cu += [tube([(-0.5, 0, 1.6), (-0.5, 0, 2.2), (-0.5, 0.25, 2.4), (-0.5, 0.9, 2.4), (-0.5, 1.05, 2.2), (-0.5, 1.05, 0.0)], [0.08] * 6, 9), tube([(0.5, 0, z) for z in (1.6, 2.3, 2.32, 2.5, 2.52)], [0.11, 0.11, 0.2, 0.2, 0.05], 12), tube([(0, -0.62, 1.15), (0, -0.80, 1.2)], [0.17, 0.17], 14), tube([(-0.55, -0.60, 1.15), (-0.55, -0.74, 1.2)], [0.11, 0.11], 12)]
+    blue += [tube([(0, -0.79, 1.198), (0, -0.815, 1.204)], [0.13, 0.13], 14), tube([(-0.55, -0.735, 1.198), (-0.55, -0.755, 1.204)], [0.08, 0.08], 12), ring((0, 0, 1.0), 0.685, 0.022, "x", 34)]
+    snow = tube([(x, 0.02, 1.56) for x in (-1.0, -0.9, 0.0, 0.25)], [0.05, 0.22, 0.26, 0.05], 10)
+    return merge("dynamo", [solid("c", *pile(cu), 0, "cu"), solid("t", *pile(tin), 0, "tin"), solid("w", *pile(wood), 0, "post", grainy(0.5)), solid("b", *pile(blue), 0, "blue"), solid("s", *snow, 0, "frosted", lambda q: np.ones((q.shape[1], 3)) * WHITE), drift_(0.9, 7)])
+
 def snowman():
     f = lambda p: join(join(egg(p, (0, 0, 0.30), (0.40, 0.40, 0.36)), egg(p, (0, 0, 0.78), (0.28, 0.27, 0.26)), 0.03), egg(p, (0, 0, 1.13), (0.19, 0.19, 0.18)), 0.02) - 0.014 * noise(p, 0.12, 23)
     o = [clay("s", f, (-0.46, -0.46, -0.08), (0.46, 0.46, 1.34), 0.0125, 4000, "pack", lambda q: WHITE[None, :] * (0.97 + 0.05 * noise(q, 0.1, 24))[:, None], 1)]
@@ -260,4 +320,5 @@ def snowpine_afar():
 
 AFAR = {"snowpine": snowpine_afar}
 MORE = [(snowpine, 512, 1300, 230, "snowpine"), (snowcrag, 512, 1500, 300, "snowcrag"), (snowrock, 256, 700, 120, "snowrock"), (icespire, 512, 1300, 260, "icespire"), (floe, 512, 700, 130, "floe"), (floe2, 512, 700, 130, "floe2"), (igloo, 512, 1700, 260, "igloo"),
-        (bearpost, 512, 2000, 340, "bearpost"), (mammoth, 1024, 3600, 620, "mammoth"), (sled, 512, 1700, 260, "sled"), (menhir, 512, 1200, 180, "menhir"), (candle, 512, 1500, 240, "candle"), (telescope, 512, 2600, 420, "telescope"), (snowman, 256, 1300, 260, "snowman"), (icebreaker, 1024, 4200, 640, "icebreaker")]
+        (bearpost, 512, 2000, 340, "bearpost"), (mammoth, 1024, 3600, 620, "mammoth"), (sled, 512, 1700, 260, "sled"), (menhir, 512, 1200, 180, "menhir"), (candle, 512, 1500, 240, "candle"), (telescope, 512, 2600, 420, "telescope"), (snowman, 256, 1300, 260, "snowman"), (icebreaker, 1024, 4200, 640, "icebreaker"),
+        (windmast, 512, 1100, 240, "windmast"), (stove, 256, 1500, 260, "stove"), (eardish, 512, 1900, 300, "eardish"), (dynamo, 512, 1900, 300, "dynamo")]

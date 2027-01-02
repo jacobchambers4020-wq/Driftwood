@@ -531,8 +531,9 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
     }
     views.push(("airtemple", drift::first().into(), 0.0, 22.0, 30.0, 190.0, ""));
     // Old Boro: where the captain is on him (or by him), and the way they're looking from his
-    let on_boro: [(&str, [f32; 3], f32, f32, f32, Option<f32>); 11] = [
+    let on_boro: [(&str, [f32; 3], f32, f32, f32, Option<f32>); 14] = [
         ("boro_sea", [330.0, 430.0, -0.3], 130.0, 3.0, 10.0, None), ("boro_side", [420.0, -40.0, -0.3], 92.0, 3.0, 11.0, None), ("boro_air", [0.0, 20.0, 163.0], 142.0, 20.0, 520.0, None), ("boro_over", [0.0, -20.0, 163.0], 160.0, 42.0, 210.0, None),
+        ("boro_temple", [2.0, -74.0, 162.4], 183.0, -3.0, 12.0, None), ("boro_dress", [235.0, 60.0, 90.0], 100.0, -3.0, 20.0, None), ("boro_face", [70.0, 440.0, 190.0], 168.0, 4.0, 24.0, None),
         ("boro_street", [0.6, 50.0, 162.0], 176.0, 9.0, 7.0, None), ("boro_square", [4.0, -2.0, 162.4], 170.0, 12.0, 11.0, None), ("boro_homes", [-4.0, -66.0, 162.0], -24.0, 12.0, 12.0, None), ("boro_head", [1.0, 146.0, 198.7], 8.0, 14.0, 9.0, None), ("boro_back", [0.0, 158.0, 198.7], 176.0, 20.0, 10.0, None),
         ("boro_trunk", [14.0, 284.0, 0.4], 150.0, 2.0, 210.0, Some(0.30)), ("boro_stair", [0.0, 66.0, 168.0], -8.0, 10.0, 9.0, None),
     ];
@@ -542,9 +543,9 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         views.push((v.0, [q.x, q.y], 0.0, v.2 + m.to_scale_rotation_translation().1.to_euler(glam::EulerRot::ZYX).0.to_degrees(), v.3, v.4, "E"));
     }
     // the Meridian, the same way
-    let on_her: [(&str, [f32; 3], f32, f32, f32, bool); 9] = [
+    let on_her: [(&str, [f32; 3], f32, f32, f32, bool); 12] = [
         ("mer_air", [0.0, 20.0, 60.0], 138.0, 22.0, 560.0, false), ("mer_sea", [330.0, 420.0, -0.3], 142.0, 2.5, 10.0, false), ("mer_stern", [60.0, -560.0, -0.3], 6.0, 2.5, 12.0, false), ("mer_bay", [25.0, -240.0, 4.2], 12.0, 6.0, 8.0, false), ("mer_deck", [-3.0, -150.0, 27.1], -4.0, 4.0, 9.0, false),
-        ("mer_helm", [0.0, -31.0, 43.1], 0.0, 2.0, 8.0, false), ("mer_bow", [6.0, 130.0, 27.1], -6.0, 8.0, 10.0, false), ("mer_lane", [57.5, 48.0, 27.1], 168.0, 4.0, 8.0, false), ("mer_fast", [0.0, 60.0, 60.0], 210.0, 14.0, 480.0, true),
+        ("mer_helm", [0.0, -31.0, 43.1], 0.0, 2.0, 8.0, false), ("mer_bow", [6.0, 130.0, 27.1], -6.0, 8.0, 10.0, false), ("mer_lane", [52.5, 112.0, 30.1], 176.0, -6.0, 8.0, false), ("mer_pad", [18.0, -214.0, 27.1], 28.0, 0.0, 10.0, false), ("mer_side", [190.0, 150.0, 30.0], 126.0, 4.0, 40.0, false), ("mer_up", [30.0, 120.0, 110.0], 172.0, 10.0, 60.0, false), ("mer_fast", [0.0, 60.0, 60.0], 210.0, 14.0, 480.0, true),
     ];
     for v in &on_her {
         let m = meridian::lies();

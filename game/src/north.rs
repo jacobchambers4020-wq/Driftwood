@@ -765,6 +765,34 @@ pub fn sights(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, 
         }
     }
     let _ = (TOWN, rock(k));
+    // and on a few isles, a thing or two come ashore from the Meridian, or made at home after seeing her: no more than that
+    // (Jacob: "You can add a little bit tech on some of the islands, but don't overdo them")
+    for &(name, want, size) in gear(k) {
+        let want = Vec2::from(want);
+        // (the nearest place to where it's wanted that's off the road, out of everybody's yard, and near enough level)
+        let found = (0..260).map(|i| want + Vec2::from_angle(i as f32 * 2.4) * 1.9 * (i as f32).sqrt()).find(|q| {
+            let r = 1.5 * size;
+            land.road(*q).0 > 2.6 + r && land.plot(*q) > 1.0 + r && land.inland(*q) > 10.0 && land.slope(*q).length() < 0.30 && !keep.iter().any(|(c, s)| c.distance(*q) < s + r) && !crate::more::wanted(land, *q, r + 0.6) && free(land, p, *q, r, false)
+        });
+        let Some(q) = found else { continue };
+        let o = land.on(q);
+        keep.push((q, 1.8 * size));
+        p.prop(name, o - Vec3::Z * 0.05, if name == "stove" { 0.0 } else { 0.35 * (q.x * 0.1).sin() }, size, ONE);
+        if name == "stove" { glow(small, o + Vec3::Z * 1.05 * size, Vec3::new(0.30, 0.30, 0.9) * size) }
+    }
+}
+
+/// What there is of that on each: what, about where, how big. (Ten of the sixteen have none.)
+fn gear(k: K) -> &'static [(&'static str, [f32; 2], f32)] {
+    match k {
+        K::Aurora => &[("eardish", [-34.0, 74.0], 1.7), ("eardish", [36.0, 78.0], 1.2)],
+        K::Falls => &[("dynamo", [17.0, 46.0], 1.3), ("windmast", [-20.0, 30.0], 1.1)],
+        K::Anvil => &[("dynamo", [-36.0, 48.0], 1.5)],
+        K::Fjord => &[("eardish", [46.0, 110.0], 1.4)],
+        K::Hearth => &[("stove", [-14.0, -40.0], 1.1), ("stove", [14.0, 10.0], 1.1)],
+        K::Sledge => &[("windmast", [30.0, 30.0], 1.2), ("stove", [-20.0, 20.0], 1.0)],
+        _ => &[],
+    }
 }
 
 /// A ship held fast in the ice: her hull, two or three masts with what's left of their yards, lamps in her stern.

@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 /// What there is: its name, how far its foot is under its origin, and (at its own size) how tall it is and how thick what's solid of it
 /// is when it's only to be walked round (0: all of its shape's solid).
-const ALL: [(&str, f32, f32, f32); 48] = [
+const ALL: [(&str, f32, f32, f32); 52] = [
     ("king", 0.29, 2.2, 0.0), ("bearer", 0.15, 2.2, 0.0), ("lion", 0.17, 1.5, 0.0), ("column", 0.0, 2.0, 0.0), ("stump", 0.0, 1.2, 0.0), ("obelisk", 0.19, 2.6, 0.0), ("portal", 0.08, 2.3, 0.0), ("dome", 0.45, 2.4, 0.0),
     ("crag", 0.08, 1.1, 0.0), ("hoodoo", 0.06, 2.0, 0.0), ("boulder", 0.08, 0.6, 0.0), ("rockarch", 0.14, 1.1, 0.0), ("camel", 0.0, 2.1, 0.34), ("camel_rest", 0.0, 1.2, 0.36), ("cactus", 0.03, 2.1, 0.14), ("aloe", 0.0, 1.0, 0.0),
     ("thorntree", 0.05, 2.0, 0.12), ("jars", 0.0, 0.75, 0.34), ("spices", 0.0, 0.5, 0.45), ("rugs", 0.0, 1.3, 0.34),
@@ -20,6 +20,7 @@ const ALL: [(&str, f32, f32, f32); 48] = [
     // (the North Sea's, `blender/frost.py`)
     ("snowpine", 0.0, 3.0, 0.16), ("snowcrag", 0.06, 1.1, 0.0), ("snowrock", 0.06, 0.6, 0.0), ("icespire", 0.04, 2.1, 0.0), ("floe", 0.0, 0.12, 0.0), ("floe2", 0.0, 0.17, 0.0), ("igloo", 0.0, 1.0, 0.0), ("bearpost", 0.0, 2.5, 0.28),
     ("mammoth", 0.0, 2.9, 0.62), ("sled", 0.0, 1.0, 0.34), ("menhir", 0.0, 2.45, 0.0), ("candle", 0.0, 3.0, 0.52), ("telescope", 0.0, 2.9, 0.62), ("snowman", 0.0, 1.5, 0.38), ("icebreaker", 0.0, 1.9, 0.0),
+    ("windmast", 0.0, 9.0, 0.30), ("stove", 0.0, 2.6, 0.62), ("eardish", 0.0, 4.2, 1.1), ("dynamo", 0.0, 2.5, 1.2),
 ];
 
 /// One kind of them in one colour, and where they are.
