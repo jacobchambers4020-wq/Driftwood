@@ -619,7 +619,7 @@ fn only_a_shipwright_can_work_at_the_bench() {
 /// Gathers everything there is on an isle.
 fn gather(g: &mut Game, isle: usize) {
     for n in (0..crate::bench::PILES.len()).filter(|n| crate::bench::PILES[*n].1 == isle) {
-        visit(g, Who::Pile(n as u8));
+        visit(g, Who::Pile(n as u16));
         assert!(at(g).z > 1.4, "pile {n} is at the water's edge: {:?}", at(g));
         assert!(!play(g).story.pile_there(n), "gathered {n}");
     }
@@ -916,6 +916,8 @@ fn the_calm_belt_has_two_sides_and_the_wild_water_turns_in_seconds() {
     let mut seen = std::collections::HashSet::new();
     let mut low = 0.0f32;
     for _ in 0..60 * 420 {
+        // (as if the Meridian had let her out in it: nobody else gets through)
+        g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = true;
         g.tick(DT);
         let Some(h) = g.world.resource::<Ship>().unwrap().helm.clone() else { break };
         low = low.min(h.at.y);
@@ -1351,6 +1353,8 @@ fn every_temple_can_be_sailed_to_dived_to_and_robbed() {
         }
         let mut near = f32::MAX;
         for _ in 0..60 * 20 {
+            // (one's in the Wild Water: where only the Meridian can let you out)
+            g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = n == 4;
             g.tick(DT);
             if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
             let h = helm(&g);
@@ -1359,6 +1363,7 @@ fn every_temple_can_be_sailed_to_dived_to_and_robbed() {
             if near < 40.0 && h.at.distance(s.at.truncate()) < 40.0 { break }
         }
         assert!(near < 40.0);
+        g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = n == 4;
         // anchor, and over the side
         {
             let h = g.world.resource_mut::<Ship>().unwrap().helm.as_mut().unwrap();
@@ -2072,6 +2077,8 @@ fn pictures_out() {
 #[test]
 #[ignore]
 fn wild_sites() {
+    // (one isle's alone: ONLY=66)
+    if let Ok(n) = std::env::var("ONLY") { println!("SITE {}", crate::wilds::sites(n.parse().unwrap())); return }
     let mut out = String::new();
     let mut n = 0;
     for i in 0..ISLES.len() { let s = crate::wilds::sites(i); if !s.is_empty() { n += 1; out += &s } }
@@ -2082,7 +2089,8 @@ fn wild_sites() {
 fn the_roads_into_the_hills_are_clear_and_can_be_walked() {
     let (mut g, _) = new();
     let mut bad = vec![];
-    for w in &crate::wilds::WILDS {
+    let only = std::env::var("ONLY").ok().map(|v| v.parse::<usize>().unwrap());
+    for w in crate::wilds::WILDS.iter().filter(|w| only.is_none_or(|n| n == w.isle)) {
         let (i, l) = (&ISLES[w.isle], Land::new(w.isle));
         ferry(&mut g, w.isle);
         assert!(!w.roads.is_empty() && !w.hamlets.is_empty(), "{} has nowhere to go", i.name);

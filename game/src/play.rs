@@ -819,7 +819,7 @@ fn frame(p: &mut Play, w: &mut World) {
     let found = p.things.iter().enumerate().filter(|(n, _)| THINGS[*n].there(&p.story)).map(|(n, t)| (Who::Thing(n as u8), t.0));
     let spots = p.people.iter().map(|q| (q.who, q.at)).chain(found).chain([(Who::Cart, p.cart), (Who::ClimbUp, CLIMB[0]), (Who::ClimbDown, CLIMB[1])]).chain(belts).chain(p.docks.iter().map(|d| (Who::Ferry, d.0)))
         .chain(p.benches.iter().map(|b| (Who::Bench, *b)))
-        .chain(p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(n, q)| (Who::Pile(n as u8), q.0)))
+        .chain(p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(n, q)| (Who::Pile(n as u16), q.0)))
         .chain(w.resource::<crate::colossus::Boro>().map(|b| b.spots()).unwrap_or_default())
         .chain(w.resource::<crate::meridian::Meridian>().map(|b| b.spots()).unwrap_or_default())
         .chain(w.resource::<Ship>().and_then(|s| s.wheel()).map(|q| (Who::Wheel, q)))

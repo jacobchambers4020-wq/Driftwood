@@ -21,7 +21,8 @@ pub enum Who {
     /// The shipwright's bench by each pier.
     Bench,
     /// Something for building with (its number in `PILES`).
-    Pile(u8),
+    // (there are more than 256 of them)
+    Pile(u16),
     /// The wheel of the captain's own ship.
     Wheel,
     /// The navigator's table, aboard.
@@ -1039,7 +1040,7 @@ impl Story {
 
     /// The first thing of a kind that's still lying about.
     fn pile(&self, what: usize) -> Option<Who> {
-        PILES.iter().enumerate().position(|(n, p)| p.0 == what && self.pile_there(n)).map(|n| Who::Pile(n as u8))
+        PILES.iter().enumerate().position(|(n, p)| p.0 == what && self.pile_there(n)).map(|n| Who::Pile(n as u16))
     }
 
     /// Who to go to (or what to find) for the next thing in a quest.

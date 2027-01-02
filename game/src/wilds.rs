@@ -287,10 +287,10 @@ pub fn sites(n: usize) -> String {
     let bumpy = |q: Vec2, r: f32| { let v: Vec<f32> = (0..16).map(|k| at(q + Vec2::from_angle(k as f32 * PI / 8.0) * r * if k % 2 == 0 { 1.0 } else { 0.5 })).collect(); v.iter().cloned().fold(f32::MIN, f32::max) - v.iter().cloned().fold(f32::MAX, f32::min) };
     // the hamlets: level, dry, well apart
     let mut spots: Vec<(f32, Vec2)> = vec![];
-    for t in 0..5000 { let q = c + (Vec2::new(hash(t, 1, 3130), hash(t, 2, 3130)) - 0.5) * r * 1.8; if i.behind(q) < 66.0 || i.core(q) > -110.0 || at(q) < dry || at(q) > 62.0 + lift { continue } spots.push((bumpy(q, 30.0) + 1.5 * hash(t, 3, 3130) + at(q) * 0.03, q)) }
+    for t in 0..5000 { let q = c + (Vec2::new(hash(t, 1, 3130), hash(t, 2, 3130)) - 0.5) * r * 1.8; if i.behind(q) < 66.0 || i.core(q) > -110.0 || at(q) < dry || at(q) > if i.kind == K::Fjord { 96.0 } else { 62.0 } + lift { continue } spots.push((bumpy(q, 30.0) + 1.5 * hash(t, 3, 3130) + at(q) * 0.03, q)) }
     spots.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut hamlets: Vec<Vec2> = vec![];
-    for (b, q) in &spots { if *b > 17.0 { break } if hamlets.iter().all(|h| h.distance(*q) > r * 0.62) { hamlets.push(*q) } if hamlets.len() == if r > 600.0 { 3 } else { 2 } { break } }
+    for (b, q) in &spots { if *b > if i.kind == K::Fjord { 34.0 } else { 17.0 } { break } if hamlets.iter().all(|h| h.distance(*q) > r * 0.62) { hamlets.push(*q) } if hamlets.len() == if r > 600.0 { 3 } else { 2 } { break } }
     let free = |q: Vec2, hs: &[Vec2], far: f32| hs.iter().all(|h| h.distance(q) > far);
     // the tower as high as there's a flat place, the ruin somewhere pretty
     let (mut tower, mut ruin) = ((f32::MIN, Vec2::ZERO), (f32::MIN, Vec2::ZERO));
