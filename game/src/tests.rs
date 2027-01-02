@@ -522,6 +522,8 @@ fn sail_to(g: &mut Game, to: usize) {
         // (one of them swims)
         let end = crate::sail::off_pier(to);
         let clear = end + way * 90.0;
+        // (from one sea to another an ordinary ship can't: as if the Meridian had let her out in the middle)
+        if crate::isles::sea_of(first) != crate::isles::sea_of(ISLES[to].home) { g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = true }
         // (beasts have tests of their own)
         if let Some(b) = g.world.resource_mut::<crate::beasts::Beasts>() { b.quiet() }
         let h = helm(g);
@@ -1765,8 +1767,6 @@ fn a_ship_can_be_sailed_to_the_south_sea_and_back() {
     let mut g = with_ship(0);
     g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Navigator);
     take_wheel(&mut g);
-    // (an ordinary ship can't: as if the Meridian had let her out in the middle of it)
-    g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = true;
     sail_to(&mut g, crate::sky::SKY);
     // ashore, and up to the castle
     let b = { let s = g.world.resource::<Ship>().unwrap(); s.berth(crate::sky::SKY, 0) };
@@ -1777,7 +1777,6 @@ fn a_ship_can_be_sailed_to_the_south_sea_and_back() {
     wait(&mut g, 0.4);
     ride(&mut g, crate::sky::CROWN, true);
     take_wheel(&mut g);
-    g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = true;
     sail_to(&mut g, 0);
 }
 
