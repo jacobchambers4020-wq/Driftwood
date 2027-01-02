@@ -116,8 +116,8 @@ The archived source packages and art (some still pending GitHub upload) are prio
   the detail of its towns and castle ("I want just as much detail as in Driftwood"). The layout is his own: `art/Sky Peak royal archipelago.png`, and
   the names, people and the order of the bridges from `browser/index.html`. `PEAKS` is in the browser version's order. Not built yet from his
   plan: the drowned vault under Crown Peak (dawn, wind, crown), the volcano that launches to a floating island, and its monks' temple.
-- **The four starter islands** (`STARTS` in `play.rs`): after a trade is picked, a new game asks which sea to begin in. Doom Island (West) and
-  Frostbite Island (North) are listed but can't be picked till they're built. No ferry goes from one sea to another; a ship can. Each sea
+- **The four starter islands** (`STARTS` in `play.rs`): after a trade is picked, a new game asks which sea to begin in. All four
+  can be picked. No ferry goes from one sea to another; a ship can. Each sea
   has its own chart (`isles.rs`: `SEAS`, `sea_of`).
 - **The bird folk, the Skyborn** (`blender/birdfolk.py`, then `low.py birds`): eagle, hawk, owl, falcon, raven, macaw and horned owl, each townsperson
   with their own kind, colours and gear (`skyborn` in `play.rs`). A little smaller than people, "not overly small" (Jacob, Dec 30, 2026): `stature`.
@@ -184,7 +184,24 @@ The archived source packages and art (some still pending GitHub upload) are prio
   `STAGE`, 3 km up, and the captain's taken there while the engine walks them (`come_in`, `system`, which has to stay the last thing each
   frame). So while somebody's on him their `Transform` between frames is at the stage: ask `colossus::captain`. His people are `Local`s of isle 35
   with a height (`rides`). Anything new out in the West Sea has to keep 300 m clear of his `WAY`. Quest: `walks`; he has a seal for `seals`.
-  Shots: `boro_sea`, `boro_trunk`, `boro_square` and so on.
+  Shots: `boro_sea`, `boro_trunk`, `boro_square` and so on. What he wears (rug, brow cloth and jewel, chains, vines: parts `finery`, `hoop`) is
+  laid off his own skin in `elephant.py`, and takes ten minutes to make; the temple, gates, stream and gilt beasts are `grand` ("I want more design in
+  the elephant and the tech ship").
+- **The North Sea** (Jacob, Jan 1, 2027: "work on the next sea", "Make the same amount of islands as the rest of them, too"): Frostbite (`frost.rs`, isle
+  52, his own drawing in `art/`) and sixteen isles round it (`north.rs`, 53 to 68; furnished through `west.rs` like the West Sea's). They're all to
+  look like one sea, each its own way ("around the same kind of design but different besides the tech ship"): snow, timber, steep roofs, lamplight.
+  Ten have nothing of the Meridian's on them; six have a thing or two (`gear`: "a little bit tech on some of the islands, but don't overdo them").
+  Ice there is `Surface::Plaster`. Models: `blender/frost.py`, built by `desert.py`. The Frostkin (werebears): `blender/bearfolk.py`, then `low.py
+  bears`; a laptop's have solid-furred heads (`bearfolk.py --chunky`). The iron-bowed ferries between Frostbite's docks are `icebreaker.glb`.
+  Quests: `lights`, `calf`, `wick`, `rune`. Shots: `fr_dock`... , `look53`-`look68`, `bears1`. Keep isles within 32,768 m of the world's middle: past
+  that a walker sticks on joints (three were moved for it).
+- **The Meridian** (`meridian.rs`, `blender/meridian.py`; "Make one of the islands like a super tech island, and it's the only way you can get. Into the
+  middle of the calm belt", "make the tech island a movable ship, but like so big it's basically an island"): a ship 520 m long with a town on her.
+  An ordinary ship's thrown back from the Wild Water (`barred`); heave to there and the Meridian backs up to you, and you sail in through her
+  stern. Her captain takes you to any of `STOPS`, one of them the Wild Water's middle. She isn't in `ISLES`; like Old Boro's, what's solid of her
+  stands at a `STAGE`, and her `system` comes last. `pieces` is where every model of her goes; `about` moves the trams, flyers and drones. Quest:
+  `crossing`. Shots: `mer_air`, `mer_up`, `mer_deck`, `mer_bay` and so on.
+- **Never take away or reorder a `Kind`** (`isles.rs`): its number seeds the land's shape. `Kind::Gone` is where the Needles was.
 - **Models that stand about, from Blender** (`blender/desert.py` -> `desert.glb`, `desert_low.glb`; `props.rs`): statues, columns, a carved door,
   a dome, rock, camels, cactus, market goods. `Place::prop(name, foot, turn, size, colour)` puts one anywhere, on any isle: stone takes the
   colour given, the rest keeps its own. One again: `python3 blender/desert.py lion --join`. They go on the card only when an isle that has

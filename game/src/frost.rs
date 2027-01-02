@@ -150,14 +150,17 @@ pub fn build(p: &mut Place, land: &Land) {
         let side = Vec3::new(d.y, -d.x, 0.0);
         let step = if low { 1.1 } else { 0.62 };
         for i in 0..(long / step) as i32 { let t = (i as f32 + 0.5) * step; let g = a.truncate() + d * t; let z = land.at(g).max(a.z + (c.z - a.z) * (t / long) - 0.35); b.boxr(if i % 2 == 0 { Surface::Timber } else { Surface::Door }, g.extend(z + 0.03), Vec3::new(4.0, step * 0.94, 0.20), q) }
+        // (a rail never runs across the next flight, or the last: whether a place is on another of them)
+        let across = |g: Vec2| line.windows(2).enumerate().any(|(j, o)| j != k && { let (p, q) = (o[0].truncate(), o[1].truncate()); let u = ((g - p).dot(q - p) / (q - p).length_squared()).clamp(0.0, 1.0); g.distance(p.lerp(q, u)) < 2.15 });
         for i in 0..=(long / 3.6) as i32 {
             let t = (i as f32 * 3.6).min(long);
             for e in [-1.0f32, 1.0] {
                 let g = a.truncate() + d * t + side.truncate() * e * 2.2;
+                if across(g) { continue }
                 let z = a.z + (c.z - a.z) * (t / long);
                 b.boxr(Surface::Timber, g.extend(z - 0.6), Vec3::new(0.22, 0.22, 3.6), q);
                 lump(small.mesh(Surface::Snow), g.extend(z + 1.24), Vec3::new(0.2, 0.2, 0.1), q, 5, |_| 1.0);
-                if t + 3.6 <= long { let n = (a.truncate() + d * (t + 3.6) + side.truncate() * e * 2.2).extend(a.z + (c.z - a.z) * ((t + 3.6) / long)); for h in [0.55f32, 1.05] { let (x, y) = (g.extend(z + h), n + Vec3::Z * h); b.boxr(Surface::Timber, (x + y) / 2.0, Vec3::new((y - x).length(), 0.12, 0.14), Quat::from_rotation_arc(Vec3::X, (y - x).normalize())) } }
+                if t + 3.6 <= long && !across(g + d * 3.6) && !across(g + d * 1.8) { let n = (a.truncate() + d * (t + 3.6) + side.truncate() * e * 2.2).extend(a.z + (c.z - a.z) * ((t + 3.6) / long)); for h in [0.55f32, 1.05] { let (x, y) = (g.extend(z + h), n + Vec3::Z * h); b.boxr(Surface::Timber, (x + y) / 2.0, Vec3::new((y - x).length(), 0.12, 0.14), Quat::from_rotation_arc(Vec3::X, (y - x).normalize())) } }
                 if (i + k as i32) % 4 == 1 { glow(&mut small, g.extend(z + 1.55), Vec3::new(0.3, 0.3, 0.44)) }
             }
         }

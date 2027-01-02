@@ -631,7 +631,7 @@ pub static ISLES: [Isle; 69] = [
         places: &[("Lanternpine", v2(0.0, -144.0)), ("The Three Firs", v2(0.0, 84.0))],
     },
     Isle {
-        name: "Northlight", kind: Kind::Aurora, home: v2(8800.0, 34600.0), size: 700.0, points: 273,
+        name: "Northlight", kind: Kind::Aurora, home: v2(8800.0, 32300.0), size: 700.0, points: 273,
         plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 96.0), 24.0, 30.0)],
         roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(4.0, -96.0, 5.4), v3(-8.0, -44.0, 8.4), v3(14.0, 4.0, 14.8), v3(-10.0, 44.0, 23.4), v3(0.0, 74.0, 30.0)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
@@ -680,14 +680,14 @@ pub static ISLES: [Isle; 69] = [
         places: &[("Juneglass", v2(0.0, -144.0)), ("The Garden", v2(0.0, 84.0))],
     },
     Isle {
-        name: "Ironfjord", kind: Kind::Fjord, home: v2(-10200.0, 34200.0), size: 740.0, points: 289,
+        name: "Ironfjord", kind: Kind::Fjord, home: v2(-10800.0, 32200.0), size: 740.0, points: 289,
         plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 84.0), 44.0, 7.0)],
         roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(0.0, -104.0, 4.4), v3(16.0, -62.0, 5.4), v3(-14.0, -18.0, 6.2), v3(4.0, 14.0, 6.8), v3(0.0, 40.0, 7.0), v3(0.0, 62.0, 7.0)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
         places: &[("Ironfjord", v2(0.0, -144.0)), ("The Iron Gate", v2(0.0, 32.0)), ("The Northern Guns", v2(0.0, 84.0))],
     },
     Isle {
-        name: "Sledgerun", kind: Kind::Sledge, home: v2(-2600.0, 35000.0), size: 730.0, points: 285,
+        name: "Sledgerun", kind: Kind::Sledge, home: v2(-1800.0, 32380.0), size: 730.0, points: 285,
         plots: &[(v2(0.0, -144.0), 28.0, 3.2), (v2(0.0, 50.0), 24.0, 9.0), (v2(0.0, 176.0), 9.0, 56.0)],
         roads: &[&[v3(0.0, -238.0, 1.7), v3(0.0, -206.0, 2.7), v3(0.0, -144.0, 3.2), v3(4.0, -96.0, 5.2), v3(-4.0, -54.0, 7.0), v3(3.0, -14.0, 8.4), v3(0.0, 28.0, 9.0)]],
         pier: (v2(0.0, -202.0), SOUTH, 40.0),
@@ -1142,6 +1142,7 @@ impl Isle {
 }
 
 /// The seas there's a chart of: their names, the middle of the chart, and how far across it is.
+// (nothing's put past 32768 from the middle of the world: beyond that a place is only known to 4 mm, and a walker catches on joints)
 pub const SEAS: [(&str, Vec2, f32); 4] = [("The East Sea", v2(1000.0, -2400.0), 24800.0), ("The South Sea", v2(-900.0, -23400.0), 22600.0), ("The West Sea", v2(-28000.0, -2000.0), 22800.0), ("The North Sea", v2(-600.0, 26600.0), 22800.0)];
 
 /// Which sea a place is in: the Wild Water's middle is the line between them (it runs all round the East Sea but the east of it).

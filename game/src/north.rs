@@ -698,6 +698,8 @@ pub fn sights(p: &mut Place, b: &mut Builder, small: &mut Builder, land: &Land, 
             ribs(b, c + Vec3::Z * 1.0, 28.6, 25.0, if low { 14 } else { 24 }, 6, 0.16);
             crate::far::sheet(small.mesh(Surface::Snow), if low { 4 } else { 7 }, if low { 15 } else { 31 }, true, |i, j| { let (e, a) = (1.18 + i as f32 / if low { 3.0 } else { 6.0 } * 0.39, j as f32 / if low { 14.0 } else { 30.0 } * TAU); let e = if i == 0 { e + 0.12 * (a * 5.0).sin() } else { e }; c + Vec3::new(a.cos() * 28.8 * e.cos(), a.sin() * 28.8 * e.cos(), 1.0 + 25.3 * e.sin()) });
             lump(small.mesh(gold), c + Vec3::Z * 27.2, Vec3::new(0.9, 0.9, 1.5), Quat::IDENTITY, 9, |_| 1.0);
+            // (steps up over the kerb at the door, and down again inside)
+            for i in 0..4 { let z = 1.16 - 0.27 * i as f32; b.boxa(Surface::PaleStone, c + Vec3::new(-2.0, -30.0 - 0.45 * i as f32, z - 2.2), c + Vec3::new(2.0, -27.6 + 0.45 * i as f32, z)) }
             // the door through it, and inside: trees in leaf, beds of flowers, a pool, a white summer-house
             for s in [-1.0f32, 1.0] { b.boxr(Surface::PaleStone, c + Vec3::new(s * 2.6, -28.9, 2.6), Vec3::new(1.2, 2.6, 5.6), Quat::IDENTITY) }
             b.boxr(Surface::PaleStone, c + Vec3::new(0.0, -28.9, 5.6), Vec3::new(7.2, 2.8, 0.9), Quat::IDENTITY);

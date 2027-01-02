@@ -273,18 +273,20 @@ fn the_climb_takes_you_up_the_wall_and_you_can_walk_to_the_citadels_gate() {
 #[test]
 fn everybody_stands_on_something() {
     let (mut g, _) = new();
+    let mut off = vec![];
     for n in 0..crate::isles::ISLES.len() {
         // (only the isle you're on is there to stand on)
         if n > 0 {
             ferry(&mut g, n);
         }
-        let there: Vec<(Who, Vec3)> = g.world.resource::<Play>().unwrap().people.iter().map(|q| (q.who, q.at)).filter(|q| crate::isles::nearest(q.1.truncate()) == n && q.1.z < 150.0).collect();
+        let there: Vec<(Who, Vec3)> = g.world.resource::<Play>().unwrap().people.iter().map(|q| (q.who, q.at)).filter(|q| crate::isles::nearest(q.1.truncate()) == n && q.1.z < 150.0 && !matches!(q.0, Who::Local(k) if crate::meridian::rides(&crate::story::LOCALS[k as usize]))).collect();
         assert!(!there.is_empty(), "nobody on isle {n}");
         for (who, at) in there {
             let hit = g.physics.ray_hit(at + Vec3::new(0.47, 0.013, 1.0), -Vec3::Z, 3.0, &[], !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER)).unwrap_or_else(|| panic!("no ground under {who:?} at {at:?}"));
-            assert!((hit.distance - 1.0).abs() < 0.3, "{who:?} is {} off the ground", hit.distance - 1.0);
+            if (hit.distance - 1.0).abs() >= 0.3 { off.push((who, n, hit.distance - 1.0)) }
         }
     }
+    assert!(off.is_empty(), "off the ground (by how much): {off:?}");
 }
 
 #[test]
@@ -1503,8 +1505,6 @@ fn sky_peak_can_be_begun_on_and_its_quests_played_to_the_end() {
     g.world.resource_mut::<Play>().unwrap().choosing = Some(0);
     tap(&mut g, K::Digit3);
     assert!(play(&g).starting.is_some());
-    tap(&mut g, K::Digit4);
-    assert!(play(&g).starting.is_some(), "Frostbite Island isn't built: it can't be begun on");
     tap(&mut g, K::Digit2);
     wait(&mut g, 0.6);
     assert!(play(&g).isle == SKY && play(&g).starting.is_none() && (at(&g).z - 0.9 - DECK).abs() < 0.2, "on Crown Peak's pier: {:?}", at(&g));
@@ -1620,10 +1620,62 @@ fn doom_island_can_be_begun_on_and_its_quests_played_to_the_end() {
 }
 
 #[test]
+fn frostbite_can_be_begun_on_and_its_lights_lit() {
+    use crate::frost::{BEACONS, FROST, LODGE_AT, STAIR, STOPS};
+    let (mut g, _) = new();
+    g.world.resource_mut::<Play>().unwrap().choosing = Some(0);
+    tap(&mut g, K::Digit3);
+    tap(&mut g, K::Digit4);
+    wait(&mut g, 0.6);
+    assert!(play(&g).isle == FROST && play(&g).starting.is_none() && has(&g, "frost_start") && (at(&g).z - 0.9 - DECK).abs() < 0.2, "on Ember Bay's dock: {:?}", at(&g));
+    assert_eq!(play(&g).story.goal().2, Some(local("lampkeeper")));
+    let mid = crate::isles::ISLES[FROST].at();
+    let thing = |part: &str| Who::Thing(crate::story::THINGS.iter().position(|t| t.part == part).unwrap() as u8);
+    // up the dock to the keeper, and his three beacons: each from its own dock, by the ice ferry
+    let to = where_is(play(&g), local("lampkeeper")).truncate();
+    walk(&mut g, &[STOPS[0].1 + mid + Vec2::new(-1.3, 2.0), to], 2.2);
+    talk(&mut g, local("lampkeeper"));
+    assert!(has(&g, "lights"));
+    for (k, part) in ["light_ember", "light_rime", "light_hollow"].into_iter().enumerate() {
+        if k > 0 {
+            let from = (STOPS[k - 1].1 + mid).extend(DECK + 1.0);
+            put(&mut g, from + Vec3::new(-0.8, -0.5, 0.0));
+            wait(&mut g, 0.3);
+            talk_or(&mut g, Who::Shuttle);
+            assert!(play(&g).ferry && play(&g).shuttle);
+            tap(&mut g, [K::Digit1, K::Digit2, K::Digit3][k]);
+            wait(&mut g, 0.4);
+            assert!((at(&g).truncate() - STOPS[k].1 - mid).length() < 3.0 && (at(&g).z - 0.9 - DECK).abs() < 0.4, "the ferry to {}: {:?}", STOPS[k].0, at(&g));
+        }
+        let to = where_is(play(&g), thing(part)).truncate();
+        walk(&mut g, &[to], 2.2);
+        talk_or(&mut g, thing(part));
+        while play(&g).story.talking() { tap(&mut g, K::KeyE) }
+        assert!(has(&g, part), "{part}, by {:?}", BEACONS[k]);
+    }
+    // the whole of Bear Hollow's stair on foot, to the lodge
+    walk(&mut g, &STAIR.map(|p| p.truncate() + mid), 1.6);
+    assert!((at(&g).z - 0.9 - STAIR[5].z).abs() < 2.0, "at the top of the stair: {:?}", at(&g));
+    walk(&mut g, &[STAIR[5].truncate().lerp(LODGE_AT, 0.3) + mid], 1.6);
+    visit(&mut g, local("lampkeeper"));
+    assert!(done(&g, "lights") && play(&g).story.coins == 90, "{}", play(&g).story.coins);
+}
+
+#[test]
+fn the_north_seas_quests_can_be_played() {
+    let (mut g, _) = new();
+    for (part, flag) in [("shag", "calf"), ("moth", "calf_found"), ("shag", "calf_done"), ("vesper", "wick"), ("trimmer", "wick_got"), ("vesper", "wick_done"), ("lintel", "rune"), ("ottar", "rune_read"), ("lintel", "rune_done")] {
+        visit(&mut g, local(part));
+        assert!(has(&g, flag), "{part}");
+    }
+    assert!(done(&g, "calf") && done(&g, "wick") && done(&g, "rune") && play(&g).story.coins == 220, "{}", play(&g).story.coins);
+}
+
+#[test]
 fn the_isles_round_doom_island_can_be_walked_and_their_quests_played() {
     let (mut g, _) = new();
     // from each pier, up through the village, to the end of the road on foot
-    for n in 36..crate::isles::ISLES.len() {
+    for n in std::env::var("ONLY").map_or((36..crate::isles::ISLES.len()).collect::<Vec<_>>(), |v| v.split(',').map(|x| x.parse().unwrap()).collect()) {
         ferry(&mut g, n);
         let i = &crate::isles::ISLES[n];
         let way: Vec<Vec2> = i.roads[0].iter().skip(1).map(|p| p.truncate() + i.at()).collect();
@@ -2066,11 +2118,12 @@ fn the_roads_into_the_hills_are_clear_and_can_be_walked() {
 /// Nothing solid that isn't a number, or that's nowhere near its isle: one such corner and rays go astray all round it.
 #[test]
 fn whats_solid_is_all_there() {
+    // (the North Sea's floes lie a good way out)
     for n in 0..ISLES.len() {
         let l = Land::new(n);
         let p = crate::place::Place::new(&l);
         let (v, t) = p.solid_parts();
-        let bad = v.iter().filter(|v| !v.is_finite() || (v.truncate() - ISLES[n].mid()).abs().max_element() > ISLES[n].span() * 0.5 + 80.0 || v.z.abs() > 900.0).take(3).collect::<Vec<_>>();
+        let bad = v.iter().filter(|v| !v.is_finite() || (v.truncate() - ISLES[n].mid()).abs().max_element() > ISLES[n].span() * 0.5 + if n >= crate::frost::FROST { 420.0 } else { 80.0 } || v.z.abs() > 900.0).take(3).collect::<Vec<_>>();
         println!("SOL {} {} corners {} triangles", ISLES[n].name, v.len(), t.len());
         assert!(bad.is_empty() || matches!(n, 5 | 15), "{}: {bad:?}", ISLES[n].name);
     }
