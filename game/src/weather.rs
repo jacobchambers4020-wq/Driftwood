@@ -25,6 +25,9 @@ fn west(p: Vec2) -> (f32, f32) {
 pub fn belt(p: Vec2) -> f32 {
     let (y, (x, w)) = (down(p), west(p));
     let south = (smooth(-8600.0, -8880.0, y) * smooth(-10040.0, -9760.0, y)).max(smooth(-12760.0, -13040.0, y) * smooth(-14480.0, -14200.0, y));
+    // (and the same again between the East Sea and the North)
+    let n = -y + 120.0 * (p.x / 310.0).sin();
+    let south = south.max(smooth(-10000.0, -10280.0, n) * smooth(-11440.0, -11160.0, n)).max(smooth(-14360.0, -14640.0, n) * smooth(-16080.0, -15800.0, n));
     // (between the East Sea and the West it runs north and south)
     let side = (smooth(-12400.0, -12680.0, x) * smooth(-13840.0, -13560.0, x)).max(smooth(-16560.0, -16840.0, x) * smooth(-18280.0, -18000.0, x));
     south * (1.0 - w) + side * w
@@ -33,7 +36,8 @@ pub fn belt(p: Vec2) -> f32 {
 /// How far into the Wild Water, between the two.
 pub fn wild(p: Vec2) -> f32 {
     let (y, (x, w)) = (down(p), west(p));
-    smooth(-9760.0, -10040.0, y) * smooth(-13040.0, -12760.0, y) * (1.0 - w) + smooth(-13560.0, -13840.0, x) * smooth(-16840.0, -16560.0, x) * w
+    let n = -y + 120.0 * (p.x / 310.0).sin();
+    (smooth(-9760.0, -10040.0, y) * smooth(-13040.0, -12760.0, y)).max(smooth(-11160.0, -11440.0, n) * smooth(-14640.0, -14360.0, n)) * (1.0 - w) + smooth(-13560.0, -13840.0, x) * smooth(-16840.0, -16560.0, x) * w
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -154,6 +154,10 @@ fn plan(k: K) -> Plan {
         K::Spikes | K::Noon => Plan::Ring(1),
         K::Night => Plan::Ring(2),
         K::Pots | K::Azure => Plan::Ring(1),
+        K::Hearth | K::Lamps | K::Anvil | K::Fjord => Plan::Road,
+        K::Wake | K::Skate | K::Sledge => Plan::Front,
+        K::Tusk | K::Aurora | K::Tallow | K::Stones => Plan::Ring(1),
+        K::Kettle | K::Rime => Plan::Ring(2),
         _ => Plan::Ring(0),
     }
 }

@@ -317,6 +317,8 @@ impl Land {
                 c *= 0.92 + 0.10 * ripple;
                 c = c.lerp(v(0.52, 0.50, 0.28) * (0.8 + 0.3 * grain), smooth(0.62, 0.72, fbm(p / 15.0, 87)) * 0.6 * smooth(2.4, 3.4, h));
             }
+            Kind::Frost => c = crate::frost::colour(p, crate::north::colour(Kind::Frost, p, h, steep, c, broad, fine, grain), fine, grain).lerp(Vec3::new(0.66, 0.64, 0.63), (1.0 - smooth(1.4, 3.2, self.road(p).0 + wobble)) * 0.6),
+            k if crate::north::mine(k) => c = crate::north::colour(k, p, h, steep, c, broad, fine, grain).lerp(Vec3::new(0.68, 0.66, 0.65), (1.0 - smooth(1.4, 3.2, self.road(p).0 + wobble)) * 0.62),
             k if crate::west::ours(k) => c = crate::west::colour(k, p, h, steep, c, broad, fine, grain).lerp(dirt * 1.16, ((1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)) * if k == Kind::Kings || k == Kind::Azure { 0.2 } else if k == Kind::Night || k == Kind::Salt { 0.3 } else { 0.7 }).max((1.0 - smooth(9.0, 15.0, p.distance(self.isle.plots[0].0) + wobble * 3.0)) * if k == Kind::Azure || k == Kind::Mesa || k == Kind::Noon || k == Kind::Salt || k == Kind::Night { 0.0 } else { 0.6 })),
             Kind::Doom => {
                 c = crate::doom::colour(p, h, steep, c, broad, fine, grain).lerp(dirt * 1.16, (1.0 - smooth(1.5, 3.0, self.road(p).0 + wobble)) * smooth(28.0, 34.0, p.distance(crate::doom::HARBOR)) * 0.75);

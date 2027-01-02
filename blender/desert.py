@@ -670,3 +670,8 @@ if __name__ == "__main__":
             else:
                 bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "desert.blend"), compress=True)
             ship.export("desert_low" if low else "desert")
+        # (Frostbite's ferry goes about, so it has a file of its own)
+        ship.start()
+        with bpy.data.libraries.load(os.path.join(parts, "icebreaker.blend")) as (src, dst): dst.objects = [n for n in src.objects if n in ("icebreaker_near", "icebreaker_low")]
+        for o in dst.objects: bpy.context.collection.objects.link(o)
+        ship.export("icebreaker")

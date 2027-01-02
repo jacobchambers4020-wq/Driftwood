@@ -33,6 +33,8 @@ pub enum Who {
     Shuttle,
     /// Up on Old Boro: where his trunk comes (0), and his bell (1).
     Boro(u8),
+    /// Aboard the Meridian: the lift up (0) and down (1), the helm (2), the stern doors (3).
+    Tech(u8),
     /// The railway up the Great Wall: its foot, and its top.
     ClimbUp,
     ClimbDown,
@@ -84,6 +86,8 @@ pub enum Kin {
     Macaw,
     /// The half-giants of Ashen Heights.
     HalfGiant,
+    /// The Frostkin: werebears.
+    Bear,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -99,6 +103,10 @@ pub enum Folk {
     Giants,
     /// Only half-giants.
     AllGiants,
+    /// People and the Frostkin.
+    Bears,
+    /// Only the Frostkin.
+    AllBears,
 }
 
 /// Who lives on each isle.
@@ -122,6 +130,12 @@ pub fn folk(isle: usize) -> Folk {
         // Whitepan, Manyhue; Echo Gap (the rest of the second eight are all people)
         38 | 46 => Folk::Both,
         50 => Folk::Winged,
+        // Frostbite, Tuskreach, the Anvil; Hearthhold, Skatemere, Sledgerun; Kettle, Frozen Wake; Rimewater; Ringstones (the rest of the North are all people)
+        52 | 55 | 60 => Folk::AllBears,
+        53 | 61 | 67 => Folk::Bears,
+        56 | 57 => Folk::Both,
+        62 => Folk::FishFolk,
+        68 => Folk::AllGiants,
         // Driftwood, Greenmantle, Port Halcyon, Brinefield, Ribhaven, Cutlass Cay, Capstead
         0 | 4 | 6 | 12 | 13 | 14 | 17 => Folk::Both,
         // Lantern Ring, Sawtooth, Tanglefoot, Pearl Hollow, Old Shellback
@@ -160,7 +174,7 @@ pub struct Thing {
 
 const BOTTLES: u32 = 18;
 
-pub static THINGS: [Thing; 29] = [
+pub static THINGS: [Thing; 32] = [
     Thing { prompt: "Pick up the bottle", part: "letter1", isle: 0, at: [70.0, -108.0], z: None, yaw: 0.0, after: "", flag: "bottle1", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter2", isle: 1, at: [-60.0, -68.0], z: None, yaw: 0.7, after: "", flag: "bottle2", model: "bottle" },
     Thing { prompt: "Pick up the bottle", part: "letter3", isle: 2, at: [-58.0, -304.0], z: None, yaw: 1.4, after: "", flag: "bottle3", model: "bottle" },
@@ -190,6 +204,9 @@ pub static THINGS: [Thing; 29] = [
     Thing { prompt: "Search the cave", part: "cave4", isle: 18, at: [263.3, -121.2], z: Some(1.5), yaw: 0.0, after: "", flag: "cave4", model: "cave" },
     Thing { prompt: "Fit the wheel on the spindle", part: "spindle_fit", isle: 35, at: [-30.0, -226.4], z: None, yaw: 0.0, after: "wheel", flag: "channels", model: "spindle" },
     Thing { prompt: "Read the king's order", part: "order_copy", isle: 35, at: [-180.5, 155.4], z: None, yaw: 0.0, after: "decree", flag: "order_read", model: "order" },
+    Thing { prompt: "Light the beacon", part: "light_ember", isle: 52, at: [13.0, -207.6], z: None, yaw: 0.0, after: "lights", flag: "light_ember", model: "beacon" },
+    Thing { prompt: "Light the beacon", part: "light_rime", isle: 52, at: [-290.0, 55.4], z: None, yaw: 0.0, after: "lights", flag: "light_rime", model: "beacon" },
+    Thing { prompt: "Light the beacon", part: "light_hollow", isle: 52, at: [304.0, 57.4], z: None, yaw: 0.0, after: "lights", flag: "light_hollow", model: "beacon" },
 ];
 
 impl Thing {
@@ -215,7 +232,7 @@ const fn aback(x: f32, y: f32) -> Option<f32> {
 }
 const HEAD: Option<f32> = Some(crate::colossus::DECK.2);
 
-pub static LOCALS: [Local; 308] = [
+pub static LOCALS: [Local; 384] = [
     Local { name: "Nan Pell", part: "nan", isle: 1, at: [15.5, 45.0], z: None, yaw: 2.9, like: Who::Fisher, kin: Kin::Human },
     Local { name: "Joss", part: "joss", isle: 1, at: [3.2, -68.0], z: None, yaw: 2.6, like: Who::Sailor, kin: Kin::Human },
     Local { name: "Brannoch", part: "brannoch", isle: 2, at: [2.4, -225.5], z: None, yaw: 2.8, like: Who::Dockmaster, kin: Kin::Human },
@@ -533,6 +550,82 @@ pub static LOCALS: [Local; 308] = [
     Local { name: "Woad", part: "woad", isle: 38, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Octopus },
     Local { name: "Madam Crimson", part: "crimson", isle: 38, at: [4.8, 44.0], z: None, yaw: 2.80, like: Who::Vale, kin: Kin::Human },
     Local { name: "Splash", part: "splash", isle: 38, at: [-6.2, -26.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Edda", part: "edda", isle: 52, at: [-20.0, -204.0], z: None, yaw: -2.60, like: Who::Fisher, kin: Kin::Bear },
+    Local { name: "the Lamp Keeper", part: "lampkeeper", isle: 52, at: [16.5, -199.0], z: None, yaw: 2.40, like: Who::Merchant, kin: Kin::Bear },
+    Local { name: "Yrsa", part: "yrsa", isle: 52, at: [-15.0, -168.0], z: None, yaw: -2.20, like: Who::Vale, kin: Kin::Bear },
+    Local { name: "Nuka", part: "nuka", isle: 52, at: [34.0, -162.0], z: None, yaw: 2.40, like: Who::Fisher, kin: Kin::Bear },
+    Local { name: "Sera", part: "sera", isle: 52, at: [-233.0, 37.5], z: None, yaw: -0.40, like: Who::Merchant, kin: Kin::Bear },
+    Local { name: "Skarn", part: "skarn", isle: 52, at: [-286.0, 47.5], z: None, yaw: -1.40, like: Who::Dockmaster, kin: Kin::Bear },
+    Local { name: "Varkan", part: "varkan", isle: 52, at: [-279.0, 34.0], z: None, yaw: -1.40, like: Who::Fisher, kin: Kin::Bear },
+    Local { name: "Njal", part: "njal", isle: 52, at: [300.0, 38.0], z: None, yaw: 1.40, like: Who::Sailor, kin: Kin::Bear },
+    Local { name: "Hroth", part: "hroth", isle: 52, at: [204.0, 67.0], z: None, yaw: 2.70, like: Who::Marine, kin: Kin::Bear },
+    Local { name: "Thrain", part: "thrain", isle: 52, at: [211.0, 79.0], z: None, yaw: 1.20, like: Who::Sailor, kin: Kin::Bear },
+    Local { name: "Kael of the Ridge", part: "frost_kael", isle: 52, at: [243.0, 97.0], z: None, yaw: 2.00, like: Who::Sailor, kin: Kin::Bear },
+    Local { name: "Hargar", part: "hargar", isle: 52, at: [256.0, 121.0], z: None, yaw: 1.00, like: Who::Marine, kin: Kin::Bear },
+    Local { name: "Brunna", part: "brunna", isle: 52, at: [222.0, 176.0], z: None, yaw: 0.60, like: Who::Marine, kin: Kin::Bear },
+    Local { name: "Borin", part: "borin", isle: 52, at: [158.0, 236.5], z: None, yaw: -2.80, like: Who::Marine, kin: Kin::Bear },
+    Local { name: "Rokar", part: "frost_rokar", isle: 52, at: [172.0, 234.0], z: None, yaw: 2.90, like: Who::Dockmaster, kin: Kin::Bear },
+    Local { name: "Lyra", part: "lyra", isle: 52, at: [184.0, 246.0], z: None, yaw: 1.50, like: Who::Sailor, kin: Kin::Bear },
+    Local { name: "Gudrun", part: "gudrun", isle: 53, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Skald Ottar", part: "ottar", isle: 53, at: [6.5, 56.0], z: None, yaw: 2.60, like: Who::Vale, kin: Kin::Bear },
+    Local { name: "the Firekeeper", part: "firekeeper", isle: 53, at: [-6.5, 57.0], z: None, yaw: -2.60, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "a marine", part: "guard53", isle: 53, at: [-76.0, -56.6], z: None, yaw: 1.50, like: Who::Marine, kin: Kin::Human },
+    Local { name: "Pike", part: "pike_", isle: 54, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "the Ice Cutter", part: "icecutter", isle: 54, at: [-5.0, 46.0], z: None, yaw: -2.60, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Frostnip", part: "frostnip", isle: 54, at: [42.6, -46.6], z: None, yaw: 1.70, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Ulf", part: "ulf", isle: 55, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Bear },
+    Local { name: "Mother Shag", part: "shag", isle: 55, at: [5.4, 42.0], z: None, yaw: 2.70, like: Who::Dockmaster, kin: Kin::Bear },
+    Local { name: "Burr", part: "burr", isle: 55, at: [-7.0, 2.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Bear },
+    Local { name: "Simmerling", part: "simmerling", isle: 56, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Puffer },
+    Local { name: "Auntie Scald", part: "scald_n", isle: 56, at: [-5.5, 46.0], z: None, yaw: -2.70, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Blub", part: "blub", isle: 56, at: [7.0, 2.0], z: None, yaw: 2.30, like: Who::Sailor, kin: Kin::Octopus },
+    Local { name: "Snag", part: "snag", isle: 57, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Angler },
+    Local { name: "Admiral Frost", part: "admiralfrost", isle: 57, at: [-4.6, 16.0], z: None, yaw: -2.70, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Splice", part: "splice", isle: 57, at: [5.0, -14.0], z: None, yaw: 2.40, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Chilblain", part: "chilblain", isle: 57, at: [40.4, -62.6], z: None, yaw: 1.70, like: Who::Sailor, kin: Kin::Shark },
+    Local { name: "Tansel", part: "tansel", isle: 58, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Wren Highhouse", part: "highhouse", isle: 58, at: [5.0, 50.0], z: None, yaw: 2.60, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Moth", part: "moth", isle: 58, at: [-7.0, 0.0], z: None, yaw: -2.30, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Snuff", part: "snuff", isle: 58, at: [42.6, -46.6], z: None, yaw: 1.70, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Orrin", part: "orrin", isle: 59, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Doctor Vesper", part: "vesper", isle: 59, at: [5.0, 76.0], z: None, yaw: 2.70, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Comet", part: "comet", isle: 59, at: [-16.0, -2.0], z: None, yaw: -2.00, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "a marine", part: "guard59", isle: 59, at: [-77.6, -56.4], z: None, yaw: 1.50, like: Who::Marine, kin: Kin::Human },
+    Local { name: "Cinderpaw", part: "cinderpaw", isle: 60, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Bear },
+    Local { name: "Forgemother Brand", part: "brand", isle: 60, at: [6.0, 34.0], z: None, yaw: 2.70, like: Who::Dockmaster, kin: Kin::Bear },
+    Local { name: "Clinker", part: "clinker", isle: 60, at: [-6.6, -6.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Bear },
+    Local { name: "Minnow Jack", part: "minnow_", isle: 61, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Fisher, kin: Kin::Human },
+    Local { name: "Twirl", part: "twirl", isle: 61, at: [6.0, 42.0], z: None, yaw: 2.70, like: Who::Merchant, kin: Kin::Bear },
+    Local { name: "Old Creel", part: "creel", isle: 61, at: [-6.8, 0.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Slush", part: "slush", isle: 62, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Eel },
+    Local { name: "Elder Floe", part: "floe_", isle: 62, at: [-5.0, 50.0], z: None, yaw: -2.70, like: Who::Dockmaster, kin: Kin::Reef },
+    Local { name: "Brrt", part: "brrt", isle: 62, at: [7.0, 2.0], z: None, yaw: 2.30, like: Who::Sailor, kin: Kin::Puffer },
+    Local { name: "Rowan", part: "rowan_", isle: 63, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Steps", part: "steps_", isle: 63, at: [5.0, 27.0], z: None, yaw: 2.60, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "the Listener", part: "listener_n", isle: 63, at: [-50.0, 71.0], z: None, yaw: 2.60, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Beeswax", part: "beeswax", isle: 64, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "the Trimmer", part: "trimmer", isle: 64, at: [5.0, 48.0], z: None, yaw: 2.60, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Drip", part: "drip_n", isle: 64, at: [-7.0, 2.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Posy", part: "posy", isle: 65, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "the Gardener", part: "gardener", isle: 65, at: [4.5, 72.0], z: None, yaw: 2.60, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Pane", part: "pane_n", isle: 65, at: [-7.0, 2.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Bosun Hale", part: "bosun_", isle: 66, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Commander Thorne", part: "thorne", isle: 66, at: [5.0, 58.0], z: None, yaw: 2.70, like: Who::Vale, kin: Kin::Human },
+    Local { name: "the gate guard", part: "guard66", isle: 66, at: [-6.0, 24.0], z: None, yaw: -0.30, like: Who::Marine, kin: Kin::Human },
+    Local { name: "a marine", part: "marine66", isle: 66, at: [6.0, 24.0], z: None, yaw: 0.30, like: Who::Marine, kin: Kin::Human },
+    Local { name: "Mush", part: "mush", isle: 67, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::Bear },
+    Local { name: "Captain Skid", part: "skid", isle: 67, at: [-4.6, 32.0], z: None, yaw: -2.70, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Brake", part: "brake", isle: 67, at: [7.0, -8.0], z: None, yaw: 2.30, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Yelp", part: "yelp", isle: 67, at: [40.4, -62.6], z: None, yaw: 1.70, like: Who::Sailor, kin: Kin::Bear },
+    Local { name: "Dolm", part: "dolm", isle: 68, at: [4.6, -158.0], z: None, yaw: 2.60, like: Who::Merchant, kin: Kin::HalfGiant },
+    Local { name: "Grandmother Lintel", part: "lintel", isle: 68, at: [5.4, 46.0], z: None, yaw: 2.70, like: Who::Dockmaster, kin: Kin::HalfGiant },
+    Local { name: "Sarsen", part: "sarsen", isle: 68, at: [-7.0, 0.0], z: None, yaw: -2.30, like: Who::Sailor, kin: Kin::HalfGiant },
+    Local { name: "Lumen", part: "lumen", isle: 57, at: [24.5, 781.0], z: Some(3.2), yaw: 2.60, like: Who::Merchant, kin: Kin::Human },
+    Local { name: "Chief Ratchet", part: "ratchet", isle: 57, at: [29.5, 824.0], z: Some(3.2), yaw: 2.00, like: Who::Dockmaster, kin: Kin::Octopus },
+    Local { name: "Captain Voss", part: "voss", isle: 57, at: [4.0, 970.5], z: None, yaw: 0.60, like: Who::Vale, kin: Kin::Human },
+    Local { name: "Professor Tesser", part: "tesser", isle: 57, at: [-44.0, 808.0], z: None, yaw: 0.30, like: Who::Dockmaster, kin: Kin::Human },
+    Local { name: "Button", part: "button", isle: 57, at: [7.0, 1163.0], z: None, yaw: 2.40, like: Who::Sailor, kin: Kin::Human },
+    Local { name: "Sprig", part: "sprig", isle: 57, at: [-9.0, 1188.0], z: None, yaw: -0.60, like: Who::Fisher, kin: Kin::Reef },
 ];
 
 impl Who {
@@ -556,6 +649,10 @@ impl Who {
             Who::Ferry => "Ring for the ferry",
             Who::Belt(k, up) => return if up { format!("Ride the conveyor up to {}", crate::sky::belt_of(k as usize).1.name) } else if (k as usize) < crate::sky::PEAKS.len() { "Ride the conveyor down to the dock".into() } else { "Ride the conveyor down".into() },
             Who::Shuttle => "Ring for the dock shuttle",
+            Who::Tech(0) => "Take the lift up to the deck",
+            Who::Tech(1) => "Take the lift down to the harbour",
+            Who::Tech(2) => "Tell her where to go",
+            Who::Tech(_) => "Leave by the stern doors",
             Who::Boro(0) => "Ask Old Boro to put you down",
             Who::Boro(_) => "Ring the bell (he stops, or walks on)",
             Who::ClimbUp => "Ride the Climb to the top",
@@ -625,6 +722,12 @@ impl Story {
             Quest::new("sun", "The Slow Sun").objective("Ask the Glasskeeper on Nightsand for a lens", "sun_lens", 1).objective("Ask Forewoman Brack on Gildvein for gold leaf", "sun_gold", 1).objective("Ask Madam Crimson on Manyhue for a cord that won't stretch", "sun_cord", 1).objective("Take it all to the Timekeeper on Noonstone", "sun_done", 1).reward("coins", 150),
             Quest::new("cup", "The Salt Cup").objective("Ask Mother Needle on Spikebloom for axle grease", "cup_grease", 1).objective("Ask Warden Sefa on Halfburied for a wheel that won't sink", "cup_wheel", 1).objective("Take them to Captain Saltlash on Whitepan", "cup_done", 1).reward("coins", 110),
             Quest::new("echo", "An Answer from the Gap").in_order().objective("Ask Old Answer in Echo Gap what the city said", "echo_heard", 1).objective("Tell Warden Sefa on Halfburied", "echo_done", 1).reward("coins", 70),
+            Quest::new("crossing", "The Only Way Through").in_order().objective("Sail up to the Wild Water, and into the ship that answers", "mer_up", 1).objective("Let the Meridian take you to another sea", "mer_done", 1).reward("coins", 100),
+            // the North Sea's
+            Quest::new("lights", "Three Lights").objective("Light the beacon at Ember Bay", "light_ember", 1).objective("Light the beacon at Rimehook", "light_rime", 1).objective("Light the beacon at the foot of Bear Hollow", "light_hollow", 1).objective("Tell the Lamp Keeper they're lit", "lights_done", 1).reward("coins", 90),
+            Quest::new("calf", "Six Hundred and Thirteen").in_order().objective("Look for a small mammoth where there are a lot of lamps", "calf_found", 1).objective("Tell Mother Shag on Tuskreach", "calf_done", 1).reward("coins", 70),
+            Quest::new("wick", "The Long Night").in_order().objective("Ask the Trimmer on Tallow for a stub of candle", "wick_got", 1).objective("Take it to Doctor Vesper on Northlight", "wick_done", 1).reward("coins", 80),
+            Quest::new("rune", "What the Stone Says").in_order().objective("Ask Skald Ottar at Hearthhold what the marks mean", "rune_read", 1).objective("Tell Grandmother Lintel on Ringstones", "rune_done", 1).reward("coins", 70),
             Quest::new("decree", "The King's Water Order").in_order().objective("Copy the king's order from the board by his gate", "order_read", 1).objective("Take the copy to Lieutenant Cassel", "decree_done", 1).reward("coins", 50),
             // (a shipwright's from the start)
             Quest::new("bench", "The Shipwright's Own").objective("Gather timber", "got_timber", NEEDS[0][0]).objective("Gather canvas", "got_canvas", NEEDS[0][1]).objective("Gather iron", "got_iron", NEEDS[0][2]).objective("Build a ship at the bench by the pier", "built", 1).reward("coins", 20),
@@ -675,7 +778,7 @@ impl Story {
             Who::Local(n) => self.local(LOCALS[n as usize].part),
             Who::Thing(n) => if THINGS[n as usize].wanted(self) { THINGS[n as usize].part } else { THINGS[n as usize].model },
             Who::Bench => "bench_no",
-            Who::Ferry | Who::Belt(..) | Who::Boro(_) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel | Who::Charts => "end",
+            Who::Ferry | Who::Belt(..) | Who::Boro(_) | Who::Tech(_) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown | Who::Pile(_) | Who::Wheel | Who::Charts => "end",
         }
     }
 
@@ -746,6 +849,18 @@ impl Story {
             "kiln" if has("seals") && not("seal_pots") => "kiln_seal",
             "yusra" if has("seals") && not("seal_grove") => "yusra_seal",
             "wick" if has("seals") && not("seal_needles") => "wick_seal",
+            "lampkeeper" if not("lights") => "lamp_new",
+            "lampkeeper" if not("lights_done") && has("light_ember") && has("light_rime") && has("light_hollow") => "lamp_done",
+            "lampkeeper" if not("lights_done") => "lamp_wait",
+            "shag" if not("calf") => "shag_new",
+            "shag" if has("calf_found") && not("calf_done") => "shag_done",
+            "moth" if has("calf") && not("calf_found") => "moth_calf",
+            "vesper" if not("wick") => "vesper_new",
+            "vesper" if has("wick_got") && not("wick_done") => "vesper_done",
+            "trimmer" if has("wick") && not("wick_got") => "trimmer_wick",
+            "lintel" if not("rune") => "lintel_new",
+            "lintel" if has("rune_read") && not("rune_done") => "lintel_done",
+            "ottar" if has("rune") && not("rune_read") => "ottar_rune",
             "mahout" if not("boro_done") => "mahout_new",
             "saffronlady" if not("pinch") => "saffron_new",
             "saffronlady" if has("pinch_done") => "saffron_after",
@@ -979,6 +1094,15 @@ impl Story {
             "seal_needles" => local("wick"),
             "seals_done" => local("kingwarden"),
             "boro_done" => local("mahout"),
+            "light_ember" | "light_rime" | "light_hollow" => THINGS.iter().position(|t| t.flag == event).map(|n| Who::Thing(n as u8)),
+            "mer_done" => local("voss"),
+            "lights_done" => local("lampkeeper"),
+            "calf_found" => local("moth"),
+            "calf_done" => local("shag"),
+            "wick_got" => local("trimmer"),
+            "wick_done" => local("vesper"),
+            "rune_read" => local("ottar"),
+            "rune_done" => local("lintel"),
             "pouch" => local("oona"),
             "pinch_done" => local("saffronlady"),
             "sun_lens" => local("glasskeeper"),
@@ -1015,6 +1139,12 @@ impl Story {
             if !self.has("south") { return ("Sky Peak Island".into(), "Talk to Zephyr on the dock".into(), LOCALS.iter().position(|l| l.part == "zephyr").map(|n| Who::Local(n as u16))) }
             if self.has("audience") && !self.has("gear") { return ("Sky Peak Island".into(), "Ask King Aeron if there's anything you can do".into(), LOCALS.iter().position(|l| l.part == "aeron").map(|n| Who::Local(n as u16))) }
             return ("Sky Peak Island".into(), if self.has("caves") { "Explore the eight peaks" } else { "See who needs a hand on Lantern Bluff" }.into(), None);
+        }
+        if self.has("frost_start") {
+            // (begun in the North Sea)
+            let local = |part: &str| LOCALS.iter().position(|l| l.part == part).map(|n| Who::Local(n as u16));
+            if !self.has("lights") { return ("Frostbite Island".into(), "Talk to the Lamp Keeper at the head of the dock".into(), local("lampkeeper")) }
+            return ("Frostbite Island".into(), if self.has("met_rokar") { "Explore the North Sea" } else { "Climb Bear Hollow to the lodge" }.into(), None);
         }
         if self.has("doom_start") {
             // (begun in the West Sea)

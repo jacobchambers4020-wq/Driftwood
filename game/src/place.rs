@@ -530,12 +530,15 @@ pub struct Kit {
 type Tint = Option<Kind>;
 
 fn tint(k: Kind) -> Tint {
+    if k == Kind::Gone || crate::north::mine(k) { return Some(k) }
     matches!(k, Kind::Concord | Kind::Hollow | Kind::Bells | Kind::Brine | Kind::Ribs | Kind::Cutlass | Kind::Shellback | Kind::Petal | Kind::Caps | Kind::Peaks | Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder | Kind::Spires | Kind::Glass | Kind::Steam | Kind::Cane | Kind::Statue | Kind::Honey | Kind::Loft | Kind::Autumn | Kind::Magpie | Kind::Wrecks | Kind::Doom).then_some(k).or(crate::west::ours(k).then_some(k))
 }
 
 /// A surface's colour on one of them, and how rough it is.
 fn tinted(k: Kind, s: Surface) -> Option<[f32; 4]> {
     if crate::west::ours(k) { return crate::west::tinted(k, s) }
+    // (the Meridian: white enamel, sea-glass, light with a blue in it)
+    if k == Kind::Gone { return Some(match s { Surface::Frame => [0.86, 0.92, 0.96, 0.3], Surface::LitGlass => [0.50, 1.25, 1.5, 0.3], Surface::Glass => [0.34, 0.80, 0.92, 0.06], Surface::PaleStone => [0.62, 0.68, 0.74, 0.6], Surface::Iron => [0.13, 0.15, 0.18, 0.4], Surface::Shutter => [0.04, 0.34, 0.40, 0.4], Surface::Awning => [0.95, 0.52, 0.16, 0.5], _ => return None }) }
     Some(match (k, s) {
         // shell: rose, sea-green, pearl; sea-green crystal; coral
         (Kind::Hollow | Kind::Brine, Surface::Plaster) => [1.02, 0.66, 0.66, 0.38],
@@ -1120,7 +1123,9 @@ pub fn hang(w: &mut World, r: &mut Renderer, p: &Place, kind: Kind) -> Result<Ve
     let white = Material { color: [0.92, 0.97, 1.0, 1.0], roughness: 0.7, no_shadow: true, ..Material::default() };
     let water = kit.water;
     let mut all: Vec<(&MeshData, Material)> = p.falls.iter().flat_map(|(a, b)| [(a, water), (b, white)]).collect();
-    for (s, m) in &p.parts { all.push((m, kit.surface(r, *s, tint(kind))?)) }
+    // (what's snow elsewhere is light, aboard the Meridian)
+    let light = Material { color: [0.55, 0.98, 1.0, 1.0], emissive: [0.9, 3.0, 3.6], no_shadow: true, ..Material::default() };
+    for (s, m) in &p.parts { all.push((m, if kind == Kind::Gone && *s == Surface::Snow { light } else { kit.surface(r, *s, tint(kind))? })) }
     for (m, material) in all {
         if m.indices.is_empty() { continue }
         let e = w.spawn_named("Sky Temple's walls", Transform::default());
@@ -1257,8 +1262,8 @@ fn scattered(land: &Land, kind: usize) -> Vec<Mat4> {
         let h = land.at(q);
         let shore = kind >= 4;
         // (little that's green grows in the desert, and nothing on salt or black glass)
-        let dry = match isle.kind { Kind::Salt | Kind::Night => 1.0, Kind::Grove => 0.0, k if crate::west::ours(k) || k == Kind::Doom => 0.88, _ => 0.0 };
-        if !shore && hash(i, 5, s) < dry { continue }
+        let dry = match isle.kind { Kind::Salt | Kind::Night => 1.0, Kind::Grove => 0.0, k if crate::north::mine(k) => 1.1, k if crate::west::ours(k) || k == Kind::Doom => 0.88, _ => 0.0 };
+        if (!shore || dry > 1.05) && hash(i, 5, s) < dry { continue }
         // (nothing grows in the cobbles or the corn)
         if crate::outer::bare(isle.kind, q) && !shore || isle.kind == Kind::Halcyon && land.plot(q) < 0.0 || isle.kind == Kind::Sawtooth && kind < 4 && h > 7.0 || isle.kind == Kind::Brine && crate::far::pan(q).is_some() || isle.kind == Kind::Ribs && kind < 4 || isle.kind == Kind::Peaks && !shore && crate::sky::trodden(q) {
             continue;

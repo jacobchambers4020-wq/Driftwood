@@ -33,6 +33,11 @@ pub fn write(w: &World) -> String {
         if let Some(q) = r.seen { out += &format!(" {:.1} {:.1}", q.x, q.y) }
         out += "\n";
     }
+    if let Some(m) = w.resource::<crate::meridian::Meridian>() {
+        out += &format!("meridian {} {} {} {}", m.stop, m.up as u8, m.stowed as u8, m.inside as u8);
+        if let Some(q) = m.seen { out += &format!(" {:.0} {:.0}", q.x, q.y) }
+        out += "\n";
+    }
     if let Some(b) = w.resource::<crate::colossus::Boro>() {
         out += &format!("boro {:.0} {}", (b.s / 100.0).round() * 100.0, b.up as u8);
         if let Some(q) = b.seen { out += &format!(" {:.0} {:.0}", (q.x / 100.0).round() * 100.0, (q.y / 100.0).round() * 100.0) }
@@ -88,6 +93,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
     let mut turtle: Vec<f32> = Vec::new();
     let mut drift: Vec<f32> = Vec::new();
     let mut boro: Vec<f32> = Vec::new();
+    let mut tech: Vec<f32> = Vec::new();
     let spread = text.lines().any(|l| l == "sea 2");
     for l in text.lines().skip(1) {
         let (what, rest) = l.split_once(' ').unwrap_or((l, ""));
@@ -104,6 +110,7 @@ pub fn read(w: &mut World, text: &str) -> bool {
             "class" => p.story.class = Class::read(rest),
             "table" => (s.table, s.course) = (true, rest.parse().ok().filter(|n| *n < p.docks.len())),
             "turtle" => turtle = rest.split_whitespace().filter_map(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).collect(),
+            "meridian" => tech = rest.split_whitespace().filter_map(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).collect(),
             "boro" => boro = rest.split_whitespace().filter_map(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).collect(),
             "drift" => drift = rest.split_whitespace().filter_map(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()).collect(),
             "temples" => if let (Ok(n), Some(t)) = (rest.parse(), w.resource_mut::<crate::temples::Temples>()) { t.set(n) },
@@ -161,6 +168,16 @@ pub fn read(w: &mut World, text: &str) -> bool {
         crate::sail::take(&mut p, w);
     }
     w.insert_resource(p);
+    if tech.len() >= 4 {
+        crate::meridian::put(w, tech[0] as usize);
+        if let Some(m) = w.resource_mut::<crate::meridian::Meridian>() { (m.stowed, m.inside) = (tech[2] > 0.5, tech[3] > 0.5); m.seen = (tech.len() >= 6).then(|| glam::Vec2::new(tech[4], tech[5])) }
+        if tech[1] > 0.5 {
+            if let Some(mut p) = w.remove_resource::<Play>() {
+                crate::meridian::land(w, &mut p);
+                w.insert_resource(p);
+            }
+        }
+    }
     if boro.len() >= 2 {
         crate::colossus::put(w, boro[0]);
         if let Some(b) = w.resource_mut::<crate::colossus::Boro>() { b.seen = (boro.len() >= 4).then(|| glam::Vec2::new(boro[2], boro[3])) }

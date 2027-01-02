@@ -38,6 +38,9 @@ mod camps;
 mod wilds;
 mod drift;
 mod colossus;
+mod north;
+mod meridian;
+mod frost;
 #[cfg(test)]
 mod tests;
 mod story;
@@ -102,6 +105,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     roam::ready(&mut g.world);
     drift::ready(&mut g.world);
     colossus::ready(&mut g.world);
+    meridian::ready(&mut g.world);
     g.update.add("roam", roam::system);
     g.update.add("sights", place::sights);
     g.update.add("weather", weather::system);
@@ -139,6 +143,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     g.world.insert_resource(hearth_game::FloatingOrigin { on: false, ..Default::default() });
     // (last: he takes the captain with him)
     g.update.add("Boro", colossus::system);
+    g.update.add("the Meridian", meridian::system);
     g.add_ui("driftwood", hud::layer(&lands));
     (g, lands, places)
 }
@@ -147,6 +152,7 @@ fn dress(g: &mut Game, r: &mut hearth_render::Renderer, lands: &[Land], places: 
     place::draw(places, &mut g.world, r, lands)?;
     play::dress(&mut g.world, r)?;
     arena::dress(&mut g.world, r)?;
+    frost::dress(&mut g.world, r, &lands[frost::FROST])?;
     doom::dress(&mut g.world, r, &lands[doom::DOOM])
 }
 
@@ -448,6 +454,11 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("look50", 50, [0.0, 66.0], 0.0, 12.0, 8.0, 14.0, ""),
         ("look51", 51, [0.0, 38.0], 0.0, 12.0, 8.0, 14.0, ""),
         ("look38", 38, [0.0, 30.0], 0.0, 12.0, 8.0, 14.0, ""),
+        ("northmap", 52, [0.0, -262.0], 0.0, 8.0, 12.0, 5.0, "M"),
+        ("fr_dock", 52, [1.0, -268.0], 0.0, 4.0, 7.0, 8.0, ""), ("fr_ember", 52, [8.0, -196.0], 0.0, 14.0, 7.0, 7.0, ""), ("fr_rime", 52, [-286.0, 45.0], 0.0, -82.0, 8.0, 7.0, ""), ("fr_hollow", 52, [284.0, 50.0], 0.0, 24.0, -4.0, 8.0, ""), ("fr_stair", 52, [240.0, 90.0], 0.0, -32.0, 2.0, 8.0, ""),
+        ("fr_lodge", 52, [176.0, 234.0], 0.0, 20.0, 8.0, 8.0, ""), ("fr_over", 52, [30.0, -150.0], 0.0, 0.0, 30.0, 330.0, ""), ("fr_wood", 52, [60.0, -92.0], 0.0, -40.0, 10.0, 12.0, ""),
+        ("look53", 53, [-3.0, 47.0], 0.0, -8.0, 4.0, 7.0, ""), ("look54", 54, [0.0, 66.0], 0.0, 10.0, 4.0, 7.0, ""), ("look55", 55, [-4.0, 52.0], 0.0, 0.0, 6.0, 7.0, ""), ("look56", 56, [-6.0, 60.0], 0.0, -10.0, 6.0, 7.0, ""), ("look57", 57, [0.0, 48.0], 0.0, 14.0, 4.0, 7.0, ""), ("look58", 58, [0.0, 62.0], 0.0, 0.0, -8.0, 7.0, ""), ("look59", 59, [8.0, 72.0], 0.0, 10.0, 0.0, 7.0, ""), ("look60", 60, [-4.0, 38.0], 0.0, -10.0, -4.0, 7.0, ""), ("look61", 61, [3.0, 56.0], 0.0, 6.0, 8.0, 7.0, ""), ("look62", 62, [3.0, 52.0], 0.0, 6.0, 4.0, 7.0, ""), ("look63", 63, [0.0, 20.0], 0.0, 0.0, -2.0, 7.0, ""), ("look64", 64, [-3.0, 46.0], 0.0, -4.0, -4.0, 7.0, ""), ("look65", 65, [0.0, 64.0], 0.0, 8.0, 2.0, 7.0, ""), ("look66", 66, [3.0, 8.0], 0.0, 4.0, -2.0, 7.0, ""), ("look67", 67, [-3.0, 26.0], 0.0, -4.0, 2.0, 7.0, ""), ("look68", 68, [3.0, 44.0], 0.0, 6.0, 0.0, 7.0, ""),
+        ("fr_stair2", 52, [172.0, 236.0], 0.0, 200.0, 6.0, 8.0, ""), ("fr_lamp", 52, [15.3, -200.4], 0.0, -40.0, 4.0, 2.2, ""), ("fr_smith", 52, [205.0, 65.8], 0.0, 40.0, 4.0, 2.2, ""), ("fr_edda", 52, [-19.0, -205.2], 0.0, 40.0, 4.0, 2.2, ""), ("bears1", 52, [24.0, -196.0], 0.0, 0.0, 2.0, 2.2, "P2"), ("fr_skarn", 52, [-287.2, 46.4], 0.0, -45.0, 4.0, 2.2, ""),
         ("westmap", 44, [0.0, -140.0], 0.0, 8.0, 12.0, 5.0, "M"),
         ("farribs", 13, [0.0, -222.0], 0.0, 30.0, -4.0, 9.0, ""),
         // choosing a trade (C), the workbench (G) and designing at it (V), at the wheel (H, and the way out from the pier), and
@@ -530,6 +541,16 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let q = m.transform_point3(Vec3::from(v.1));
         views.push((v.0, [q.x, q.y], 0.0, v.2 + m.to_scale_rotation_translation().1.to_euler(glam::EulerRot::ZYX).0.to_degrees(), v.3, v.4, "E"));
     }
+    // the Meridian, the same way
+    let on_her: [(&str, [f32; 3], f32, f32, f32, bool); 9] = [
+        ("mer_air", [0.0, 20.0, 60.0], 138.0, 22.0, 560.0, false), ("mer_sea", [330.0, 420.0, -0.3], 142.0, 2.5, 10.0, false), ("mer_stern", [60.0, -560.0, -0.3], 6.0, 2.5, 12.0, false), ("mer_bay", [25.0, -240.0, 4.2], 12.0, 6.0, 8.0, false), ("mer_deck", [-3.0, -150.0, 27.1], -4.0, 4.0, 9.0, false),
+        ("mer_helm", [0.0, -31.0, 43.1], 0.0, 2.0, 8.0, false), ("mer_bow", [6.0, 130.0, 27.1], -6.0, 8.0, 10.0, false), ("mer_lane", [57.5, 48.0, 27.1], 168.0, 4.0, 8.0, false), ("mer_fast", [0.0, 60.0, 60.0], 210.0, 14.0, 480.0, true),
+    ];
+    for v in &on_her {
+        let m = meridian::lies();
+        let q = m.transform_point3(Vec3::from(v.1));
+        views.push((v.0, [q.x, q.y], 0.0, v.2 + m.to_scale_rotation_translation().1.to_euler(glam::EulerRot::ZYX).0.to_degrees(), v.3, v.4, "E"));
+    }
     for (name, at, yaw, look, pitch, far, keys) in views {
         if !wants(name) {
             continue;
@@ -539,7 +560,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         let (captain, camera) = g.world.resource::<play::Play>().map(|p| (p.captain, p.camera)).ok_or("no play")?;
         let n = isles::nearest(at.into());
         let ground = lands[n].at(glam::Vec2::from(at) - isles::ISLES[n].at());
-        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
+        let deck = at[0].abs() < 2.0 && at[1] < pier.0 || name == "lantern" || name == "fr_dock" || ["lagoon", "quay", "docks", "swamp", "heron", "ring", "mud", "hollow", "moot", "yard0", "yard1", "yard2", "berth2", "smacks"].contains(&name);
         let ground = if deck { place::DECK } else { ground };
         if let Some(t) = g.world.get_mut::<Transform>(captain) {
             t.translation = Vec3::new(at[0], at[1], if name == "stand44" { arena::FIRST + 30.0 * 0.9 + 1.2 } else if name == "canopy" { south::CANOPY + 1.0 } else if name == "drumstage2" { place::DECK + 1.0 } else if name == "aboard" { 3.2 } else if name == "airtemple" { drift::HIGH } else if name.starts_with("air") && name != "air5" { ground.clamp(-1.0, 30.0) + 1.0 } else if name == "crownhall" || name == "king" || name == "doomhall" { ground + 2.0 } else { ground.max(-1.0) + 1.0 });
@@ -632,6 +653,11 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
             for _ in 0..4 { g.tick(1.0 / 60.0) }
             fish::bring_shark(&mut g.world, glam::Vec2::new(at[0] + 5.0, at[1] - 1.0), 0.5);
         }
+        if let Some(v) = on_her.iter().find(|v| v.0 == name) {
+            meridian::pose(&mut g.world, v.1.into(), v.5);
+            for _ in 0..20 { g.tick(1.0 / 60.0) }
+            if let Some(p) = g.world.resource_mut::<play::Play>() { p.story.news = None }
+        }
         if let Some(v) = on_boro.iter().find(|v| v.0 == name) {
             colossus::pose(&mut g.world, v.1.into(), v.5);
             for _ in 0..if v.5.is_some() { 3 } else { 20 } { g.tick(1.0 / 60.0) }
@@ -649,13 +675,15 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         }
         if let Some(k) = keys.strip_prefix('P').and_then(|k| k.parse::<usize>().ok()) {
             // the bird folk in a row, five at a time
-            let set: Vec<&str> = [["aeron", "zephyr", "rook_guard", "bran", "sable"], ["skyguard", "pico", "gale", "plume", "tansy"]][k].to_vec();
+            let set: Vec<&str> = [["aeron", "zephyr", "rook_guard", "bran", "sable"], ["skyguard", "pico", "gale", "plume", "tansy"], ["edda", "hroth", "lampkeeper", "skarn", "frost_rokar"]][k].to_vec();
             let mut to = Vec::new();
+            let n_isle = n;
             if let Some(p) = g.world.resource_mut::<play::Play>() {
                 for q in &mut p.people {
                     let story::Who::Local(n) = q.who else { continue };
                     let Some(i) = set.iter().position(|s| *s == story::LOCALS[n as usize].part) else { continue };
-                    q.at = lands[18].on(glam::Vec2::new(at[0] - isles::ISLES[18].at().x + (i as f32 - 2.0) * 0.92, at[1] - isles::ISLES[18].at().y + 2.6)) + isles::ISLES[18].at().extend(0.0);
+                    let o = isles::ISLES[n_isle].at();
+                    q.at = lands[n_isle].on(glam::Vec2::new(at[0] - o.x + (i as f32 - 2.0) * if k == 2 { 1.35 } else { 0.92 }, at[1] - o.y + if k == 2 { 3.4 } else { 2.6 })) + o.extend(0.0);
                     (q.home, q.yaw) = (std::f32::consts::PI, std::f32::consts::PI);
                     to.push((q.root, q.at));
                 }

@@ -9,7 +9,7 @@ use std::sync::OnceLock;
 
 /// What there is: its name, how far its foot is under its origin, and (at its own size) how tall it is and how thick what's solid of it
 /// is when it's only to be walked round (0: all of its shape's solid).
-const ALL: [(&str, f32, f32, f32); 33] = [
+const ALL: [(&str, f32, f32, f32); 48] = [
     ("king", 0.29, 2.2, 0.0), ("bearer", 0.15, 2.2, 0.0), ("lion", 0.17, 1.5, 0.0), ("column", 0.0, 2.0, 0.0), ("stump", 0.0, 1.2, 0.0), ("obelisk", 0.19, 2.6, 0.0), ("portal", 0.08, 2.3, 0.0), ("dome", 0.45, 2.4, 0.0),
     ("crag", 0.08, 1.1, 0.0), ("hoodoo", 0.06, 2.0, 0.0), ("boulder", 0.08, 0.6, 0.0), ("rockarch", 0.14, 1.1, 0.0), ("camel", 0.0, 2.1, 0.34), ("camel_rest", 0.0, 1.2, 0.36), ("cactus", 0.03, 2.1, 0.14), ("aloe", 0.0, 1.0, 0.0),
     ("thorntree", 0.05, 2.0, 0.12), ("jars", 0.0, 0.75, 0.34), ("spices", 0.0, 0.5, 0.45), ("rugs", 0.0, 1.3, 0.34),
@@ -17,6 +17,9 @@ const ALL: [(&str, f32, f32, f32); 33] = [
     // (the second eight isles', `blender/sands.py`)
     ("landship", 0.0, 3.1, 0.0), ("headframe", 0.08, 4.5, 0.0), ("minecart", 0.0, 0.95, 0.40), ("barrel", 0.05, 0.95, 0.46), ("pear", 0.04, 1.4, 0.30), ("shard", 0.08, 2.1, 0.0), ("orrery", 0.08, 2.5, 0.50),
     ("vat", 0.10, 0.66, 1.0), ("drying", 0.08, 3.05, 0.0), ("minaret", 0.60, 4.2, 0.0),
+    // (the North Sea's, `blender/frost.py`)
+    ("snowpine", 0.0, 3.0, 0.16), ("snowcrag", 0.06, 1.1, 0.0), ("snowrock", 0.06, 0.6, 0.0), ("icespire", 0.04, 2.1, 0.0), ("floe", 0.0, 0.12, 0.0), ("floe2", 0.0, 0.17, 0.0), ("igloo", 0.0, 1.0, 0.0), ("bearpost", 0.0, 2.5, 0.28),
+    ("mammoth", 0.0, 2.9, 0.62), ("sled", 0.0, 1.0, 0.34), ("menhir", 0.0, 2.45, 0.0), ("candle", 0.0, 3.0, 0.52), ("telescope", 0.0, 2.9, 0.62), ("snowman", 0.0, 1.5, 0.38), ("icebreaker", 0.0, 1.9, 0.0),
 ];
 
 /// One kind of them in one colour, and where they are.
@@ -68,14 +71,19 @@ impl Place {
             None => self.props.push(Lot { kind, colour, at: vec![m] }),
         }
         let size = m.x_axis.truncate().length();
-        if name == "aloe" || name.starts_with("crowd") { return }
+        if name == "aloe" || name.starts_with("floe") && size < 4.0 || (name == "icespire" || name == "snowrock") && size < 1.0 || name.starts_with("crowd") { return }
         if thick > 0.0 { return self.stem(m.w_axis.truncate() - Vec3::Z * 0.3, thick * size, tall * size + 0.3) }
         let mut s = shapes()[kind].clone();
         for v in &mut s.vertices { (v.pos, v.normal) = (m.transform_point3(v.pos.into()).into(), m.transform_vector3(v.normal.into()).normalize_or(Vec3::Z).into()) }
         self.stone(&s);
         // (the big ones show from out at sea)
-        if tall * m.z_axis.truncate().length() > 7.0 { self.skyward(if matches!(name, "crag" | "hoodoo" | "rockarch" | "boulder") { Surface::Rock } else if name == "dome" { Surface::Slate } else { Surface::PaleStone }, &s) }
+        if tall * m.z_axis.truncate().length() > 7.0 { self.skyward(if matches!(name, "crag" | "hoodoo" | "rockarch" | "boulder" | "snowcrag" | "snowrock") { Surface::Rock } else if name == "dome" { Surface::Slate } else { Surface::PaleStone }, &s) }
     }
+}
+
+/// How far off something shows, for how tall it is (ice on the sea's flat, but it's wide).
+fn seen(name: &str, tall: f32) -> f32 {
+    if name.starts_with("floe") { 4.6 } else { tall.max(0.6) }
 }
 
 /// How near and how far something's drawn from, and the pieces it's drawn with (each: whether the stone's colour goes on it: none, or what of it comes through).
@@ -103,8 +111,8 @@ impl Props {
                     let pale = c[0] > 0.7 && c[1] > 0.7 && c[2] > 0.6;
                     // (a dome's tiles are dyed, and the drum it's on is white)
                     let drum = name == "dome" && c[2] < 0.7;
-                    (m.mesh, if drum { Material { color: [1.05, 0.98, 0.86, 1.0], ..m.material } } else { m.material }, (pale && !drum).then_some([1.35; 3]))
-                }).collect(), from * tall.max(0.6), to * tall.max(0.6)));
+                    (m.mesh, if name.starts_with("floe") { Material { color: [c[0] * 1.30, c[1] * 1.42, c[2] * 1.48, 1.0], emissive: [0.03, 0.05, 0.06], ..m.material } } else if drum { Material { color: [1.05, 0.98, 0.86, 1.0], ..m.material } } else { m.material }, (pale && !drum).then_some([1.35; 3]))
+                }).collect(), from * seen(name, tall), to * seen(name, tall)));
             }
             all.push(o);
         }

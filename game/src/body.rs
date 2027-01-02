@@ -59,6 +59,13 @@ impl Look {
             let q = |v: f32| (v + (grey - v) * 0.30) * if name == "fin" { 0.85 } else { 0.66 };
             return Material { color: [q(c[0]), q(c[1]), q(c[2]), 1.0], ..base };
         }
+        // (the Frostkin's fur, the same: it's all of them that shows)
+        if matches!(name, "down" | "quill") && self.pieces.contains(&"paws") {
+            let c = c.map(f);
+            let grey = c[0] * 0.3 + c[1] * 0.6 + c[2] * 0.1;
+            let q = |v: f32| (v + (grey - v) * 0.34) * if crate::low() { 0.72 } else { 0.9 };
+            return Material { color: [q(c[0]), q(c[1]), q(c[2]), 1.0], ..base };
+        }
         let kind = if name == "skin" && !crate::low() && self.pieces.contains(&"head") { MaterialKind::Skin } else { base.kind };
         Material { color: [f(c[0]), f(c[1]), f(c[2]), 1.0], kind, ..base }
     }
@@ -98,7 +105,7 @@ pub fn data(name: &str) -> std::path::PathBuf {
 impl Wardrobe {
     pub fn load(r: &mut Renderer) -> Result<Wardrobe, String> {
         let mut ups = Vec::new();
-        for name in if crate::low() { ["people_low.glb", "fish_low.glb", "birds_low.glb"] } else { ["people.glb", "fish.glb", "birds.glb"] } {
+        for name in if crate::low() { ["people_low.glb", "fish_low.glb", "birds_low.glb", "bears_low.glb"] } else { ["people.glb", "fish.glb", "birds.glb", "bears.glb"] } {
             let (up, notes) = upload(r, hearth_assets::load(&data(name))?);
             for n in notes {
                 eprintln!("{name}: {n}");

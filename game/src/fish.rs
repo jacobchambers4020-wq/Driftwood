@@ -39,7 +39,7 @@ pub const KINDS: [Kind; 6] = [
 ];
 
 /// How common each kind is by each isle, and out in the open sea.
-const WATERS: [[f32; 6]; 52] = [
+const WATERS: [[f32; 6]; 69] = [
     [6.0, 3.0, 2.0, 1.0, 0.0, 0.3],
     [7.0, 1.0, 1.0, 3.0, 0.0, 0.3],
     [2.0, 1.0, 6.0, 1.0, 1.0, 0.4],
@@ -92,11 +92,28 @@ const WATERS: [[f32; 6]; 52] = [
     [1.0, 1.0, 3.0, 4.0, 5.0, 0.9],
     [3.0, 4.0, 3.0, 3.0, 2.0, 0.5],
     [5.0, 3.0, 2.0, 2.0, 1.0, 0.5],
+    [2.0, 3.0, 1.0, 4.0, 4.0, 0.5],
+    [1.0, 1.0, 1.0, 4.0, 5.0, 0.6],
+    [1.0, 2.0, 5.0, 5.0, 3.0, 0.6],
+    [2.0, 1.0, 3.0, 2.0, 1.0, 0.6],
+    [3.0, 2.0, 2.0, 3.0, 3.0, 0.6],
+    [1.0, 5.0, 3.0, 4.0, 5.0, 0.5],
+    [2.0, 2.0, 4.0, 3.0, 1.0, 0.6],
+    [1.0, 3.0, 5.0, 3.0, 5.0, 0.5],
+    [4.0, 4.0, 5.0, 3.0, 4.0, 0.8],
+    [2.0, 2.0, 3.0, 3.0, 1.0, 0.4],
+    [1.0, 4.0, 3.0, 5.0, 5.0, 0.8],
+    [3.0, 2.0, 2.0, 1.0, 4.0, 0.5],
+    [4.0, 3.0, 2.0, 3.0, 4.0, 0.6],
+    [5.0, 2.0, 3.0, 1.0, 1.0, 0.5],
+    [3.0, 5.0, 5.0, 2.0, 1.0, 0.6],
+    [2.0, 3.0, 4.0, 1.0, 1.0, 0.6],
+    [1.0, 3.0, 3.0, 1.0, 3.0, 0.6],
 ];
 const OPEN: [f32; 6] = [1.0, 0.0, 1.0, 5.0, 4.0, 1.0];
 
 /// Who'll buy a catch, one on every isle (the fisher on Driftwood besides).
-const BUYERS: [&str; 52] = ["nan", "tolly", "shale", "quill", "quay", "dory", "dot", "tack", "annie", "nacre", "tolling", "pinch", "marrow", "scupper", "tide", "hana", "morel", "kellan", "tether", "twig", "nugget", "rill", "bale", "static", "trill", "shard", "simmer", "sencha", "plinth", "drizzle", "ballast", "windfall", "bauble", "splinter", "goltan", "hadi", "petra", "sorrel", "brush", "safia", "corin", "gorda", "menna", "crust", "delve", "brine", "sluicer", "prick", "inky", "gapswift", "gno", "woad"];
+const BUYERS: [&str; 69] = ["nan", "tolly", "shale", "quill", "quay", "dory", "dot", "tack", "annie", "nacre", "tolling", "pinch", "marrow", "scupper", "tide", "hana", "morel", "kellan", "tether", "twig", "nugget", "rill", "bale", "static", "trill", "shard", "simmer", "sencha", "plinth", "drizzle", "ballast", "windfall", "bauble", "splinter", "goltan", "hadi", "petra", "sorrel", "brush", "safia", "corin", "gorda", "menna", "crust", "delve", "brine", "sluicer", "prick", "inky", "gapswift", "gno", "woad", "edda", "gudrun", "pike_", "ulf", "simmerling", "snag", "tansel", "orrin", "cinderpaw", "minnow_", "slush", "rowan_", "beeswax", "posy", "bosun_", "mush", "dolm"];
 
 /// What's been caught.
 #[derive(Clone, Debug, Default, PartialEq)]

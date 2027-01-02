@@ -1,5 +1,5 @@
 // (worked out from the roads: which way each looks, and where its track comes in)
-pub static SPOTS: [Spot; 25] = [
+pub static SPOTS: [Spot; 31] = [
     // Driftwood Isle
     Spot { isle: 0, what: What::Bandits, at: Vec2::new(68.0, -10.0), z: 7.1, r: 15.0, turn: -1.3171, from: Vec3::new(14.0, -24.0, 6.0) },
     // Greenmantle
@@ -50,4 +50,16 @@ pub static SPOTS: [Spot; 25] = [
     Spot { isle: 49, what: What::Bandits, at: Vec2::new(58.0, -50.0), z: 5.4, r: 16.0, turn: -1.5708, from: Vec3::new(5.0, -50.0, 5.2) },
     // Noonstone
     Spot { isle: 51, what: What::Star, at: Vec2::new(-116.0, -60.0), z: 7.4, r: 36.0, turn: 1.5708, from: Vec3::new(0.0, -60.0, 7.0) },
+    // Hearthhold
+    Spot { isle: 53, what: What::Stockade, at: Vec2::new(-112.0, -60.0), z: 6.4, r: 34.0, turn: 1.5708, from: Vec3::new(-2.0, -60.0, 6.4) },
+    // Glimmer
+    Spot { isle: 54, what: What::Bandits, at: Vec2::new(58.0, -50.0), z: 6.5, r: 16.0, turn: -1.5708, from: Vec3::new(4.6, -50.0, 6.5) },
+    // Frozen Wake
+    Spot { isle: 57, what: What::Den, at: Vec2::new(54.0, -66.0), z: 3.5, r: 16.0, turn: -1.5708, from: Vec3::new(-0.7, -66.0, 3.5) },
+    // Lanternpine
+    Spot { isle: 58, what: What::Bandits, at: Vec2::new(58.0, -50.0), z: 8.3, r: 16.0, turn: -1.5708, from: Vec3::new(-4.6, -50.0, 8.3) },
+    // Northlight
+    Spot { isle: 59, what: What::Star, at: Vec2::new(-116.0, -60.0), z: 7.5, r: 36.0, turn: 1.5708, from: Vec3::new(-4.3, -60.0, 7.5) },
+    // Sledgerun
+    Spot { isle: 67, what: What::Den, at: Vec2::new(54.0, -66.0), z: 6.5, r: 16.0, turn: -1.5708, from: Vec3::new(-1.7, -66.0, 6.5) },
 ];

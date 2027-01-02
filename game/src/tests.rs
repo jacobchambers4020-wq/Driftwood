@@ -297,10 +297,10 @@ fn each_isle_has_the_folk_it_should() {
             kin.extend([Who::Dockmaster, Who::Vale, Who::Merchant, Who::Sailor, Who::Fisher, Who::Marine].map(Who::kin));
         }
         let (dry, wet) = (kin.contains(&Kin::Human), kin.iter().any(|k| *k != Kin::Human));
-        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk | Folk::Skyborn | Folk::AllGiants => (false, true), Folk::Both | Folk::Winged | Folk::Giants => (true, true) }, "isle {n}: {kin:?}");
+        assert_eq!((dry, wet), match folk(n) { Folk::Humans => (true, false), Folk::FishFolk | Folk::Skyborn | Folk::AllGiants | Folk::AllBears => (false, true), Folk::Both | Folk::Winged | Folk::Giants | Folk::Bears => (true, true) }, "isle {n}: {kin:?}");
         kinds.extend(kin);
     }
-    assert_eq!(kinds.len(), 14, "people, half-giants, six kinds of fish folk, and six of bird folk");
+    assert_eq!(kinds.len(), 15, "people, half-giants, bears, six kinds of fish folk, and six of bird folk");
 }
 
 #[test]
@@ -1713,6 +1713,8 @@ fn a_ship_can_be_sailed_to_the_south_sea_and_back() {
     let mut g = with_ship(0);
     g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Navigator);
     take_wheel(&mut g);
+    // (an ordinary ship can't: as if the Meridian had let her out in the middle of it)
+    g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = true;
     sail_to(&mut g, crate::sky::SKY);
     // ashore, and up to the castle
     let b = { let s = g.world.resource::<Ship>().unwrap(); s.berth(crate::sky::SKY, 0) };
@@ -1723,6 +1725,7 @@ fn a_ship_can_be_sailed_to_the_south_sea_and_back() {
     wait(&mut g, 0.4);
     ride(&mut g, crate::sky::CROWN, true);
     take_wheel(&mut g);
+    g.world.resource_mut::<crate::meridian::Meridian>().unwrap().inside = true;
     sail_to(&mut g, 0);
 }
 
@@ -2223,4 +2226,89 @@ fn old_boro_walks_the_west_sea_with_a_town_on_his_back() {
     put(&mut g, q);
     wait(&mut g, 14.0);
     assert!(at(&g).z < 3.0 && at(&g).z > -6.0 && !g.world.resource::<Boro>().unwrap().up, "{:?}", at(&g));
+}
+
+#[test]
+fn only_the_meridian_goes_through_the_wild_water() {
+    use crate::meridian::{level, rides, Doing, Meridian, HELM, LANDING, LIFT, QUAY, STAGE, STOPS};
+    let solid = !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER);
+    // her stops: open water, each in its own sea, and the last in the middle of the Wild Water
+    for (k, (name, p)) in STOPS.iter().enumerate() {
+        for i in &ISLES { assert!(p.distance(i.middle()) > i.span() * 0.5 + 900.0, "{name} by {}", i.name) }
+        if k < 4 { assert!(crate::isles::sea_of(*p) == k && crate::weather::wild(*p) < 0.01, "{name}") } else { assert!(crate::weather::wild(*p) > 0.9) }
+    }
+    // north from the East Sea by sail: the calm, and then she's thrown back, every time
+    let mut g = at_sea(Class::Navigator, 1, [-3000.0, 9000.0]);
+    let set = |g: &mut Game, at: Vec2, yaw: f32, s: u8, speed: f32| { let h = g.world.resource_mut::<Ship>().unwrap().helm.as_mut().unwrap(); (h.at, h.yaw, h.set, h.speed) = (at, yaw, s, speed) };
+    let m = |g: &Game| { let m = g.world.resource::<Meridian>().unwrap(); (m.at, m.yaw, m.doing, m.up) };
+    let on = |g: &Game| g.world.resource::<Meridian>().unwrap().on(at(g));
+    let out = |g: &Game, q: Vec3| g.world.resource::<Meridian>().unwrap().out(q);
+    let from = Vec2::new(-3000.0, 11_000.0);
+    set(&mut g, from, 0.0, 2, 9.0);
+    let (mut most, mut came) = (0.0f32, false);
+    for _ in 0..60 * 150 { g.tick(DT); most = most.max(crate::weather::wild(helm(&g).at)); came |= matches!(m(&g).2, Doing::Backing(_)); if came { break } let h = helm(&g); set(&mut g, h.at, h.yaw, 2, h.speed.max(6.0)) }
+    assert!(came && m(&g).0.distance(helm(&g).at) < 2200.0, "she's coming: {:?}", m(&g));
+    for _ in 0..60 * 90 { let (q, a) = (helm(&g).at, helm(&g).yaw); set(&mut g, q, a, 2, 7.0); g.tick(DT); most = most.max(crate::weather::wild(helm(&g).at)); if matches!(m(&g).2, Doing::Lying(_)) { break } }
+    assert!(most < 0.7, "{most}");
+    // she's backed up; in through the stern doors
+    let mut t = 0.0;
+    while !matches!(m(&g).2, Doing::Lying(_)) && t < 120.0 { let (q, a) = (helm(&g).at, helm(&g).yaw); set(&mut g, q, a, 0, 0.0); g.tick(DT); t += DT }
+    assert!(matches!(m(&g).2, Doing::Lying(_)), "{:?}", m(&g));
+    let (q, a) = (out(&g, Vec3::new(0.0, -420.0, 0.0)).truncate(), m(&g).1);
+    set(&mut g, q, a, 1, 6.0);
+    let mut t = 0.0;
+    while !m(&g).3 && t < 60.0 { let a = m(&g).1; let q = helm(&g).at; set(&mut g, q, a, 1, 6.0); g.tick(DT); t += DT }
+    wait(&mut g, 1.0);
+    assert!(m(&g).3 && on(&g).truncate().distance(LANDING) < 1.5 && (on(&g).z - 0.9 - QUAY).abs() < 0.3, "on her quay: {:?}", on(&g));
+    assert!(has(&g, "mer_up") && g.world.resource::<Ship>().unwrap().helm.is_none());
+    // everybody aboard stands on something
+    for l in crate::story::LOCALS.iter().filter(|l| rides(l)) {
+        let hit = g.physics.ray_hit(crate::meridian::stage_of(l) + Vec3::new(0.47, 0.013, 1.0), -Vec3::Z, 3.0, &[], solid).unwrap_or_else(|| panic!("nothing under {}", l.name));
+        assert!((hit.distance - 1.0).abs() < 0.3, "{}: {}", l.name, hit.distance);
+    }
+    // along the quay to the lift, up, and to the helm
+    let stroll = |g: &mut Game, points: &[Vec2], near: f32| {
+        for p in points {
+            let mut left = 60 * 90;
+            while on(g).truncate().distance(*p) > near { let d = (out(g, p.extend(0.0)) - at(g)).truncate(); look(g, d); key(g, K::KeyW, true); g.tick(DT); left -= 1; assert!(left > 0, "stuck at {:?} on the way to {p:?}", on(g)) }
+        }
+        key(g, K::KeyW, false);
+        wait(g, 0.4);
+    };
+    stroll(&mut g, &[LIFT[0] - Vec2::Y * 1.0], 1.2);
+    talk_or(&mut g, Who::Tech(0));
+    wait(&mut g, 0.5);
+    assert!((on(&g).z - 0.9 - level(LIFT[1].x, LIFT[1].y)).abs() < 0.3, "up on deck: {:?}", on(&g));
+    stroll(&mut g, &[Vec2::new(8.0, -130.0), Vec2::new(8.0, -60.0), HELM - Vec2::Y * 2.0], 1.2);
+    assert!((on(&g).z - 0.9 - 42.0).abs() < 0.5, "{:?}", on(&g));
+    // to the North Sea, walking about on the way
+    talk_or(&mut g, Who::Tech(2));
+    assert!(play(&g).ferry && play(&g).shuttle);
+    tap(&mut g, K::Digit4);
+    assert!(matches!(m(&g).2, Doing::Going(_)), "{:?}", play(&g).story.news);
+    let (mut wildest, mut fastest, mut was) = (0.0f32, 0.0f32, m(&g).0);
+    let mut t = 0.0;
+    stroll(&mut g, &[Vec2::new(8.0, -60.0), Vec2::new(8.0, -130.0)], 1.5);
+    let stood = on(&g);
+    while !matches!(m(&g).2, Doing::Lying(_)) && t < 500.0 { for _ in 0..60 { g.tick(DT) } t += 1.0; wildest = wildest.max(crate::weather::wild(m(&g).0)); fastest = fastest.max(m(&g).0.distance(was)); was = m(&g).0 }
+    assert!(m(&g).0.distance(STOPS[3].1) < 2.0 && wildest > 0.9 && fastest > 100.0, "{:?} in {t} s, {wildest}, {fastest}", m(&g));
+    assert!(on(&g).distance(stood) < 1.0, "{:?} from {stood}", on(&g));
+    assert!(done(&g, "crossing") && play(&g).story.coins == 100);
+    // kept, and there again
+    let text = crate::save::write(&g.world);
+    let (mut h, _) = new();
+    assert!(crate::save::read(&mut h.world, &text));
+    wait(&mut h, 1.5);
+    assert!(m(&h).3 && on(&h).truncate().distance(LANDING) < 2.0 && m(&h).0.distance(STOPS[3].1) < 2.0, "{:?}", on(&h));
+    // out through the stern in her own ship, in the North Sea; and she can sail off
+    let q = out(&g, (LANDING - Vec2::Y * 14.0).extend(QUAY + 1.0));
+    put(&mut g, q);
+    wait(&mut g, 0.4);
+    talk_or(&mut g, Who::Tech(3));
+    wait(&mut g, 0.5);
+    assert!(!m(&g).3 && crate::isles::sea_of(helm(&g).at) == 3);
+    let q = helm(&g).at;
+    for _ in 0..3 { tap(&mut g, K::KeyW) }
+    wait(&mut g, 20.0);
+    assert!(helm(&g).at.distance(q) > 60.0, "{:?}", helm(&g));
 }

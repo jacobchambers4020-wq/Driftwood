@@ -2275,3 +2275,394 @@ Madam Crimson: A cord that won't stretch wants soaking nine times and drying eig
 == splash
 Splash: I fell in the green when I was six. I don't mind. You should see the other lad, he fell in the stripes.
 -> end
+
+== edda
+Edda: Here, take a lantern. The sea looks beautiful until it swallows the sun.
+Edda: I buy whatever you've pulled up. I know what bites in rough water, and what bites back.
+-> end
+
+== lampkeeper
+The Lamp Keeper: Ember, Rime, Hollow. Three lights, and nobody's lost a boat since. Mind the oil, it drips.
+-> end
+
+== yrsa
+Yrsa: Sit by the fire. Even a small cut is trouble in this cold.
+Yrsa: Pack cloth, water and dry food before you cross the sea. Then pack them again, because you'll have forgotten the water.
+-> end
+
+== nuka
+Nuka: The little plants under the snow are stronger than they look. Keep them dry and they'll mend nearly anything.
+Nuka: Nearly. Don't lick them.
+-> end
+
+== sera
+Sera: Warm blankets, dry stores and a hot lantern. You'll need all three out here.
+Sera: Rimehook feeds the mountain. They send down iron. Everybody complains about the weight.
+-> end
+
+== skarn
+Skarn: The iron bow's ready. The sea will tell us which way's safe. It usually tells us by hitting us.
+Skarn: Ring the bell at the end of any dock and one of us will come and break you a road.
+-> end
+
+== varkan
+Varkan: The fish are under the floes today. Quiet feet and patience, and you'll have supper.
+Varkan: You've very loud feet.
+-> end
+
+== njal
+Njal: Three lights in the fog tell me where each village stands. Two lights tell me somebody's asleep.
+-> end
+
+== hroth
+Hroth: Iron cracks when a smith rushes. I make things that last. It takes as long as it takes.
+Hroth: This scar? Ladder.
+-> end
+
+== thrain
+Thrain: I put iron on the ferries so the ice takes the beating, not the boards.
+Thrain: Never sail straight at the thickest pack. Let it think you're going round.
+-> end
+
+== frost_kael
+Kael of the Ridge: Leave your supplies on the step, stranger, or take another path.
+Kael of the Ridge: ... There isn't another path. I hadn't thought about that.
+-> end
+
+== hargar
+Hargar: The steps are slippery. Don't be caught on them alone when the wind starts to howl.
+Hargar: Kael down there isn't so bad. He's never actually robbed anybody. He just likes the spot.
+-> end
+
+== brunna
+Brunna: I watch the ridge when the weather turns. Strangers are welcome, if they wipe their feet.
+-> end
+
+== borin
+Borin: Rokar trusts me to keep the lodge safe. Who do you sail for?
+Borin: Yourself? That's the wrong answer everywhere else. Here it's fine.
+-> end
+
+== frost_rokar
+Rokar: My people built these homes against the wind. Keep the beacons burning and you'll always have a way home.
+Rokar: A captain keeps their word before they raise a flag. [set met_rokar]
+-> end
+
+== lyra
+Lyra: Fresh tracks on the ridge. You walk like somebody looking for a way off this island.
+Lyra: I know every trail between here and the docks. Most of them are the same trail.
+-> end
+
+== gudrun
+Gudrun: Wool. It's all wool. If you want something that isn't wool, you've come to the wrong isle.
+-> end
+
+== ottar
+Skald Ottar: I know four hundred songs. Three of them are about me.
+-> end
+
+== firekeeper
+The Firekeeper: Never been out, this fire. My grandmother tended it, and hers. I sneezed on it once. Worst moment of my life.
+-> end
+
+== guard53
+A marine: The Navy pays for the stockade and the village feeds us. Nobody's asked who we're guarding from who.
+-> end
+
+== pike_
+Pike: You want to look at the ice from a way off first. People walk up to it and forget what they came for.
+-> end
+
+== icecutter
+The Ice Cutter: I cut blocks for the kitchens in Halcyon. They put it in drinks. I've seen ten-thousand-year-old ice go in a lemonade.
+-> end
+
+== frostnip
+Frostnip: This is a robbery! Sorry. Could you stand nearer? I can't feel my hands.
+-> end
+
+== ulf
+Ulf: Mammoth butter. It's very good for you. It's not very good.
+-> end
+
+== shag
+Mother Shag: They come when you hum. Not to you. They just like to know where you are.
+-> end
+
+== burr
+Burr: I muck out. There's nine of them. You do the sums.
+-> end
+
+== simmerling
+Simmerling: Towels. Fresh towels. Yesterday's towels, half price.
+-> end
+
+== scald_n
+Auntie Scald: That pool's for knees, that one's for backs, and that one's for arguments. Two people get in it and neither gets out till it's settled.
+-> end
+
+== blub
+Blub: I was only going to stay for the afternoon. What year is it?
+-> end
+
+== snag
+Snag: All salvage, all legal. It's only piracy if the ship's moving.
+-> end
+
+== admiralfrost
+Admiral Frost: Nineteen ships I led up here, and not one's sunk. Show me another admiral who can say that.
+Admiral Frost: They've not moved, either. But nobody asks that.
+-> end
+
+== splice
+Splice: My cabin's in one ship and my bed's in the next. There was an argument about rent.
+-> end
+
+== chilblain
+Chilblain: Password? ... We've never had a password. You could've just said no.
+-> end
+
+== tansel
+Tansel: Lamp oil, wicks, lamp oil. Nobody's afraid of the dark here. We've just never met it.
+-> end
+
+== highhouse
+Wren Highhouse: Three families, three trees, and eleven years since anybody won the argument about which is tallest.
+-> end
+
+== moth
+Moth: I count them in every night. Six hundred and twelve. I've never got the same number twice.
+-> end
+
+== snuff
+Snuff: We were going to rob the village, but they've got it lit like a ballroom. You try sneaking.
+-> end
+
+== orrin
+Orrin: Fish and star-charts. The charts are wrapped round the fish.
+-> end
+
+== vesper
+Doctor Vesper: I've found a new star. It's been there the whole time, of course. It's very hard to surprise a star.
+-> end
+
+== comet
+Comet: I wind the dome round. Forty turns for the Bear, sixty for the Ship. I've never once been let look.
+-> end
+
+== guard59
+A marine: The telescope points up, captain. The guns point out. We had to put labels on them.
+-> end
+
+== cinderpaw
+Cinderpaw: Nails, pans, hinges, anchors. If it's iron, it came down that hill red.
+-> end
+
+== brand
+Forgemother Brand: We only swing the great hammer once a year. It takes the rest of the year to find all the windows.
+-> end
+
+== clinker
+Clinker: Is the mountain going to go off? No. Well. It went off in my grandad's day. He said it was mostly noise.
+-> end
+
+== minnow_
+Minnow Jack: Cut a hole, drop a line, sit. That's the trade. My brother went into law and regrets it.
+-> end
+
+== twirl
+Twirl: People don't expect it, of a bear. Then I do the spin.
+-> end
+
+== creel
+Old Creel: There's a fish under that ice older than I am. We've an understanding. I don't catch him, and he doesn't let on that I can't.
+-> end
+
+== slush
+Slush: Kayaks. One careful owner. It wasn't the kayak's fault.
+-> end
+
+== floe_
+Elder Floe: Eleven of us built the meeting-house in a night. Then it turned out nobody'd called a meeting.
+-> end
+
+== brrt
+Brrt: We like it cold! Keeps the sharks polite.
+-> end
+
+== rowan_
+Rowan: It fell in a single night, they say. The sound stopped, and that's what woke everybody.
+-> end
+
+== steps_
+Steps: Third shelf's got the view. Second shelf's got the bakery. I live on the second.
+-> end
+
+== listener_n
+The Listener: Put your ear on it. Go on. It's still running in there, right in the middle. One of these days.
+-> end
+
+== beeswax
+Beeswax: No bees. Nobody knows where the wax comes from. We've agreed not to look into it.
+-> end
+
+== trimmer
+The Trimmer: Every one of them, every night, top to bottom, with a pair of scissors the length of my leg. And still people say 'isn't it pretty'.
+-> end
+
+== drip_n
+Drip: If one goes out, you get a wish. If they all go out, you get a boat.
+-> end
+
+== posy
+Posy: Strawberries! In this! Two coins each, and worth it for the look on people's faces.
+-> end
+
+== gardener
+The Gardener: Shut the door! Shut the door. There. It's June in here. It's been June for sixty years.
+-> end
+
+== pane_n
+Pane: I clean the outside. He does the inside. We've been waving at each other for a decade and I've never learned his name.
+-> end
+
+== bosun_
+Bosun Hale: Navy stores. Boots, biscuits. You can tell them apart by the laces.
+-> end
+
+== thorne
+Commander Thorne: Nothing has ever come up this fjord. That's how good the guns are. That, or nobody wants to.
+-> end
+
+== guard66
+The gate guard: It takes forty of us to lift the chain. We lifted it for a seal once. It looked as if it had business.
+-> end
+
+== marine66
+A marine: Stand clear of the chain.
+-> end
+
+== mush
+Mush: Sleds, harness, splints. People buy them in that order.
+-> end
+
+== skid
+Captain Skid: Every pirate here won their berth on that hill. I hold the record. I also hold the rail, these days.
+-> end
+
+== brake
+Brake: They call me Brake because I'm what people hit.
+-> end
+
+== yelp
+Yelp: Sorry about the noise. It's the dogs. It's me, and the dogs.
+-> end
+
+== dolm
+Dolm: Small stones, for small folk. That one's a doorstop. That one's also a doorstop.
+-> end
+
+== lintel
+Grandmother Lintel: My people stood them up. Nobody wrote down why. We were tired, I expect, and somebody said 'well, it's up now'.
+-> end
+
+== sarsen
+Sarsen: On the longest night they hum. I don't tell people that. I've told you, now.
+-> end
+
+== lamp_new
+The Lamp Keeper: You've come off a boat, so you've legs and a bit of sense. I've neither this morning. Would you light the harbours for me?
+The Lamp Keeper: One here, one at Rimehook, one at the foot of Bear Hollow. Here's oil enough for three. If the ferry's out, ring the bell at the end of the dock. [set lights]
+-> end
+
+== lamp_wait
+The Lamp Keeper: One here on the point, one at Rimehook, one at the foot of Bear Hollow. You'll know them. They're the ones that aren't lit.
+-> end
+
+== lamp_done
+The Lamp Keeper: All three! I could see them from here. I could see them, and the lamp up on the tank besides. That one's not been lit since my mother had the spectacles.
+The Lamp Keeper: Ninety coins. It's what the harbours pay me for a month, and you did it in a morning. Don't tell the harbours. [set lights_done]
+-> end
+
+== shag_new
+Mother Shag: Nine big ones and there should be three little ones. I've counted two since Tuesday. She's fond of lights, the small one. She'd follow a lantern into the sea.
+Mother Shag: If you're going where there's lamps, would you look? [set calf]
+-> end
+
+== moth_calf
+Moth: A what? Oh! That's what it is. I had it down as number six hundred and thirteen.
+Moth: It's been sleeping under the third fir. I'll walk it down to the ferry. You tell them it's been no trouble. It's eaten a door. [set calf_found]
+-> end
+
+== shag_done
+Mother Shag: At Lanternpine! I knew it. Lights. She's grown, they say. She ate a what?
+Mother Shag: Here. That's for the walk, and that's for the door. [set calf_done]
+-> end
+
+== vesper_new
+Doctor Vesper: The long night's coming, a whole month of it, and my lamps burn out by two. I want a light that won't.
+Doctor Vesper: There's a woman on Tallow who trims candles the size of masts. Ask her for a stub. A stub of one of those would see me through to spring. [set wick]
+-> end
+
+== trimmer_wick
+The Trimmer: Doctor Vesper, is it? She sent a letter once. It was mostly about Jupiter.
+The Trimmer: Here, take the top of number nine. Don't put it down anywhere warm. [set wick_got]
+-> end
+
+== vesper_done
+Doctor Vesper: Oh, that's splendid. That's taller than my assistant. Comet! Come and stand by this.
+Doctor Vesper: Eighty coins, and I'm naming the new one after you. It's only a small one. They were all only small ones once. [set wick_done]
+-> end
+
+== lintel_new
+Grandmother Lintel: There's writing on the middle stone. Not ours. We don't write. We thought it was weather, till the bears said it was theirs.
+Grandmother Lintel: There's a skald at Hearthhold who can read the old bear-marks. I'd like to know what it says before I'm under one myself. Would you ask? [set rune]
+-> end
+
+== ottar_rune
+Skald Ottar: A spiral, a spiral, and a smaller one? You're sure? Ha!
+Skald Ottar: It says, 'Left a bit.' It's the builders. Somebody was shouting directions and somebody else thought it was the inscription. [set rune_read]
+-> end
+
+== lintel_done
+Grandmother Lintel: 'Left a bit.'
+Grandmother Lintel: Two thousand years we've come here on the longest night and been very quiet at that. Here. It's worth every coin. I'm going to tell everyone. [set rune_done]
+-> end
+
+== light_ember
+The beacon: You pour the oil and put a light to it. It goes up with a roar, and somebody at Ember Bay cheers. [set light_ember]
+-> end
+
+== light_rime
+The beacon: You pour the oil and put a light to it. It catches. Out in the floes, a ferry sounds her horn. [set light_rime]
+-> end
+
+== light_hollow
+The beacon: You pour the oil and put a light to it. It catches, and up the mountain a shutter bangs open. [set light_hollow]
+-> end
+
+== lumen
+Lumen: Welcome aboard the Meridian. Mind the water, mind the lift, and please don't lick the lights. People do.
+Lumen: The lift's along the quay. Your ship's perfectly safe. She's having a wash.
+-> end
+
+== ratchet
+Chief Ratchet: Four engines, eight arms. It works out at two each, and I still can't find my spanner.
+-> end
+
+== voss
+Captain Voss: Every other ship fights the Wild Water. We asked it nicely, with forty thousand horsepower.
+Captain Voss: Say where at the desk there. Any sea you like, or the middle of the storm itself, if you've a ship to be let out in.
+-> end
+
+== tesser
+Professor Tesser: The dishes listen. Mostly it's whales. On Thursdays it's something else, and it knows our name.
+-> end
+
+== button
+Button: I've been to every sea there is and I've never once got my feet wet!
+-> end
+
+== sprig
+Sprig: Two hundred trees. You've got to keep telling them it's an island. They worry.
+-> end

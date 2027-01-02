@@ -11,6 +11,8 @@ from fishfolk import eyes, LO, HI
 from birdfolk import feather, coat_of, plumage
 
 A = np.array
+# (for a laptop: the heads' fur in clumps, all of one piece, since loose tufts can't be thinned)
+CHUNKY = "--chunky" in sys.argv
 TAU = 2 * math.pi
 
 
@@ -64,6 +66,24 @@ def bear(name, seed, long_=1.0, cheek=1.0, ear=1.0, brow=0.0, pale=(1.75, 1.60, 
         d = join(egg(q, tip + (0, 0.010, 0.022), (0.0235, 0.0150, 0.0145)), egg(q, tip + (0.011, 0.012, 0.016), (0.0110, 0.0110, 0.0100)), 0.006)
         return cut(d, rod(q, tip + (0.0105, 0.030, 0.016), tip + (0.0150, 0.014, 0.014), 0.0042), 0.002)
     lo, hi = (-0.15, -0.15, 1.42), (0.15, 0.20, 1.88)
+    if CHUNKY:
+        bare_ = f
+        def f(p):
+            q = mirror(p); a = np.arctan2(p[1] + 0.018, p[0]); z = p[2]
+            face = smooth(0.045, 0.085, p[1]) * smooth(1.640, 1.665, z) * smooth(1.800, 1.780, z)
+            d = bare_(p)
+            d2 = join(d, egg(q, (0.066 * cheek, -0.004, 1.690), (0.046 * cheek, 0.060, 0.070)), 0.03)
+            # the ruff: three skirts of it, one under another
+            for k, (z0, r0) in enumerate(((1.620, 0.112), (1.560, 0.136), (1.495, 0.160))):
+                t = (z0 - z) / 0.085; w = r0 * ruff ** 0.5 * (0.80 + 0.24 * np.clip(t, 0, 1)) * (1 + 0.055 * np.abs(np.sin(a * (9 + 2 * k) + k)))
+                d2 = join(d2, np.maximum((np.hypot(p[0], p[1] + 0.018) - w) * 0.8, np.maximum(-t, t - 1 + 0.35 * np.abs(np.sin(a * (9 + 2 * k) + k))) * 0.085), 0.008)
+            d2 = d2 - 0.0050 * np.abs(noise(p, 0.022, seed, (1, 1, 3)))
+            d = d * face + d2 * (1 - face)
+            return cut(d, np.sqrt(sum((q[i] - at[i]) ** 2 for i in range(3))) - r * 0.99, 0.004)
+        lo, hi = (-0.22, -0.22, 1.40), (0.22, 0.20, 1.88)
+        eyes_, paint_ = eyes(at, r, look, (1.0, 1.0), dark=False, iris=1.05), paint
+        shaded = lambda q: paint_(q) * (0.80 + 0.34 * smooth(0.1, 0.7, np.abs(noise(q, 0.022, seed, (1, 1, 3)))) + 0.10 * smooth(1.60, 1.40, q[2]))[:, None]
+        return merge(name, [clay(name + "head", f, lo, hi, 0.0030, 3900, "down", shaded, 1), clay("nose", nose, (-0.04, tip[1] - 0.02, 1.68), (0.04, tip[1] + 0.05, 1.74), 0.0016, 160, "claw", lambda q: np.full((q.shape[1], 3), 1.5), 1)] + eyes_)
     parts = [clay(name + "head", f, lo, hi, 0.0019, 11000, "down", paint, 3), clay("nose", nose, (-0.04, tip[1] - 0.02, 1.68), (0.04, tip[1] + 0.05, 1.74), 0.0012, 700, "claw", lambda q: np.full((q.shape[1], 3), 1.5), 1)]
     parts += eyes(at, r, look, (1.0, 1.0), dark=False, iris=1.05)
     # fur: short on the face, longest on the cheeks and down the neck
@@ -297,7 +317,7 @@ def main():
     bones = skeleton()
     for o, _ in obs:
         o.hide_render = False; o.parent = bones; o.modifiers.new("bones", "ARMATURE").object = bones
-    out = "/tmp/bears_try.blend" if only or QUICK else os.path.join(HERE, "bears.blend")
+    out = os.path.join(HERE, "bears_small.blend") if CHUNKY else "/tmp/bears_try.blend" if only or QUICK else os.path.join(HERE, "bears.blend")
     if not (only or QUICK):
         bpy.ops.export_scene.gltf(filepath=os.path.join(HERE, "../game/data/bears.glb"), export_format="GLB", export_image_format="JPEG", export_image_quality=92, export_skins=True, export_animations=False, export_vertex_color="NONE", export_rest_position_armature=True)
     bpy.ops.file.pack_all(); bpy.ops.wm.save_as_mainfile(filepath=out, compress=True)

@@ -37,6 +37,7 @@ pub fn settle(land: &Land) -> Place {
         Kind::Kites | Kind::Nests | Kind::Copper | Kind::Drums | Kind::Thistle | Kind::Thunder => crate::south::build(&mut p, land),
         Kind::Wrecks => crate::camps::flotsam(&mut p, land),
         Kind::Doom => crate::doom::build(&mut p, land),
+        Kind::Frost => crate::frost::build(&mut p, land),
         Kind::Arena => crate::arena::build(&mut p, land),
         Kind::Driftwood => {}
         _ => crate::west::build(&mut p, land),

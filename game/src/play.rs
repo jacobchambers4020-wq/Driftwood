@@ -122,6 +122,7 @@ fn look_of(who: Who) -> Look {
     // (two or three colours of each kind: skin, fins)
     let (coat, plain, colours): (&'static [&'static str], &'static [&'static str], [([u8; 3], [u8; 3]); 3]) = match who.kin() {
         Kin::Human | Kin::HalfGiant => return desert(who, l),
+        Kin::Bear => return frostkin(who, l),
         Kin::Reef => (&["reef", "webbed", "bare_legs", "coat"], &["reef", "webbed", "bare_legs", "shirt"], [([92, 134, 152], [240, 196, 84]), ([62, 150, 126], [238, 132, 48]), ([196, 104, 92], [250, 214, 160])]),
         Kin::Shark => (&["shark", "webbed", "bare_legs", "coat", "backfin"], &["shark", "webbed", "bare_legs", "shirt", "backfin"], [([124, 142, 156], [96, 112, 126]), ([92, 112, 136], [70, 86, 106]), ([150, 138, 118], [116, 104, 88])]),
         Kin::Angler => (&["angler", "webbed", "bare_legs", "coat"], &["angler", "webbed", "bare_legs", "shirt"], [([98, 74, 96], [168, 84, 104]), ([72, 82, 104], [120, 150, 170]), ([118, 78, 66], [196, 120, 80])]),
@@ -162,6 +163,14 @@ fn desert(who: Who, l: Look) -> Look {
         "vorn" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "beard"], skin: [122, 84, 64], hair: [30, 24, 24], shirt: [120, 40, 36], trousers: [56, 48, 50], ..l },
         "kael" => Look { pieces: &["head", "hands", "legs", "shirt", "hair_tied", "scarf"], skin: [172, 120, 90], hair: [216, 190, 130], shirt: [72, 84, 96], trim: [160, 50, 40], trousers: [70, 60, 58], ..l },
         "cassel" => Look { hair: [52, 40, 36], skin: [184, 130, 96], ..l },
+        _ if LOCALS[n as usize].isle >= crate::frost::FROST && matches!(LOCALS[n as usize].kin, Kin::Human | Kin::HalfGiant) && !matches!(LOCALS[n as usize].like, Who::Marine) => {
+            // (the North Sea's: furs, wool, and something over their ears)
+            let h = |k: i32| crate::land::hash(n as i32, k, 7500);
+            let pick = |k: i32, of: &[[u8; 3]]| of[(h(k) * of.len() as f32) as usize % of.len()];
+            let cloth = [[46, 72, 108], [128, 44, 40], [74, 92, 78], [150, 118, 74], [86, 60, 92], [60, 62, 74], [172, 92, 44], [44, 104, 108]];
+            let sets: [&'static [&'static str]; 7] = [&["head", "hands", "legs", "coat", "hair_long", "scarf", "mantle"], &["head", "hands", "legs", "coat", "hair_tied", "beard", "cap", "scarf"], &["head", "hands", "legs", "shirt", "hair_tied", "scarf", "mantle"], &["head", "hands", "legs", "coat", "hair_long", "scarf", "satchel"], &["head", "hands", "legs", "coat", "hair_tied", "cap", "scarf", "goggles"], &["head", "hands", "legs", "coat", "beard", "cap", "mantle"], &["head", "hands", "legs", "shirt", "hair_long", "scarf", "bandana", "coil"]];
+            Look { pieces: sets[(h(1) * 7.0) as usize % 7], skin: pick(2, &[[232, 184, 154], [214, 158, 124], [188, 130, 98], [150, 100, 74], [122, 80, 60]]), fin: [206, 200, 190], hair: pick(3, &[[52, 38, 30], [206, 170, 108], [150, 74, 38], [188, 184, 178], [34, 28, 28]]), coat: pick(4, &cloth), shirt: pick(5, &cloth), trim: pick(6, &[[214, 184, 120], [178, 62, 50], [90, 140, 160], [226, 222, 210]]), vest: pick(7, &cloth), hat: pick(8, &cloth), trousers: pick(9, &[[70, 62, 58], [58, 64, 78], [92, 76, 60]]), ..l }
+        }
         _ if LOCALS[n as usize].isle > crate::doom::DOOM && matches!(LOCALS[n as usize].kin, Kin::Human | Kin::HalfGiant) => {
             // (the other desert isles: their own cut and colours, no two alike)
             let h = |k: i32| crate::land::hash(n as i32, k, 5400);
@@ -171,6 +180,33 @@ fn desert(who: Who, l: Look) -> Look {
             Look { pieces: sets[(h(1) * 6.0) as usize % 6], skin: pick(2, &[[186, 128, 92], [158, 104, 72], [128, 82, 58], [104, 68, 50], [204, 148, 112]]), hair: pick(3, &[[34, 26, 24], [60, 42, 32], [30, 24, 26], [176, 168, 160], [110, 56, 34]]), coat: pick(4, &cloth), shirt: pick(5, &cloth), trim: pick(6, &[[222, 178, 92], [200, 92, 50], [70, 128, 130], [232, 222, 196]]), vest: pick(7, &cloth), trousers: pick(8, &[[86, 72, 58], [64, 60, 72], [120, 98, 70], [70, 54, 48]]), hat: pick(9, &cloth), build: [l.build[0] * (0.96 + 0.14 * h(10)), l.build[1] * (0.96 + 0.16 * h(11)), l.build[2]], ..l }
         }
         _ => l,
+    }
+}
+
+/// The Frostkin: Frostbite's werebears, as Jacob drew them, and their cousins on the isles round it.
+fn frostkin(who: Who, l: Look) -> Look {
+    let Who::Local(n) = who else { return l };
+    let (brown, white, red, black) = ([132, 96, 68], [236, 232, 222], [150, 92, 62], [48, 44, 48]);
+    let l = Look { build: stature(Kin::Bear).1, head: [1.10; 3], fin: [206, 196, 182], boots: [70, 50, 38], ..l };
+    match LOCALS[n as usize].part {
+        "edda" => Look { pieces: &["brownbear", "mane", "scarf", "paws", "bearfeet", "shirt", "lamp"], skin: brown, hair: [92, 56, 34], shirt: [196, 190, 178], trim: [122, 36, 40], trousers: [70, 62, 66], ..l },
+        "hroth" => Look { pieces: &["whitebear", "paws", "bearfeet", "shirt", "apron", "hammer"], skin: white, shirt: [150, 142, 130], trousers: [66, 58, 54], ..l },
+        "lampkeeper" => Look { pieces: &["redbear", "specs", "mantle", "scarf", "paws", "bearfeet", "coat", "lamp"], skin: red, coat: [30, 52, 104], trim: [222, 178, 82], vest: [120, 34, 42], trousers: [58, 56, 70], ..l },
+        "skarn" => Look { pieces: &["blackbear", "braids", "mantle", "paws", "bearfeet", "coat", "coil"], skin: black, hair: [40, 36, 40], coat: [34, 46, 76], trim: [150, 122, 84], vest: [66, 52, 44], trousers: [50, 48, 54], ..l },
+        "frost_rokar" => Look { pieces: &["brownbear", "braids", "mantle", "paws", "bearfeet", "coat", "epaulettes", "sword"], skin: [122, 80, 52], hair: [150, 142, 132], coat: [110, 32, 36], trim: [226, 184, 92], vest: [84, 62, 46], trousers: [60, 50, 48], build: [1.50, 1.62, 1.38], ..l },
+        "lyra" => Look { pieces: &["whitebear", "mane", "scarf", "quiver", "paws", "bearfeet", "shirt"], skin: [226, 220, 208], hair: [176, 168, 156], shirt: [72, 92, 84], trim: [150, 52, 44], trousers: [84, 72, 60], build: [1.28, 1.36, 1.24], ..l },
+        "thrain" => Look { pieces: &["brownbear", "braids", "paws", "bearfeet", "shirt", "apron", "hammer"], skin: [164, 110, 66], hair: [116, 72, 42], shirt: [64, 76, 96], trousers: [70, 60, 54], ..l },
+        "frost_kael" => Look { pieces: &["blackbear", "scarf", "paws", "bearfeet", "shirt", "sword"], skin: [60, 52, 52], shirt: [70, 44, 42], trim: [134, 28, 30], trousers: [48, 42, 44], ..l },
+        _ => {
+            let h = |k: i32| crate::land::hash(n as i32, k, 7510);
+            let pick = |k: i32, of: &[[u8; 3]]| of[(h(k) * of.len() as f32) as usize % of.len()];
+            let cloth = [[48, 72, 104], [124, 44, 42], [78, 96, 76], [158, 122, 76], [84, 62, 92], [64, 66, 76], [176, 100, 50], [46, 104, 104]];
+            let sets: [&'static [&'static str]; 8] = [&["brownbear", "mantle", "paws", "bearfeet", "coat"], &["whitebear", "scarf", "paws", "bearfeet", "shirt"], &["redbear", "scarf", "paws", "bearfeet", "coat", "satchel"], &["blackbear", "mantle", "paws", "bearfeet", "shirt"], &["brownbear", "mane", "scarf", "paws", "bearfeet", "coat"], &["redbear", "braids", "paws", "bearfeet", "shirt", "coil"], &["whitebear", "mane", "mantle", "paws", "bearfeet", "coat"], &["blackbear", "braids", "scarf", "paws", "bearfeet", "coat"]];
+            let k = (h(1) * 8.0) as usize % 8;
+            let w = 0.88 + 0.24 * h(2);
+            let skin = [brown, white, red, black, brown, red, white, black][k].map(|c: u8| (c as f32 * w).min(250.0) as u8);
+            Look { pieces: sets[k], skin, hair: pick(3, &[[92, 58, 36], [150, 142, 132], [56, 44, 40], [150, 80, 40]]), coat: pick(4, &cloth), shirt: pick(5, &cloth), trim: pick(6, &[[214, 178, 96], [170, 56, 48], [96, 144, 160]]), vest: pick(7, &cloth), trousers: pick(8, &[[70, 62, 58], [58, 62, 76], [88, 74, 60]]), ..l }
+        }
     }
 }
 
@@ -252,6 +288,8 @@ pub fn stature(k: Kin) -> (f32, [f32; 3]) {
         Kin::Macaw => (0.89, [1.02, 1.04, 1.0]),
         // (half as tall again as anybody, and then some)
         Kin::HalfGiant => (1.74, [1.26, 1.40, 1.20]),
+        // (bears: a head taller than anybody, and twice as broad)
+        Kin::Bear => (1.16, [1.42, 1.56, 1.34]),
     }
 }
 
@@ -273,7 +311,7 @@ fn clothes_of(who: Who) -> Look {
             }
             Look { hair: [[196, 190, 184], [122, 70, 38], [70, 48, 36], [34, 26, 26], [172, 150, 120], [92, 44, 30]][k % 6], coat: [[70, 88, 104], [96, 74, 52], [74, 50, 44], [40, 96, 100], [92, 98, 58], [66, 98, 62]][k % 6], shirt: [[206, 190, 160], [150, 160, 170], [190, 176, 150], [226, 150, 84], [214, 204, 186], [200, 206, 180]][k % 6], ..l }
         }
-        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Charts | Who::Ferry | Who::Belt(..) | Who::Boro(_) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown => plain,
+        Who::Cart | Who::Thing(_) | Who::Pile(_) | Who::Bench | Who::Wheel | Who::Charts | Who::Ferry | Who::Belt(..) | Who::Boro(_) | Who::Tech(_) | Who::Shuttle | Who::ClimbUp | Who::ClimbDown => plain,
     }
 }
 
@@ -322,9 +360,9 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         let (p, isle) = (Vec2::from(l.at), &ISLES[l.isle]);
         let at = p.extend(l.z.unwrap_or_else(|| lands[l.isle].at(p))) + if crate::drift::aloft(l) { crate::drift::first() } else { isle.at() }.extend(0.0);
         // (on Old Boro: and what's solid of them is where what's solid of him is)
-        let rides = crate::colossus::rides(l);
-        let (at, yaw) = if rides { crate::colossus::first_of(l) } else { (at, l.yaw) };
-        let solid = solid_person(w, l.name, if rides { crate::colossus::stage_of(l) } else { at }, false);
+        let (rides, tech) = (crate::colossus::rides(l), crate::meridian::rides(l));
+        let (at, yaw) = if rides { crate::colossus::first_of(l) } else if tech { crate::meridian::first_of(l) } else { (at, l.yaw) };
+        let solid = solid_person(w, l.name, if rides { crate::colossus::stage_of(l) } else if tech { crate::meridian::stage_of(l) } else { at }, false);
         let root = w.spawn_named(&format!("{}'s body", l.name), Transform { translation: at, rotation: Quat::from_rotation_z(yaw), scale: Vec3::splat(0.95 + (n as f32 * 0.37).fract() * 0.09) * stature(l.kin).0 });
         body::joints(w, root, n as f32 * 1.7);
         people.push(Person { who: Who::Local(n as u16), root, solid, at, yaw, home: yaw });
@@ -365,7 +403,9 @@ pub fn begin(g: &mut Game, lands: &[Land], places: &[Place]) {
         input.bind(name, Control::Pad(b));
     }
     g.update.add("on Boro", crate::colossus::come_in);
+    g.update.add("on the Meridian", crate::meridian::come_in);
     g.update.add("conveyors", crate::sky::system);
+    g.update.add("the ice ferries", crate::frost::system);
     g.update.add("the king's water", crate::doom::system);
     crate::arena::begin(&mut g.world);
     g.update.add("the fights", crate::arena::system);
@@ -453,6 +493,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     crate::outer::dress(w, r)?;
     crate::drift::dress(w, r)?;
     crate::colossus::dress(w, r)?;
+    crate::meridian::dress(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
@@ -682,11 +723,14 @@ fn frame(p: &mut Play, w: &mut World) {
     }
     // where to, on the ferry
     if p.shuttle && p.ferry && !p.paused {
-        if let Some(k) = answer.filter(|n| *n <= crate::sky::PEAKS.len()).map(|n| n - 1) {
+        // (aboard the Meridian it's where she's to go)
+        let tech = w.resource_mut::<crate::meridian::Meridian>().filter(|m| m.up);
+        if let (Some(m), Some(n)) = (tech, answer) {
+            if n <= crate::meridian::STOPS.len() { m.asked = Some(9 + n as u8); (p.ferry, p.shuttle) = (false, false) }
+        } else if let Some(q) = answer.and_then(|n| stops(p.isle).get(n - 1).copied()) {
             (p.ferry, p.shuttle) = (false, false);
-            let (mid, spot) = (ISLES[crate::sky::SKY].at(), crate::sky::bell(k) + Vec2::new(-1.5, -0.6));
-            now = p.go(w, (mid + spot).extend(crate::sky::shelf(k).2), 0.0);
-            p.story.news = Some((format!("{} dock", crate::sky::PEAKS[k].name), 0.0));
+            now = p.go(w, q.1 + Vec3::new(-1.5, -0.6, 0.0) * if p.isle == crate::sky::SKY { 1.0 } else { 0.0 }, if p.isle == crate::sky::SKY { 0.0 } else { q.2 });
+            p.story.news = Some((if p.isle == crate::sky::SKY { format!("{} dock", q.0) } else { format!("{}. The ice closes up behind her", q.0) }, 0.0));
         }
     } else if let (true, Some(10), false) = (p.ferry, answer, p.paused) {
         p.page = (p.page + 1) % ISLES.len().div_ceil(PAGE);
@@ -701,7 +745,7 @@ fn frame(p: &mut Play, w: &mut World) {
             }
             p.story.news = Some((format!("Course laid for {}. At the wheel, she'll hold it", ISLES[n - 1].name), 0.0));
         } else if crate::isles::sea_of(ISLES[n - 1].at()) != crate::isles::sea_of(ISLES[p.isle].at()) {
-            p.story.news = Some(("No ferry crosses the Calm Belt. It takes a ship of your own".into(), 0.0));
+            p.story.news = Some(("No ferry crosses the Wild Water, and no ship either, but one. Sail up to it, and the Meridian will find you".into(), 0.0));
         } else if n - 1 != p.isle {
             let (dock, yaw) = p.docks[n - 1];
             now = p.go(w, dock, yaw);
@@ -767,10 +811,9 @@ fn frame(p: &mut Play, w: &mut World) {
     }
 
     // who's near, and talking to them
-    let mid = ISLES[crate::sky::SKY].at();
     let belts: Vec<(Who, Vec3)> = if p.riding.is_some() { Vec::new() } else {
         let ends = p.belts.iter().enumerate().filter(|(k, _)| crate::sky::belt_of(*k).0 == p.isle).flat_map(|(k, l)| [(Who::Belt(k as u8, true), l[1] - Vec3::Z * 0.5), (Who::Belt(k as u8, false), l[l.len() - 1] - Vec3::Z * 0.5)]);
-        let bells = (0..if p.isle == crate::sky::SKY { crate::sky::PEAKS.len() } else { 0 }).map(|k| (Who::Shuttle, (crate::sky::bell(k) + mid).extend(crate::sky::shelf(k).2)));
+        let bells = stops(p.isle).into_iter().map(|q| (Who::Shuttle, q.1));
         ends.chain(bells).collect()
     };
     let found = p.things.iter().enumerate().filter(|(n, _)| THINGS[*n].there(&p.story)).map(|(n, t)| (Who::Thing(n as u8), t.0));
@@ -778,6 +821,7 @@ fn frame(p: &mut Play, w: &mut World) {
         .chain(p.benches.iter().map(|b| (Who::Bench, *b)))
         .chain(p.piles.iter().enumerate().filter(|(n, _)| p.story.pile_there(*n)).map(|(n, q)| (Who::Pile(n as u8), q.0)))
         .chain(w.resource::<crate::colossus::Boro>().map(|b| b.spots()).unwrap_or_default())
+        .chain(w.resource::<crate::meridian::Meridian>().map(|b| b.spots()).unwrap_or_default())
         .chain(w.resource::<Ship>().and_then(|s| s.wheel()).map(|q| (Who::Wheel, q)))
         .chain(w.resource::<Ship>().and_then(|s| s.charts()).map(|q| (Who::Charts, q)));
     p.near = spots.map(|(who, s)| (who, s.distance(now - Vec3::Z * MIDDLE))).filter(|x| x.1 < NEAR).min_by(|a, b| a.1.total_cmp(&b.1)).map(|x| x.0).filter(|_| !sailing);
@@ -799,6 +843,8 @@ fn frame(p: &mut Play, w: &mut World) {
             Who::Ferry => (p.ferry, p.page, p.laying, p.shuttle) = (true, p.isle / PAGE, false, false),
             Who::Shuttle => (p.ferry, p.page, p.laying, p.shuttle) = (true, 0, false, true),
             Who::Belt(k, up) => p.riding = Some((k as usize, up, 0.0)),
+            Who::Tech(2) => (p.ferry, p.page, p.laying, p.shuttle) = (true, 0, false, true),
+            Who::Tech(k) => if let Some(m) = w.resource_mut::<crate::meridian::Meridian>() { m.asked = Some(k) },
             Who::Boro(k) => if let Some(b) = w.resource_mut::<crate::colossus::Boro>() { b.asked = Some(k) },
             Who::Pile(n) => p.story.gather(n as usize),
             Who::Wheel => sail::take(p, w),
@@ -884,12 +930,21 @@ fn frame(p: &mut Play, w: &mut World) {
     }
 }
 
+/// The docks an isle's own boat goes round (Sky Peak's shuttle, Frostbite's ice-breaking ferries): each one's name, where its bell hangs, and
+/// which way you're looking when you've landed.
+pub fn stops(isle: usize) -> Vec<(&'static str, Vec3, f32)> {
+    let mid = ISLES[isle].at();
+    if isle == crate::sky::SKY { return (0..crate::sky::PEAKS.len()).map(|k| (crate::sky::PEAKS[k].name, (crate::sky::bell(k) + mid).extend(crate::sky::shelf(k).2), 0.0)).collect() }
+    if isle == crate::frost::FROST { return crate::frost::STOPS.iter().enumerate().map(|(k, (n, at))| (*n, (*at + mid).extend(DECK), [0.0, -PI / 2.0, PI / 2.0][k])).collect() }
+    Vec::new()
+}
+
 /// The starter islands, one in each sea: their names, their seas, a line about each, and which isle (the ones that are built).
 pub const STARTS: [(&str, &str, &str, Option<usize>); 4] = [
     ("Driftwood Isle", "East Sea", "A harbour village, a Marine fort and a mountain pass with a bad name", Some(0)),
     ("Sky Peak Island", "South Sea", "Eight peaks over the water, and the castle of the bird folk", Some(crate::sky::SKY)),
     ("Doom Island", "West Sea", "A desert kingdom with a greedy king, and half-giants in the quarry under his castle", Some(crate::doom::DOOM)),
-    ("Frostbite Island", "North Sea", "Snow, ice and werebears. Still being built", None),
+    ("Frostbite Island", "North Sea", "Three werebear villages in a sea of ice, and a mountain with a bad temper", Some(crate::frost::FROST)),
 ];
 
 /// How many isles the ferry's list shows at once (keys 1 to 9; 0 turns the page).
@@ -936,6 +991,7 @@ impl Play {
         self.isle = isle;
         if isle == crate::sky::SKY { self.story.note("sky_start") }
         if isle == crate::doom::DOOM { self.story.note("doom_start") }
+        if isle == crate::frost::FROST { self.story.note("frost_start") }
         let news = self.story.class.map_or(ISLES[isle].name.to_string(), |c| format!("{}. Fair winds, {}", ISLES[isle].name, c.name()));
         self.story.news = Some((news, 0.0));
     }

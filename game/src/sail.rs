@@ -29,8 +29,8 @@ pub fn inside(p: Vec2) -> bool {
     past(p).is_none()
 }
 
-/// (the East Sea and the South, one over the other; and the West, beside the East)
-const EDGE: [(Vec2, Vec2); 2] = [(Vec2::new(-600.0, -12000.0), Vec2::new(11600.0, 21700.0)), (Vec2::new(-24900.0, -2100.0), Vec2::new(13900.0, 10300.0))];
+/// (the North Sea, the East and the South, one under the other; and the West, beside the East)
+const EDGE: [(Vec2, Vec2); 2] = [(Vec2::new(-600.0, 2000.0), Vec2::new(11600.0, 35700.0)), (Vec2::new(-24900.0, -2100.0), Vec2::new(13900.0, 10300.0))];
 
 /// Off the edge of the map: which way is back.
 fn past(p: Vec2) -> Option<Vec2> {
@@ -92,7 +92,7 @@ fn top(w: &World, p: Vec2) -> f32 {
             z = z.max(h.at(q));
         }
     }
-    if crate::colossus::leg(w, p) { return 5.0 }
+    if crate::colossus::leg(w, p) || crate::meridian::hull(w, p) { return 5.0 }
     let solid = !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER);
     // (but not the captain, who's stood at the wheel)
     let captain = w.resource::<Ship>().and_then(|s| s.captain);
@@ -332,7 +332,7 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
     let mut turn = h.rudder * COMES_ROUND[hull] * (0.34 + 0.66 * (h.speed.abs() / TOP[hull]).min(1.0));
     // a rough sea shoves her about, first one way and then the other
     turn += crate::sea::rough(w) * SHOVE * if navigator { 0.2 } else { 1.0 } * ((t * 0.31).sin() + 0.6 * (t * 0.83 + 1.3).sin()) * (h.speed.abs() / TOP[hull]).min(1.0);
-    let out = past(h.at);
+    let out = past(h.at).or_else(|| crate::meridian::barred(w, h.at));
     h.think -= dt;
     if let Some(off) = soon.or(out) {
         if h.clear > 4.0 || h.think < 0.0 {

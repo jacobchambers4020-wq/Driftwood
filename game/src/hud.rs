@@ -287,6 +287,11 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     let down = if i.kind == Kind::Concord { 0.0 } else { i.span() * 0.46 / across * s + 9.0 * u };
                     words(&g, on(i.middle()) + vec2(0.0, down), Align2::CENTER_CENTER, i.name, 14.0 * u, CREAM);
                 }
+                if let Some(q) = w.resource::<crate::meridian::Meridian>().and_then(|d| d.seen).filter(|q| crate::isles::sea_of(*q) == sea) {
+                    let c = on(q);
+                    g.add(egui::Shape::convex_polygon(vec![c + vec2(0.0, -11.0) * u, c + vec2(4.6, -2.0) * u, c + vec2(4.0, 9.0) * u, c + vec2(-4.0, 9.0) * u, c + vec2(-4.6, -2.0) * u], Color32::from_rgb(214, 232, 238), Stroke::new(1.4 * u, Color32::from_rgb(90, 226, 240))));
+                    words(&g, c + vec2(0.0, 19.0 * u), Align2::CENTER_CENTER, "The Meridian, last seen", 13.0 * u, CREAM);
+                }
                 if sea == 1 {
                     if let Some(q) = w.resource::<crate::drift::Drift>().and_then(|d| d.seen) {
                         let c = on(q);
@@ -295,6 +300,8 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                     }
                     words(&g, on(glam::Vec2::new(-7800.0, -32600.0)), Align2::CENTER_CENTER, "S O U T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
                     words(&g, on(glam::Vec2::new(600.0, -14100.0)), Align2::CENTER_CENTER, "T H E   C A L M   B E L T", 15.0 * u, Color32::from_rgb(214, 246, 236));
+                } else if sea == 3 {
+                    words(&g, on(glam::Vec2::new(6400.0, 37000.0)), Align2::CENTER_CENTER, "N O R T H   S E A", 20.0 * u, CREAM.gamma_multiply(0.6));
                 } else if sea == 2 {
                     if let Some(q) = w.resource::<crate::colossus::Boro>().and_then(|d| d.seen) {
                         let c = on(q);
@@ -323,8 +330,8 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
             } else {
                 let x = b.left() - 280.0 * u;
                 words(&g, pos2(x, r.center().y - 190.0 * u), Align2::LEFT_CENTER, if p.laying { "Lay a course" } else if p.shuttle { "Which dock?" } else { "Where to?" }, 26.0 * u, GOLD);
-                for (row, q) in crate::sky::PEAKS.iter().enumerate().filter(|_| p.shuttle) {
-                    words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}", row + 1, q.name), 18.0 * u, CREAM);
+                for (row, name) in (if w.resource::<crate::meridian::Meridian>().is_some_and(|m| m.up) { crate::meridian::STOPS.iter().map(|s| (s.0, glam::Vec3::ZERO, 0.0)).collect() } else { crate::play::stops(p.isle) }).iter().enumerate().filter(|_| p.shuttle) {
+                    words(&g, pos2(x, r.center().y + (-144.0 + row as f32 * 32.0) * u), Align2::LEFT_CENTER, &format!("{}   {}", row + 1, name.0), 18.0 * u, CREAM);
                 }
                 for (row, (k, i)) in ISLES.iter().enumerate().filter(|_| !p.shuttle).skip(p.page * PAGE).take(PAGE).enumerate() {
                     let here = k == p.isle;

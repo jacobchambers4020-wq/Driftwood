@@ -179,6 +179,7 @@ pub fn stage_of(l: &Local) -> Vec3 {
 
 /// Where the captain is, whether or not they're at the stage just now.
 pub fn captain(w: &World, c: Entity) -> Vec3 {
+    if let Some(q) = crate::meridian::captain(w, c) { return q }
     let at = w.get::<Transform>(c).map_or(Vec3::ZERO, |t| t.translation);
     w.resource::<Boro>().filter(|b| b.staged).map_or(at, |b| b.out(at - STAGE))
 }
@@ -216,6 +217,7 @@ pub fn put(w: &mut World, s: f32) {
 /// The captain's been put somewhere in the world: on him, or not.
 #[cfg(test)]
 pub fn moved_to(w: &mut World, at: Vec3) {
+    crate::meridian::moved_to(w, at);
     let (Some(mut b), Some(c)) = (w.remove_resource::<Boro>(), w.resource::<Play>().map(|p| p.captain)) else { return };
     let q = b.on(at);
     b.stood = None;
@@ -484,9 +486,10 @@ pub fn system(w: &mut World) {
     }
     let after = w.get::<Transform>(p.captain).map_or(Vec3::ZERO, |t| t.translation);
     if let Some(t) = w.get_mut::<Transform>(b.marker) { t.translation = after }
+    // (and not while they're the Meridian's guest)
     let follows = if b.up { "Boro's rider" } else { "Captain" };
     b.follows = b.up;
-    if let Some(o) = w.get_mut::<Orbit>(p.camera) { if o.target != follows { o.target = follows.into() } }
+    if let Some(o) = w.get_mut::<Orbit>(p.camera) { if o.target != follows && (b.up || o.target == "Boro's rider") { o.target = follows.into() } }
     // off to the stage, for the engine to walk them about there
     if b.up && b.built && !matches!(b.doing, Doing::Lowering(_)) {
         b.staged = true;

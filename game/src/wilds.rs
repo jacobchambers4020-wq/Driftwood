@@ -122,6 +122,7 @@ pub fn build(p: &mut Place, land: &Land) {
     stand(p, b);
     p.add(small.finish(), Mat4::IDENTITY, false);
     if far { return }
+    if crate::north::mine(kind) { crate::north::woods(p, land, true); return crate::north::scatter(p, land, true) }
     if dry { crate::west::shade(p, land); return crate::west::wilderness(p, land, true, &[]) }
     grow(p, land);
     crags(p, land);
