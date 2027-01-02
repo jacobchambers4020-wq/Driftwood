@@ -195,6 +195,13 @@ The archived source packages and art (some still pending GitHub upload) are prio
   bears`; a laptop's have solid-furred heads (`bearfolk.py --chunky`). The iron-bowed ferries between Frostbite's docks are `icebreaker.glb`.
   Quests: `lights`, `calf`, `wick`, `rune`. Shots: `fr_dock`... , `look53`-`look68`, `bears1`. Keep isles within 32,768 m of the world's middle: past
   that a walker sticks on joints (three were moved for it).
+- **The ice out on the North Sea** (`ice.rs`, `blender/bergs.py`; Jacob, Jan 2, 2027: "Go ahead and add more ice in that ocean"): pack in fields with
+  leads through it, and bergs, worked out from the place alone (`bergs`, `floes`). Bergs are solid and a ship steers round them (`under`, `holds` in
+  `sail.rs`); a hull shoulders small ice aside. Kept clear of isles, piers and the Meridian (`open`). The floes close in about each isle are
+  `north::floes`. Shots: `ice0`-`ice3`.
+- **Temples in every sea** (`temples.rs`, `blender/temples.py`; "I want to add temples in the under the water in all the seas", "Make them all a little
+  different. Kind of compared to the islands around it"): 17 now: the East's five, and four in each other sea, each lying off the isle it's after
+  (`BESIDE`), somewhere else each game. A new one needs a way in from +y that's straight and clear at 1.4 m up. Shots by design name (`lion`, `forge`).
 - **The Meridian** (`meridian.rs`, `blender/meridian.py`; "Make one of the islands like a super tech island, and it's the only way you can get. Into the
   middle of the calm belt", "make the tech island a movable ship, but like so big it's basically an island"): a ship 520 m long with a town on her.
   An ordinary ship's thrown back from the Wild Water (`barred`); heave to there and the Meridian backs up to you, and you sail in through her

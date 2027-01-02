@@ -344,7 +344,7 @@ pub fn layer(lands: &[Land]) -> impl FnMut(&mut egui::Ui, &mut World) + 'static 
                 words(&g, pos2(x, r.center().y + 218.0 * u), Align2::LEFT_CENTER, "[Esc] stay", 13.0 * u, CREAM.gamma_multiply(0.7));
             }
             // the temples that have been dived to
-            for (q, name) in crate::temples::charted(w, p).into_iter().filter(|_| reads && whole) {
+            for (q, name) in crate::temples::charted(w, p).into_iter().filter(|t| reads && whole && crate::isles::sea_of(t.0) == sea) {
                 let c = on(q);
                 for k in 0..3 {
                     let x = c.x + (k - 1) as f32 * 4.0 * u;

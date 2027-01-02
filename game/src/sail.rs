@@ -92,7 +92,7 @@ fn top(w: &World, p: Vec2) -> f32 {
             z = z.max(h.at(q));
         }
     }
-    if crate::colossus::leg(w, p) || crate::meridian::hull(w, p) { return 5.0 }
+    if crate::colossus::leg(w, p) || crate::meridian::hull(w, p) || crate::ice::under(w, p) { return 5.0 }
     let solid = !hearth_physics::layers::bit(hearth_physics::layers::TRIGGER);
     // (but not the captain, who's stood at the wheel)
     let captain = w.resource::<Ship>().and_then(|s| s.captain);
@@ -271,6 +271,13 @@ fn holds(h: &Helm, to: usize) -> f32 {
             aim = o.middle() - beside.normalize_or(Vec2::Y) * (r + 60.0);
         }
     }
+    // (and round any berg)
+    for b in crate::ice::bergs(h.at, 900.0) {
+        let (m, r, on) = (b.at - h.at, b.wide() + 50.0, d.normalize_or_zero());
+        let along = m.dot(on);
+        let beside = m - on * along;
+        if along > 0.0 && along < d.length() && beside.length() < r && along < nearest_in_way { nearest_in_way = along; aim = b.at - beside.normalize_or(Vec2::Y) * (r + 30.0) }
+    }
     let turn = (heading(aim - h.at) - h.yaw + PI).rem_euclid(TAU) - PI;
     (turn * 2.2).clamp(-1.0, 1.0)
 }
@@ -344,7 +351,7 @@ pub fn steer(p: &mut Play, w: &mut World, a: &Asked, dt: f32) {
             h.think = 0.6;
         }
         if h.clear > 4.0 {
-            p.story.news = Some((if soon.is_some() { "Shallows! She comes round" } else { "The current turns you back" }.into(), 0.0));
+            p.story.news = Some((if soon.is_some() && crate::ice::by(w, h.at) { "Ice! She comes round" } else if soon.is_some() { "Shallows! She comes round" } else { "The current turns you back" }.into(), 0.0));
         }
         h.clear = 0.0;
         turn = if soon.is_some() || ahead(h.yaw).dot(off) < 0.5 { h.aside * COMES_ROUND[hull] * 0.95 } else { turn };

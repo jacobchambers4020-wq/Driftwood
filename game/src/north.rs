@@ -455,7 +455,7 @@ pub fn woods(p: &mut Place, land: &Land, back: bool) {
 /// Ice on the sea about an isle, in floes, with open water between: none in its pier's way. `reach`: how far out (beyond the shore).
 pub fn floes(p: &mut Place, land: &Land, most: usize, reach: f32, lanes: &[(Vec2, Vec2, f32)]) {
     let i = land.isle;
-    let pier = (i.pier.0, i.pier.0 + i.pier.1 * (i.pier.2 + 420.0), 34.0);
+    let pier = (i.pier.0, i.pier.0 + i.pier.1 * (i.pier.2 + 420.0), 46.0);
     let mut put: Vec<(Vec2, f32)> = Vec::new();
     let all = if crate::low() { most * 2 / 3 } else { most };
     for t in 0..40_000 {

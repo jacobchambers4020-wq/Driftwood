@@ -1,9 +1,10 @@
 //! Under the water: diving, and the sunken temples. (Jacob, Dec 29, 2026: "Go ahead and make a few temples that are under the water",
-//! "In random spots.") There are five, each its own design (`blender/temples.py`), each on a rise of sea bed of its own out in open water.
+//! "In random spots.") There are five in and about the East Sea, and four in each of the others, after the isles round them (Jan 2, 2027: "I want to
+//! add temples in the under the water in all the seas", "Make them all a little different. Kind of compared to the islands around it"): each its own design (`blender/temples.py`), each on a rise of sea bed of its own out in open water.
 //! Where they are is worked out from one number, which is kept in the save: the same all through a game, and different in the next.
 //! Ships pass over them. Pale water, bubbles and a light show where one is when you're near, and there's a relic in each.
 
-use crate::isles::{wall_height, ISLES};
+use crate::isles::{sea_of, wall_height, Kind, ISLES};
 use crate::land::hash;
 use crate::play::Play;
 use crate::ship::{plan, Lies, Ship};
@@ -25,13 +26,32 @@ const OVER: f32 = 5.3;
 const WILD: f32 = 2.4;
 
 /// Each design: its file, its name, what's in it, and what that's worth.
-pub const DESIGNS: [(&str, &str, &str, u32); 5] = [
+pub const MANY: usize = 17;
+pub const DESIGNS: [(&str, &str, &str, u32); MANY] = [
     ("choir", "The Drowned Choir", "the Singer's Harp", 120),
     ("steps", "The Stepped House", "the Sun Mask", 160),
     ("mouth", "The Angler's Mouth", "the Caught Pearl", 140),
     ("nave", "The Long Nave", "the Veiled Lady's Crown", 180),
     ("hands", "The Four Hands", "the Moon Dial", 200),
+    // the South Sea's: the bird folk's, and what the thunder, the glass and the cane isles had before them
+    ("aerie", "The Sunken Aerie", "the First Feather", 170),
+    ("drum", "The Storm Drum", "the Thunder Stick", 180),
+    ("glass", "The Glass Hall", "the Sun Lens", 160),
+    ("reeds", "The Reed Shrine", "the Jade Flute", 190),
+    // the West Sea's: kings', lions', and half-giants'
+    ("lion", "The Drowned Lion", "the Lion's Eye", 200),
+    ("kings", "The Gate of Kings", "the Gold Scarab", 220),
+    ("azure", "The Blue Dome Below", "the Star Lamp", 180),
+    ("jars", "The Giants' Jars", "the Giant's Ring", 190),
+    // the North Sea's
+    ("longhall", "The Sunk Longhall", "the Hearth Horn", 200),
+    ("icevault", "The Ice Vault", "the Great Bear's Claw", 210),
+    ("tusks", "The Aisle of Tusks", "the Ivory Crown", 200),
+    ("forge", "The Cold Forge", "the First Hammer", 240),
 ];
+
+/// Which isle each of the other seas' lies off (they're in `DESIGNS`'s order, from the sixth).
+const BESIDE: [Kind; MANY - 5] = [Kind::Nests, Kind::Thunder, Kind::Glass, Kind::Cane, Kind::Paw, Kind::Kings, Kind::Azure, Kind::Pots, Kind::Hearth, Kind::Frost, Kind::Tusk, Kind::Anvil];
 
 /// What `temples.py` says of one: where its relic stands, how far out its floor goes, where its lamp hangs, how high it is.
 struct Facts {
@@ -41,8 +61,8 @@ struct Facts {
     high: f32,
 }
 
-fn facts() -> &'static [Facts; 5] {
-    static ALL: OnceLock<[Facts; 5]> = OnceLock::new();
+fn facts() -> &'static [Facts; MANY] {
+    static ALL: OnceLock<[Facts; MANY]> = OnceLock::new();
     ALL.get_or_init(|| {
         DESIGNS.map(|d| {
             let l = include_str!("../data/temples.txt").lines().find(|l| l.starts_with(d.0)).unwrap_or("");
@@ -101,7 +121,7 @@ fn room(p: Vec2) -> bool {
 }
 
 /// Where they all are, from one number.
-pub fn sites(seed: i32) -> [Site; 5] {
+pub fn sites(seed: i32) -> [Site; MANY] {
     // (three out in the East Sea, one in the near side of the Calm Belt, east of where the turtle turns, one in the Wild Water)
     const WHERE: [[f32; 4]; 5] = [[-5000.0, 1200.0, -5200.0, 5400.0], [600.0, 7400.0, -800.0, 7600.0], [600.0, 7400.0, -7400.0, -800.0], [6300.0, 8600.0, -9580.0, -9100.0], [-5200.0, 6800.0, -12340.0, -10340.0]];
     let r = |i: i32, k: i32| hash(seed.wrapping_mul(131).wrapping_add(i), k, 960);
@@ -118,14 +138,26 @@ pub fn sites(seed: i32) -> [Site; 5] {
         let deep = facts()[design].high + OVER + WILD * crate::weather::wild(p);
         out.push(Site { design, at: p.extend(-deep), yaw: r(n as i32, 30) * TAU });
     }
+    // the other seas': each off the isle it's after, some way out, a different way each game
+    for (k, kind) in BESIDE.into_iter().enumerate() {
+        let n = k + 5;
+        let i = ISLES.iter().find(|i| i.kind == kind).expect("its isle");
+        let clear = |p: Vec2| {
+            let boro = (0..240).all(|k| crate::colossus::along(crate::colossus::long() * k as f32 / 240.0).distance(p) > 340.0);
+            room(p) && sea_of(p) == sea_of(i.home) && crate::weather::belt(p) < 0.02 && crate::weather::wild(p) < 0.02 && crate::meridian::STOPS.iter().all(|s| s.1.distance(p) > 700.0) && boro && crate::ice::bergs(p, 260.0).is_empty()
+        };
+        let spot = (0..3000).map(|t| i.middle() + Vec2::from_angle(r(t, 40 + n as i32) * TAU) * (i.span() * 0.5 + 220.0 + 1100.0 * r(t, 70 + n as i32))).find(|p| clear(*p) && out.iter().all(|s| s.at.truncate().distance(*p) > 650.0));
+        let p = spot.unwrap_or(i.middle() + Vec2::X * (i.span() * 0.5 + 700.0));
+        out.push(Site { design: n, at: p.extend(-facts()[n].high - OVER), yaw: r(n as i32, 30) * TAU });
+    }
     std::array::from_fn(|n| out[n])
 }
 
 type Solid = (Vec<Vec3>, Vec<[u32; 3]>);
 
 /// What's solid of each: the laptop's stones and bed (not the weed). Read once.
-fn solids() -> &'static [Solid; 5] {
-    static ALL: OnceLock<[Solid; 5]> = OnceLock::new();
+fn solids() -> &'static [Solid; MANY] {
+    static ALL: OnceLock<[Solid; MANY]> = OnceLock::new();
     ALL.get_or_init(|| {
         DESIGNS.map(|d| {
             let mut out = Solid::default();
@@ -145,7 +177,7 @@ fn solids() -> &'static [Solid; 5] {
 /// The temples of this game.
 pub struct Temples {
     pub seed: i32,
-    pub sites: [Site; 5],
+    pub sites: [Site; MANY],
     /// Which is near enough to be there: what's solid of it, and what's still to be made solid.
     near: Option<usize>,
     built: Vec<Entity>,
@@ -232,7 +264,7 @@ pub fn system(w: &mut World) {
     let at = w.get::<Transform>(p.captain).map_or(Vec3::ZERO, |t| t.translation);
     let here = at.truncate();
     let drawing = w.resource::<crate::weather::Skies>().is_some();
-    let near = |t: &Temples, far: f32| (0..5).filter(|&n| t.sites[n].at.truncate().distance(here) < far).min_by(|&a, &b| t.sites[a].at.truncate().distance(here).total_cmp(&t.sites[b].at.truncate().distance(here)));
+    let near = |t: &Temples, far: f32| (0..MANY).filter(|&n| t.sites[n].at.truncate().distance(here) < far).min_by(|&a, &b| t.sites[a].at.truncate().distance(here).total_cmp(&t.sites[b].at.truncate().distance(here)));
 
     // the one that's near is there; the rest aren't
     let want = near(&t, if t.near.is_some() { 380.0 } else { 300.0 });
@@ -247,7 +279,7 @@ pub fn system(w: &mut World) {
             if drawing {
                 t.reading = Some((n, std::thread::spawn(move || hearth_assets::load(&crate::body::data(&format!("temple_{}{}.glb", DESIGNS[s.design].0, if crate::low() { "_low" } else { "" }))))));
                 let e = w.spawn_named("Temple's lamp", Transform::at(s.place(facts()[s.design].lamp)));
-                w.insert(e, Lamp { color: [0.42, 0.95, 1.0], intensity: 26.0, range: 17.0, cone: None, shadows: false, size: 0.5, length: 0.0, width: 0.0 });
+                w.insert(e, Lamp { color: if matches!(DESIGNS[s.design].0, "forge" | "longhall" | "reeds") { [1.0, 0.66, 0.34] } else { [0.42, 0.95, 1.0] }, intensity: 26.0, range: 17.0, cone: None, shadows: false, size: 0.5, length: 0.0, width: 0.0 });
                 t.lamp = Some(e);
             }
         }
@@ -322,7 +354,7 @@ pub fn system(w: &mut World) {
                 p.story.flags.insert(s.flag());
                 p.story.coins += worth;
                 let all = t.sites.iter().filter(|s| p.story.has(&s.flag())).count();
-                p.story.news = Some((format!("You take {what}   +{worth} coins   ({all} of 5 relics)"), 0.0));
+                p.story.news = Some((format!("You take {what}   +{worth} coins   ({all} of {MANY} relics)"), 0.0));
             }
             Some(Offer::Aboard) => {
                 let to = w.resource::<Ship>().map(|s| { let h = s.design.hull(); let (q, yaw) = s.spot(h, s.lies); (q + Quat::from_rotation_z(yaw) * Vec3::new(0.0, plan(h).helm.x, plan(h).helm.y + 0.03), yaw) });
@@ -396,6 +428,7 @@ fn dress(w: &mut World, r: &mut Renderer) -> Result<(), String> {
                 let mut material = part.material;
                 match what.rsplit(':').next().unwrap_or(what) {
                     "gleam" => (material.emissive, material.no_shadow) = ([0.55, 2.2, 2.6], true),
+                    "ember" => (material.emissive, material.no_shadow) = ([3.0, 1.15, 0.28], true),
                     // (the weed leans with the water)
                     "weed" => (material.sway, material.roughness) = (0.022, 0.6),
                     "relic" => (material.emissive, material.roughness, material.metallic) = ([0.30, 0.19, 0.05], 0.28, 0.75),

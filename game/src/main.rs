@@ -41,6 +41,7 @@ mod colossus;
 mod north;
 mod meridian;
 mod frost;
+mod ice;
 #[cfg(test)]
 mod tests;
 mod story;
@@ -106,6 +107,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     drift::ready(&mut g.world);
     colossus::ready(&mut g.world);
     meridian::ready(&mut g.world);
+    ice::ready(&mut g.world);
     g.update.add("roam", roam::system);
     g.update.add("sights", place::sights);
     g.update.add("weather", weather::system);
@@ -141,6 +143,7 @@ pub fn game() -> (Game, Vec<Land>, Vec<Place>) {
     // (the engine can move the world back under the camera when it's far out; the instances, docks and maps here are in whole-sea
     // places, exact to a quarter of a millimetre at the Wall. Needed, and to be handled, when the map grows past about 15 km)
     g.world.insert_resource(hearth_game::FloatingOrigin { on: false, ..Default::default() });
+    g.update.add("the North Sea's ice", ice::system);
     // (last: he takes the captain with him)
     g.update.add("Boro", colossus::system);
     g.update.add("the Meridian", meridian::system);
@@ -475,6 +478,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("helm2", 5, [0.0, -190.0], 0.0, 60.0, 10.0, 60.0, "H2"),
         ("wheel", 0, [0.0, -190.0], 0.0, 190.0, 8.0, 14.0, "H1"),
         ("wake", 2, [0.0, -190.0], 0.0, 176.0, 40.0, 60.0, "H1"),
+        ("ice0", 52, [0.0, -262.0], 0.0, -14.0, 7.0, 46.0, "H1"), ("ice1", 52, [0.0, -262.0], 0.0, -16.0, 7.0, 46.0, "H2"), ("ice2", 52, [0.0, -262.0], 0.0, 20.0, 26.0, 90.0, "H1"), ("ice3", 52, [0.0, -262.0], 0.0, -20.0, 5.0, 40.0, "H0"),
         ("crossing", 0, [0.0, -190.0], 0.0, 24.0, 7.0, 30.0, "H0"),
         ("rough", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
         ("calmed", 0, [0.0, -190.0], 0.0, 62.0, 7.0, 50.0, "H1"),
@@ -485,6 +489,7 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
         ("charmed", 0, [0.0, -190.0], 0.0, -50.0, 9.0, 56.0, "H1"),
         ("charttable", 6, [0.0, -190.0], 0.0, 45.0, 26.0, 3.6, "A1"),
         ("choir", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"),
+        ("aerie", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("drum", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("glass", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("reeds", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("lion", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("kings", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("azure", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("jars", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("longhall", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("icevault", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("tusks", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("forge", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("inforge", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("inlion", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"), ("inhall", 0, [0.0, -190.0], 0.0, 14.0, 8.0, 6.0, "D"),
         ("steps", 0, [0.0, -190.0], 0.0, 16.0, 8.0, 6.0, "D"),
         ("mouth", 0, [0.0, -190.0], 0.0, 16.0, 7.0, 6.0, "D"),
         ("nave", 0, [0.0, -190.0], 0.0, 8.0, 9.0, 5.0, "D"),
@@ -740,6 +745,12 @@ fn shots(folder: &std::path::Path) -> Result<(), String> {
                     // (nearer to Port Halcyon, so that's made ready and brought up as it would be under way)
                     if name == "crossing" { (h.at, h.yaw, h.speed) = (isles::ISLES[0].at().lerp(isles::ISLES[6].at(), 0.62), 0.1, 16.0) }
                     if let Some(at) = OUT.iter().find(|o| o.0 == name) { (h.at, h.yaw, h.speed) = (at.1.into(), 0.1, 14.0) }
+                    // (out in the ice, coming up on the tallest berg about)
+                    if let Some(k) = name.strip_prefix("ice").and_then(|k| k.parse::<usize>().ok()) {
+                        let all = ice::bergs([glam::Vec2::new(-3200.0, 22600.0), glam::Vec2::new(4600.0, 23800.0), glam::Vec2::new(1800.0, 28600.0), glam::Vec2::new(-4200.0, 28800.0)][k % 4], 1500.0);
+                        let b = all.iter().filter(|b| b.kind == k % 3).max_by(|a, b| a.size.y.total_cmp(&b.size.y)).or(all.first()).ok_or("no berg")?;
+                        (h.at, h.yaw, h.speed) = (b.at - glam::Vec2::new(b.size.x * 1.3 + 26.0, 190.0), 0.0, 14.0);
+                    }
                     if keys.starts_with('N') { h.at += (b.at.truncate() - h.at).normalize_or_zero() * 14.0 }
                 }
                 if name == "charttable" { p.story.become_a(story::Class::Navigator); if let Some(s) = g.world.resource_mut::<ship::Ship>() { s.table = true } }
@@ -1011,7 +1022,7 @@ const BEASTS: [Staged; 5] = [
 ];
 
 /// Pictures under the water: which temple, where the diver is (a height of 99: on the top), and where they're looking.
-const DIVES: [(&str, &str, [f32; 3], [f32; 3]); 9] = [
+const DIVES: [(&str, &str, [f32; 3], [f32; 3]); 24] = [
     ("choir", "choir", [2.0, 17.0, 3.0], [0.0, 0.0, 2.5]),
     ("steps", "steps", [3.0, 22.0, 4.0], [0.0, 0.0, 3.0]),
     ("mouth", "mouth", [2.5, 18.0, 3.2], [0.0, 0.0, 2.6]),
@@ -1020,6 +1031,10 @@ const DIVES: [(&str, &str, [f32; 3], [f32; 3]); 9] = [
     ("innave", "nave", [1.0, -1.5, 1.6], [0.0, -8.0, 1.6]),
     ("inchoir", "choir", [0.6, 3.4, 1.7], [0.0, -1.4, 1.2]),
     ("overit", "hands", [4.0, 12.0, 99.0], [0.0, 0.0, 0.0]),
+    ("aerie", "aerie", [3.5, 19.0, 4.2], [0.0, 0.0, 4.0]), ("drum", "drum", [4.0, 19.5, 4.4], [0.0, 0.0, 3.2]), ("glass", "glass", [4.0, 19.0, 3.6], [0.0, 0.0, 2.8]), ("reeds", "reeds", [3.0, 20.0, 3.4], [0.0, 0.0, 3.0]),
+    ("lion", "lion", [5.5, 22.0, 4.6], [0.0, 2.0, 4.4]), ("kings", "kings", [3.0, 21.0, 3.6], [0.0, 4.0, 3.6]), ("azure", "azure", [3.0, 19.5, 4.0], [0.0, 0.0, 3.8]), ("jars", "jars", [3.5, 20.0, 3.6], [0.0, 2.0, 3.0]),
+    ("longhall", "longhall", [6.0, 21.0, 4.4], [0.0, 2.0, 4.0]), ("icevault", "icevault", [2.5, 20.0, 3.8], [0.0, 0.0, 3.0]), ("tusks", "tusks", [1.5, 19.0, 3.4], [0.0, 0.0, 3.2]), ("forge", "forge", [4.0, 19.0, 4.4], [0.0, 0.0, 3.4]),
+    ("inforge", "forge", [0.8, 5.6, 2.0], [0.0, -4.0, 2.2]), ("inlion", "lion", [0.3, -0.8, 1.6], [0.0, -5.4, 1.4]), ("inhall", "longhall", [0.8, 7.5, 2.2], [0.0, -6.0, 2.0]),
     ("looking", "mouth", [0.5, 5.0, 1.8], [0.0, -4.0, 1.4]),
 ];
 

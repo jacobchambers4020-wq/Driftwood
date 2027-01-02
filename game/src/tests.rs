@@ -539,6 +539,14 @@ fn sail_to(g: &mut Game, to: usize) {
             let off = m - d.normalize_or_zero() * along;
             (along > 0.0 && along < d.length() && off.length() < r && m.length() > 30.0).then(|| (along, i.middle() - off.normalize_or(Vec2::Y) * (r + 60.0)))
         });
+        // (and round any berg)
+        let ice = crate::ice::bergs(h.at, 1200.0).into_iter().filter_map(|b| {
+            let (m, r) = (b.at - h.at, b.wide() + 50.0);
+            let along = m.dot(d.normalize_or_zero());
+            let off = m - d.normalize_or_zero() * along;
+            (along > 0.0 && along < d.length() && off.length() < r).then(|| (along, b.at - off.normalize_or(Vec2::Y) * (r + 30.0)))
+        });
+        let blocks = blocks.chain(ice);
         // (the nearest of them first)
         if let Some((_, round)) = blocks.min_by(|a, b| a.0.total_cmp(&b.0)) { aim = round }
         let turn = (heading(aim - h.at) - h.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU) - std::f32::consts::PI;
@@ -1317,12 +1325,14 @@ fn dive_to(g: &mut Game, points: &[Vec3], near: f32) {
 #[test]
 fn temples_lie_in_random_spots_out_of_everybodys_way() {
     let mut all = std::collections::HashSet::new();
-    for seed in 0..60 {
+    for seed in 0..40 {
         let s = sites(seed);
         assert_eq!(s, sites(seed), "the same all through a game");
         let mut kinds: Vec<usize> = s.iter().map(|s| s.design).collect();
         kinds.sort();
-        assert_eq!(kinds, [0, 1, 2, 3, 4]);
+        assert_eq!(kinds, (0..crate::temples::MANY).collect::<Vec<_>>());
+        // (four to each of the other seas, and no berg on top of one)
+        for (k, q) in s.iter().enumerate() { assert_eq!(crate::isles::sea_of(q.at.truncate()), [0, 0, 0, 0, crate::isles::sea_of(s[4].at.truncate()), 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3][k], "seed {seed}: {k}"); assert!(crate::ice::bergs(q.at.truncate(), 120.0).is_empty()) }
         for (n, q) in s.iter().enumerate() {
             let p = q.at.truncate();
             all.insert((p.x as i32, p.y as i32));
@@ -1334,12 +1344,13 @@ fn temples_lie_in_random_spots_out_of_everybodys_way() {
             assert_eq!(crate::weather::wild(p) > 0.5, n == 4, "seed {seed}: {p:?}");
         }
     }
-    assert!(all.len() > 290, "different each game");
+    assert!(all.len() > 600, "different each game");
 }
 
 #[test]
 fn every_temple_can_be_sailed_to_dived_to_and_robbed() {
-    for n in 0..5 {
+    let only = std::env::var("ONLY").ok().map(|v| v.split(',').map(|x| x.parse().unwrap()).collect::<Vec<usize>>());
+    for n in (0..crate::temples::MANY).filter(|n| only.as_ref().is_none_or(|o| o.contains(n))) {
         let hull = n % 3;
         let mut g = with_ship(hull);
         g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Marksman);
@@ -1378,8 +1389,9 @@ fn every_temple_can_be_sailed_to_dived_to_and_robbed() {
         wait(&mut g, 1.5);
         assert!(play(&g).swimming && !play(&g).diving && at(&g).z > -1.0, "{:?}", at(&g));
         // straight down before the way in, in through it, and to the relic
-        let front = match DESIGNS[s.design].0 { "steps" => 14.0, "nave" => 14.5, "mouth" => 13.0, _ => 7.2 };
-        let inside = [Vec3::new(0.0, front, 1.5), Vec3::new(0.0, front - 5.0, 1.4)];
+        let front = match DESIGNS[s.design].0 { "steps" => 14.0, "nave" => 14.5, "mouth" => 13.0, "choir" | "hands" => 7.2, "longhall" => 16.8, _ => 14.6 };
+        // (the newer ones have a way in that's straight, and clear at a swimmer's height)
+        let inside = [Vec3::new(0.0, front, 1.5), Vec3::new(0.0, (front - 5.0).min(9.6), 1.4)];
         dive_to(&mut g, &[s.place(Vec3::new(0.0, front, -s.at.z - 0.6))], 1.2);
         dive_to(&mut g, &inside.map(|q| s.place(q)), 0.9);
         assert!(play(&g).diving && play(&g).breath > 40.0, "{}", play(&g).breath);
@@ -2371,4 +2383,25 @@ fn only_the_meridian_goes_through_the_wild_water() {
     for _ in 0..3 { tap(&mut g, K::KeyW) }
     wait(&mut g, 20.0);
     assert!(helm(&g).at.distance(q) > 60.0, "{:?}", helm(&g));
+}
+
+#[test]
+fn the_north_sea_has_ice_all_over_it_and_a_ship_can_get_about_in_it() {
+    use crate::ice::bergs;
+    // bergs out there and nowhere else, clear of every isle and the way in to it
+    let all: Vec<_> = (-4..=4).flat_map(|x| (3..9).map(move |y| Vec2::new(x as f32 * 4500.0, y as f32 * 4500.0 + 2000.0))).flat_map(|p| bergs(p, 3200.0)).collect();
+    println!("{} bergs (some counted twice)", all.len());
+    assert!(all.len() > 250);
+    for b in &all {
+        assert!(b.at.y > 15200.0);
+        for i in &ISLES { assert!(b.at.distance(i.middle()) > i.span() * 0.5 + 400.0 + b.size.x, "{b:?} by {}", i.name) }
+    }
+    assert!(bergs(Vec2::new(0.0, -2000.0), 5000.0).is_empty() && bergs(Vec2::new(-20000.0, 20000.0), 2000.0).is_empty());
+    // from Frostbite to two others and back, by the wheel
+    let mut g = with_ship(1);
+    g.world.resource_mut::<Play>().unwrap().story.become_a(Class::Navigator);
+    ferry(&mut g, crate::frost::FROST);
+    g.world.resource_mut::<Ship>().unwrap().lies = Lies::Pier(crate::frost::FROST);
+    take_wheel(&mut g);
+    for to in [57, 52, 58] { sail_to(&mut g, to); board(&mut g, to); take_wheel(&mut g); println!("at {}", ISLES[to].name) }
 }

@@ -771,7 +771,7 @@ pub fn build(p: &mut Place, land: &Land) {
     if cold {
         crate::north::woods(p, land, false);
         crate::north::scatter(p, land, false);
-        return crate::north::floes(p, land, if crate::low() { 60 } else { 130 }, 150.0, &[]);
+        return crate::north::floes(p, land, if crate::low() { 330 } else { 420 }, 230.0, &[]);
     }
     wilderness(p, land, false, &[]);
     grow(p, land, if k == K::Grove { 1500 } else if matches!(k, K::Salt | K::Night) { 160 } else { 1100 }, if k == K::Grove { 0.5 } else { 0.34 }, 0.0, 16.0);

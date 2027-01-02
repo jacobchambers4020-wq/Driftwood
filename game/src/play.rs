@@ -494,6 +494,7 @@ pub fn dress(w: &mut World, r: &mut hearth_render::Renderer) -> Result<(), Strin
     crate::drift::dress(w, r)?;
     crate::colossus::dress(w, r)?;
     crate::meridian::dress(w, r)?;
+    crate::ice::dress(w, r)?;
     let clothes = Wardrobe::load(r)?;
     all.into_iter().try_for_each(|(e, l)| clothes.dress(w, e, &l))
 }
